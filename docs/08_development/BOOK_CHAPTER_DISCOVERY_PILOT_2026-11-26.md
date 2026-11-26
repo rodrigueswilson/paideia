@@ -40,3 +40,13 @@ The conversion times measured inside three separate local processes were 6.2, 3.
 - Test chapter-manifest accuracy on books without bookmarks and on scanned chapters, using authorized local copies or synthetic fixtures.
 - Draft and review the real-source data policy and a small Zotero writeback contract before any production chapter creation. The existing synthetic-only pilot decision D-013 remains unchanged.
 - Implement an idempotent dry-run preview against fixtures first: same book processed twice should yield the same proposed Book Sections and no duplicate relation, PDF, or passage.
+
+## Subsequent owner-authorized Zotero action (same date)
+
+After the read-only pilot, the owner explicitly asked for missing *Funds of Knowledge* chapters to be created in Zotero, with each chapter PDF nested under its own reference. A fresh local API scan found no matching Book Section items among the 191 then visible; the book's `relations` field was empty. This changed the library-level work authorization for this bounded action. It did not change D-013 or authorize real-source import into Paideia's product database.
+
+The 16 PDF bookmark chapters were split into local private files, excluding trailing blank leaves and separate Part introductions. All 262 resulting pages were independently text-compared with their corresponding whole-book pages. Each Book Section was created in the book's existing collection with chapter authors, book editors, book title, publisher, ISBN, the book item's 2009 date, and printed content-page range. Each item has its matching PDF child. Chapter-to-book and reciprocal book-to-chapter `dc:relation` links were added. The original book and whole-book PDF remain in place.
+
+Readback through Zotero's local API verified 16 Book Sections, one matching title per chapter, 16 attachments with the expected parent keys and MD5 hashes, and 16 reciprocal relations from the book. No source bytes, source text, credentials, or machine-local source paths were added to this repository. The private split PDFs and manifest remain ignored by Git.
+
+Metadata review points: the existing Zotero book says 2009, while the source PDF and publisher identify a 2005 copyright/edition. Chapter records use 2009 to match the existing book item; bibliographic reconciliation remains open. The publisher gives chapter 8's author as Marla Hensley, while the PDF's extracted heading reads Maria Hensley; the new record uses the publisher form. Chapter 9's title follows the PDF heading, which differs slightly from the publisher table of contents. These discrepancies should be resolved against a reviewed print title page before using automated citations at scale.
