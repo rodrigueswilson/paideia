@@ -31,7 +31,9 @@ function say(message) { status.textContent = message; }
 
 async function refresh() {
   const data = await request("/api/state");
-  byId("private-nav").hidden = !data.private_feed;
+  byId("posts-link").hidden = !data.private_feed;
+  byId("home-brand").href = data.private_feed ? "/frameworks" : "/";
+  for (const link of document.querySelectorAll("[data-graph-link]")) link.hidden = !data.knowledge_graph;
   byId("counts").textContent = `${data.summary.documents} document · ${data.summary.approved}/${data.summary.objects} approved objects · ${data.summary.attempts} attempts`;
   const list = byId("objects");
   list.replaceChildren();

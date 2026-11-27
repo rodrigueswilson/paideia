@@ -21,6 +21,7 @@ FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
+    "/masthead.css": ("masthead.css", "text/css; charset=utf-8"),
 }
 READER_FILES = {
     "/frameworks": ("frameworks.html", "text/html; charset=utf-8"),
@@ -76,7 +77,7 @@ def handler_for(store: Store, private_feed=None):
                 self.wfile.write(body)
             elif path == "/api/state":
                 self._json(200, {"summary": store.summary(), "objects": store.objects(), "mode": "synthetic-only",
-                                 "private_feed": private_feed is not None})
+                                 "private_feed": private_feed is not None, "knowledge_graph": graph_enabled})
             elif path == "/api/next":
                 self._json(200, {"next": store.next_object()})
             elif path == "/api/frameworks" and private_feed is not None:

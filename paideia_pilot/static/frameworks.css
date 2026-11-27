@@ -17,23 +17,6 @@ button, select, a { touch-action: manipulation; }
 :focus-visible { outline: 3px solid #98621c; outline-offset: 3px; }
 a { color: var(--forest); }
 
-.masthead { background: var(--forest); color: #fffdf5; }
-.bar {
-  max-width: 1280px;
-  margin: auto;
-  padding: 13px clamp(18px, 4.4vw, 60px);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-.brand { color: inherit; font: 1.55rem var(--serif); text-decoration: none; }
-.masthead-links { display: flex; flex-wrap: wrap; gap: 4px; }
-.masthead-links a { color: #fffdf5; padding: 5px 8px; border-radius: 4px; font-size: .93rem; text-decoration: none; }
-.masthead-links a:hover, .masthead-links a[aria-current] { background: #e1ecdf; color: #17382a; }
-.masthead-links .pilot-link { color: #e2ecdf; }
-.masthead-links .pilot-link:hover { color: #17382a; }
 main { max-width: 1280px; margin: auto; padding: 32px clamp(18px, 4.4vw, 60px) 56px; }
 .intro { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 16px; }
 .kicker { color: var(--muted); font-size: .75rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
