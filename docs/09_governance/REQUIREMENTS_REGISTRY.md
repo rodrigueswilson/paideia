@@ -59,3 +59,5 @@ D-023 defines the reviewed-claim path into the private study feed (REQ-04/06/13)
 D-025 exposes approved, current posts and original page citations in the local reader and provides browser-local recall practice (REQ-04/06/13). See `docs/08_development/PRIVATE_FRAMEWORKS_READER.md`.
 
 D-026 uses current reviewed claim IDs to connect concepts, supporting PDF pages, approved posts and Anki card records in a browsable private graph (REQ-04/05/06/09/13). See `docs/08_development/FRAMEWORKS_KNOWLEDGE_GRAPH.md`.
+
+D-027 uses those reviewed concept profiles in private study posts and proposed Anki edits, with page citations and distinct labels for sourced examples, illustrative examples, and bilingual classroom suggestions (REQ-04/05/06/13).

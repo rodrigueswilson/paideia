@@ -29,12 +29,22 @@ li+li{margin-top:.85rem}.hash{font-size:.86rem;color:#42574c}
 
 def page_groups(payload):
     groups = {}
+
+    def group_for(cite):
+        key = cite["document_sha256"], cite["pdf_page"]
+        group = groups.setdefault(key, {"title": cite["title"], "items": set(), "claims": {},
+                                        "concept_text": {}})
+        group["items"].add(cite["zotero_item_key"])
+        return group
+
     for position, claim in enumerate(payload["claims"], 1):
         for cite in claim["citations"]:
-            key = cite["document_sha256"], cite["pdf_page"]
-            group = groups.setdefault(key, {"title": cite["title"], "items": set(), "claims": {}})
-            group["items"].add(cite["zotero_item_key"])
-            group["claims"][position] = claim["text"]
+            group_for(cite)["claims"][position] = claim["text"]
+    for concept in payload.get("concepts", []):
+        for cite in concept["citations"]:
+            group_for(cite)["concept_text"][f"{concept['title']} · Definition"] = concept["definition"]
+        for cite in concept["example"]["citations"]:
+            group_for(cite)["concept_text"][f"{concept['title']} · Example from the sources"] = concept["example"]["text"]
     return groups
 
 
@@ -80,20 +90,33 @@ def write_packet(queue, revision, output):
             title = escape(group["title"])
             items = ", ".join(escape(item) for item in sorted(group["items"]))
             claims = "".join(f'<li value="{index}">{escape(text)}</li>' for index, text in group["claims"].items())
+            concept_text = "".join(f"<li><strong>{escape(label)}</strong><br>{escape(text)}</li>"
+                                   for label, text in group["concept_text"].items())
             sections.append(
                 f'<section class="page" aria-label="Original PDF page {page}">'
                 f"<figure><figcaption>{title} · Original PDF page {page}</figcaption>"
                 f'<img src="data:image/png;base64,{image}" alt="{title}, original PDF page {page}"></figure>'
-                f"<aside><h3>Claims on this page</h3><ol>{claims}</ol>"
+                f"<aside><h3>Material linked to this page</h3>"
+                + (f"<ol>{claims}</ol>" if claims else "")
+                + (f"<ul>{concept_text}</ul>" if concept_text else "")
+                +
                 f'<p class="refs">Zotero {items}</p><p class="hash">Verified PDF SHA-256<br>'
                 f"<code>{escape(document)}</code></p></aside></section>"
             )
     title = escape(payload["title"])
+    supplements = []
+    for concept in payload.get("concepts", []):
+        example = concept["example"]
+        text = (f"<p><strong>{escape(concept['title'])} · Bilingual classroom suggestion</strong><br>"
+                f"{escape(concept['practice'])}</p>")
+        if example["kind"] == "illustrative":
+            text += f"<p><strong>Illustrative example</strong><br>{escape(example['text'])}</p>"
+        supplements.append(text)
     header = (
         f'<header><p class="status">Private editorial review · {escape(status)}</p><h1>{title}</h1>'
         f"<p><strong>Study goal</strong><br>{escape(payload['objective'])}</p>"
         f"<p><strong>Recall question</strong><br>{escape(payload['prompt'])}</p>"
-        f"<p>Revision <code>{escape(revision)}</code></p></header>"
+        f"<p>Revision <code>{escape(revision)}</code></p>{''.join(supplements)}</header>"
     )
     html = ("<!doctype html><html lang='en'><meta charset='utf-8'>"
             "<meta name='viewport' content='width=device-width, initial-scale=1'>"

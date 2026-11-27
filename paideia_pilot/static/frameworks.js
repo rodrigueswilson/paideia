@@ -29,16 +29,38 @@ function citationItem(cite) {
   return item;
 }
 
+function citationList(cites) {
+  const list = element("ul", undefined, "citations");
+  for (const cite of cites) list.append(citationItem(cite));
+  return list;
+}
+
+function writeConcepts(target, concepts) {
+  target.replaceChildren();
+  if (!concepts.length) return;
+  const group = element("div", undefined, "post-concepts");
+  group.append(element("h3", "Concepts in practice"));
+  for (const profile of concepts) {
+    const block = element("div", undefined, "post-concept");
+    block.append(element("h4", profile.title));
+    block.append(element("h5", "Definition"), element("p", profile.definition));
+    block.append(citationList(profile.citations));
+    const sourced = profile.example.kind === "source";
+    block.append(element("h5", sourced ? "Example from the sources" : "Illustrative example"),
+      element("p", profile.example.text));
+    if (sourced) block.append(citationList(profile.example.citations));
+    block.append(element("h5", "Bilingual classroom suggestion"), element("p", profile.practice));
+    group.append(block);
+  }
+  target.append(group, element("h3", "Reviewed claims", "reviewed-claims-title"));
+}
+
 function writeClaims(target, claims) {
   target.replaceChildren();
   for (const claim of claims) {
     const item = element("li");
     item.append(element("p", claim.text, "claim"));
-    const citations = element("ul", undefined, "citations");
-    for (const cite of claim.citations) {
-      citations.append(citationItem(cite));
-    }
-    item.append(citations);
+    item.append(citationList(claim.citations));
     target.append(item);
   }
 }
@@ -69,6 +91,8 @@ function selectPost(position, focus = false) {
   byId("answer").value = notes.get(post.id) ?? "";
   writeClaims(byId("read-claims"), post.claims);
   writeClaims(byId("recall-claims"), post.claims);
+  writeConcepts(byId("read-concepts"), post.concepts ?? []);
+  writeConcepts(byId("recall-concepts"), post.concepts ?? []);
   byId("post-select").value = String(index);
   for (const [i, button] of [...byId("post-list").querySelectorAll("button")].entries()) {
     if (i === index) button.setAttribute("aria-current", "true");
@@ -114,7 +138,7 @@ async function loadPosts() {
       byId("feed-status").textContent = "No approved posts with current source evidence are available.";
       return;
     }
-    selectPost(Math.max(0, posts.findIndex((post) => post.id === previousId)));
+    selectPost(Math.max(0, posts.findIndex((post) => post.id === previousId || post.supersedes === previousId)));
     byId("workspace").hidden = false;
     byId("feed-status").textContent = `${posts.length} approved ${posts.length === 1 ? "post" : "posts"}`;
   } catch {

@@ -159,6 +159,31 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(proof, {"revision": first, "feed_verified": True, "claims": 1, "citations": 1})
         posts.decide(second, "changes_requested", "Editor", "The title needs work")
         self.assertEqual([row["revision"] for row in posts.feed()], [first])
+        reference = {"claim_id": self.claim, "item": "TESTKEY", "page": 1}
+        bridge = {
+            "definition": "A source-based definition.", "definition_sources": [reference],
+            "example": {"kind": "illustrative", "text": "A made-up classroom situation."},
+            "practice": "Try it in a lesson.",
+        }
+        posts.topics = ({"test": "Test concept"}, {self.claim: ["test"]}, {"test": bridge})
+        replacement = posts.enqueue("Test post", "Recall the concept", "Can you recall it?", [self.claim],
+                                    concepts=["test"], supersedes=first)
+        self.assertEqual([row["revision"] for row in posts.feed()], [first])
+        self.assertTrue(posts.decide(replacement, "approved", "Editor", "Reviewed the definition")["feed_verified"])
+        [current] = posts.feed()
+        self.assertEqual(current["revision"], replacement)
+        self.assertEqual(current["concepts"][0]["example"]["citations"], [])
+        self.assertEqual(current["concepts"][0]["citations"][0]["pdf_page"], 1)
+        bridge["definition"] = "Edited but unreviewed definition."
+        self.assertEqual([row["revision"] for row in posts.feed()], [first])
+        competing = posts.enqueue("Test post", "Recall the concept", "Can you recall it?", [self.claim],
+                                  concepts=["test"], supersedes=first)
+        with self.assertRaisesRegex(ValueError, "already has an approved replacement"):
+            posts.decide(competing, "approved", "Editor", "Checked the amended definition")
+        refreshed = posts.enqueue("Test post", "Recall the concept", "Can you recall it?", [self.claim],
+                                  concepts=["test"], supersedes=replacement)
+        self.assertTrue(posts.decide(refreshed, "approved", "Editor", "Checked the amended definition")["feed_verified"])
+        self.assertEqual([row["revision"] for row in posts.feed()], [refreshed])
         self.pdf.write_bytes(b"changed source bytes")
         self.assertEqual(posts.feed(), [])
         with self.assertRaisesRegex(ValueError, "Approval is recorded"):

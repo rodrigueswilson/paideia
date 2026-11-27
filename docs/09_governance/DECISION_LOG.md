@@ -27,6 +27,7 @@
 | D-024 | Confirmed | Delegate editorial decisions for private study posts to the agent under the D-023 review workflow |
 | D-025 | Confirmed | Connect the approved private feed to a local reading and recall view in Paideia |
 | D-026 | Confirmed | Build a browsable private Frameworks graph around reviewed claim IDs |
+| D-027 | Confirmed | Use reviewed Frameworks concept profiles in private posts and proposed Anki edits |
 
 For future decisions record ID, status, date, approver, context, alternatives, evidence, consequence, affected requirements and superseded decision. Do not rewrite history.
 
@@ -74,6 +75,13 @@ For future decisions record ID, status, date, approver, context, alternatives, e
 - Consequence: Commit and publish only reviewed nonprivate files. Keep local setup notes, credentials, databases and private source/learner material ignored. A public repository does not resolve the open source license decision.
 - Affected requirements: REQ-10/11/18 and governance of all public project files.
 - Superseded decision: None.
+
+## D-027 — Frameworks concept study material
+
+- Status/date/approver: Confirmed, 2026-11-27, owner.
+- Scope: Use the concept profiles to add definitions, examples, and bilingual classroom suggestions to the private Frameworks posts and propose corresponding Anki edits.
+- Consequence: The editorial workflow retains original PDF citations for definitions and sourced examples, and explicitly labels illustrative examples and classroom suggestions. Exact post revisions follow D-023 and D-024. The Anki deliverable is a proposal under the D-022 workflow.
+- Affected requirements: REQ-04/05/06/13.
 
 ## D-026 — unified Frameworks knowledge graph
 

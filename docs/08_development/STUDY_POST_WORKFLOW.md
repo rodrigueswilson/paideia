@@ -16,6 +16,13 @@ python -m anki_evidence.posts @postArgs packet $revision --output data/editorial
 
 Use active claim IDs from the evidence report. The draft records their current paraphrases and a separate recall question. The revision hash binds the exact wording and evidence locators. `show --output` writes a private Markdown copy for the editor.
 
+For a revision with reviewed concept profiles, supply `--graph-topics` with the private profiles file. Pass `--concept` once per profile when enqueuing. The workflow binds each definition and example from the sources to the original PDF pages recorded for its reviewed claims. Illustrative examples and bilingual classroom suggestions are separately labeled in the draft and review packet. The editor checks whether both are consistent with the concept and whether the suggestion is usable in the classroom.
+
+```powershell
+$postArgs += @('--graph-topics', $topics)
+python -m anki_evidence.posts @postArgs enqueue --title $title --objective $objective --prompt $recallQuestion --claim $claimOne --concept $concept --supersedes $approvedRevision
+```
+
 The packet uses Poppler's `pdftoppm` on PATH and contains the cited original page images. It renders each unique document and page once, with all the associated claims beside it. It verifies the original attachment hashes and renders from temporary local copies that match those hashes. Keep the self-contained HTML private because it includes original source pages.
 
 Under [D-024](../09_governance/DECISION_LOG.md#d-024--agent-editorial-authority-for-private-study-posts), the agent is responsible for editorial decisions on private study posts that use current supported paraphrases and verified original PDF page citations. For each exact revision, the agent compares the wording and citations with the original pages, checks the recall question for misleading implications, and records its identity and rationale. It may approve a revision that passes without separate owner signoff. It requests changes when the evidence or wording falls short and refers posts outside this scope to the owner.
@@ -24,7 +31,7 @@ Under [D-024](../09_governance/DECISION_LOG.md#d-024--agent-editorial-authority-
 python -m anki_evidence.posts @postArgs decide $revision approved --editor $editor --rationale $rationale
 ```
 
-Use `changes_requested` to return a draft for revision. Submit the changed content as a new revision. Approval is local and tied to the exact revision. The approval command automatically verifies that the dynamic feed contains the same revision, claims and citations. If that check fails after approval, the decision remains recorded and the command reports the failed feed check. Retry the check using `verify-feed` after inspecting the evidence. The workflow assembles paraphrases with questions for practice. Verbatim quotations and explanatory prose need their own evidence and review path.
+Use `changes_requested` to return a draft for revision. Submit the changed content as a new revision. Approval is local and tied to the exact revision. The approval command automatically verifies that the dynamic feed contains the same revision, claims and citations. If that check fails after approval, the decision remains recorded and the command reports the failed feed check. Retry the check using `verify-feed` after inspecting the evidence. An approved and eligible replacement takes the previous revision's place in the feed. The editorial database retains both revisions and their decisions. Supply the same `--graph-topics` file when checking or reading a feed containing these revisions.
 
 ## Feed handoff
 

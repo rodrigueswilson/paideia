@@ -8,16 +8,18 @@ from pathlib import Path
 import re
 import sqlite3
 
-from .queue import ReviewQueue
+from .concepts import load_topics
 from .post_packet import write_packet
+from .queue import ReviewQueue
 from .workbench import ReviewStore, now, read_only
 
 
 class PostQueue:
-    def __init__(self, path, evidence, *, readonly=False):
+    def __init__(self, path, evidence, *, readonly=False, topics=None):
         self.path = Path(path)
         self.evidence = evidence
         self.readonly = readonly
+        self.topics = topics
         if readonly:
             with closing(self.connect()) as db:
                 db.execute("SELECT 1 FROM posts LEFT JOIN editorial_decisions USING(revision) LIMIT 1")
@@ -87,13 +89,56 @@ class PostQueue:
                                "kind": claim[1], "text": claim[0], "citations": ordered})
         return result
 
-    def enqueue(self, title, objective, prompt, claim_ids):
+    def concept_material(self, concept_ids, claims, originals=None):
+        if not self.topics:
+            raise ValueError("Concept profiles require the private topic file")
+        labels, assignments, profiles = self.topics
+        known = {claim["claim_id"]: claim for claim in claims}
+        result = []
+
+        def citations(refs):
+            citations = []
+            for ref in refs:
+                cid = ref["claim_id"]
+                if cid not in known:
+                    [known[cid]] = self.material([cid], originals)
+                matches = [cite for cite in known[cid]["citations"]
+                           if (cite["zotero_item_key"], cite["pdf_page"]) == (ref["item"], ref["page"])]
+                if len(matches) != 1:
+                    raise ValueError("A concept profile source page no longer resolves")
+                if matches[0] not in citations:
+                    citations.append(matches[0])
+            return citations
+
+        for concept in dict.fromkeys(concept_ids):
+            if concept not in profiles or not any(concept in assignments.get(row["claim_id"], [])
+                                                   for row in claims):
+                raise ValueError(f"Concept {concept} needs a profile and a related claim in the post")
+            profile = profiles[concept]
+            example = profile["example"]
+            result.append({
+                "id": concept, "title": labels[concept], "definition": profile["definition"],
+                "citations": citations(profile["definition_sources"]),
+                "example": {"kind": example["kind"], "text": example["text"],
+                            "citations": citations(example.get("sources", []))},
+                "practice": profile["practice"],
+            })
+        return result
+
+    def enqueue(self, title, objective, prompt, claim_ids, *, concepts=(), supersedes=None):
         if not all(v.strip() for v in (title, objective, prompt)) or not claim_ids:
             raise ValueError("Provide a title, objective, practice prompt, and at least one claim")
         if not prompt.strip().endswith("?"):
             raise ValueError("Write the practice prompt as a question")
         payload = {"title": title.strip(), "objective": objective.strip(), "prompt": prompt.strip(),
                    "claims": self.material(claim_ids)}
+        if concepts:
+            payload["concepts"] = self.concept_material(concepts, payload["claims"])
+        if supersedes:
+            _, status, *_ = self.get(supersedes)
+            if status != "approved":
+                raise ValueError("A replacement must name an approved revision")
+            payload["supersedes"] = supersedes
         body = json.dumps(payload, sort_keys=True, ensure_ascii=False)
         revision = hashlib.sha256(body.encode()).hexdigest()
         with closing(self.connect()) as db, db:
@@ -120,8 +165,12 @@ class PostQueue:
         return json.loads(row[0]), row[1], row[2], row[3]
 
     def check_current(self, payload, originals=None):
-        if self.material([row["claim_id"] for row in payload["claims"]], originals) != payload["claims"]:
+        claims = self.material([row["claim_id"] for row in payload["claims"]], originals)
+        if claims != payload["claims"]:
             raise ValueError("Post wording or original PDF evidence changed")
+        if payload.get("concepts"):
+            if self.concept_material([row["id"] for row in payload["concepts"]], claims, originals) != payload["concepts"]:
+                raise ValueError("Concept profile wording or evidence changed")
 
     def decide(self, revision, outcome, editor, rationale):
         if outcome not in {"approved", "changes_requested"} or not editor.strip() or not rationale.strip():
@@ -132,6 +181,13 @@ class PostQueue:
         if outcome == "approved":
             self.check_current(payload)
         with closing(self.connect()) as db, db:
+            parent = payload.get("supersedes")
+            if outcome == "approved" and parent:
+                db.execute("BEGIN IMMEDIATE")
+                approved = db.execute("SELECT payload FROM posts JOIN editorial_decisions USING(revision) "
+                                      "WHERE outcome = 'approved'")
+                if any(json.loads(body).get("supersedes") == parent for (body,) in approved):
+                    raise ValueError("The previous revision already has an approved replacement")
             db.execute("INSERT INTO editorial_decisions VALUES (?,?,?,?,?)",
                        (revision, outcome, editor.strip(), rationale.strip(), now()))
         if outcome == "approved":
@@ -149,7 +205,14 @@ class PostQueue:
             except (ValueError, OSError):
                 continue
             ready.append({"revision": revision, **payload})
-        return ready
+        superseded = set()
+        for post in ready:
+            parent = post.get("supersedes")
+            while parent and parent not in superseded:
+                superseded.add(parent)
+                previous, _, *_ = self.get(parent)
+                parent = previous.get("supersedes")
+        return [post for post in ready if post["revision"] not in superseded]
 
     def verify_feed(self, revision):
         payload, status, *_ = self.get(revision)
@@ -167,14 +230,26 @@ def markdown(payload, revision, status):
     def literal(text):
         return re.sub(r"([\\`*_{}\[\]<>#|])", r"\\\1", " ".join(text.split()))
 
+    def sources(citations):
+        return "; ".join(f"*{literal(cite['title'])}*, original PDF p. {cite['pdf_page']} "
+                         f"(Zotero {literal(cite['zotero_item_key'])})" for cite in citations)
+
     lines = [f"# {literal(payload['title'])}", "",
              f"Private study post · Editorial status: **{status}**", "",
-             f"**Study goal:** {literal(payload['objective'])}", "",
-             "## What the sources say", ""]
+             f"**Study goal:** {literal(payload['objective'])}", ""]
+    if payload.get("concepts"):
+        lines.extend(["## Concepts in practice", ""])
+        for concept in payload["concepts"]:
+            example = concept["example"]
+            label = "Example from the sources" if example["kind"] == "source" else "Illustrative example"
+            example_sources = f" — {sources(example['citations'])}" if example["citations"] else ""
+            lines.extend([f"### {literal(concept['title'])}", "",
+                          f"**Definition:** {literal(concept['definition'])} — {sources(concept['citations'])}", "",
+                          f"**{label}:** {literal(example['text'])}{example_sources}", "",
+                          f"**Bilingual classroom suggestion:** {literal(concept['practice'])}", ""])
+    lines.extend(["## What the sources say", ""])
     for claim in payload["claims"]:
-        cites = "; ".join(f"*{literal(cite['title'])}*, original PDF p. {cite['pdf_page']} "
-                          f"(Zotero {literal(cite['zotero_item_key'])})" for cite in claim["citations"])
-        lines.extend([f"{literal(claim['text'])} — {cites}", ""])
+        lines.extend([f"{literal(claim['text'])} — {sources(claim['citations'])}", ""])
     lines.extend(["## Quick recall", "", literal(payload["prompt"]), "", f"Revision: `{revision}`", ""])
     return "\n".join(lines)
 
@@ -185,11 +260,14 @@ def main():
     parser.add_argument("--review-db", required=True, type=Path)
     parser.add_argument("--source-db", required=True, type=Path)
     parser.add_argument("--manifest", required=True, action="append", type=Path)
+    parser.add_argument("--graph-topics", type=Path)
     commands = parser.add_subparsers(dest="command", required=True)
     submit = commands.add_parser("enqueue")
     for option in ("title", "objective", "prompt"):
         submit.add_argument(f"--{option}", required=True)
     submit.add_argument("--claim", required=True, action="append")
+    submit.add_argument("--concept", action="append", default=[])
+    submit.add_argument("--supersedes")
     show = commands.add_parser("show")
     show.add_argument("revision")
     show.add_argument("--output", type=Path)
@@ -209,9 +287,11 @@ def main():
     if args.db.resolve() in {args.review_db.resolve(), args.source_db.resolve()}:
         parser.error("Use a separate database for the editorial queue")
     try:
-        queue = PostQueue(args.db, ReviewQueue(ReviewStore(args.review_db), args.source_db, args.manifest))
+        topics = load_topics(args.graph_topics) if args.graph_topics else None
+        queue = PostQueue(args.db, ReviewQueue(ReviewStore(args.review_db), args.source_db, args.manifest), topics=topics)
         if args.command == "enqueue":
-            output = {"revision": queue.enqueue(args.title, args.objective, args.prompt, args.claim)}
+            output = {"revision": queue.enqueue(args.title, args.objective, args.prompt, args.claim,
+                                                concepts=args.concept, supersedes=args.supersedes)}
         elif args.command == "show":
             payload, status, *_ = queue.get(args.revision)
             text = markdown(payload, args.revision, status)

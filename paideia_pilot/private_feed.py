@@ -5,9 +5,9 @@ from pathlib import Path
 import re
 
 from anki_evidence.posts import PostQueue
+from anki_evidence.concepts import load_topics
 from anki_evidence.queue import ReviewQueue
 from anki_evidence.workbench import ReviewStore
-from .frameworks_graph import load_topics
 
 
 class PrivateFeed:
@@ -59,8 +59,8 @@ def open_private_feed(config_path: Path) -> PrivateFeed:
         ReviewStore(file(config.get("review_db")), readonly=True),
         file(config.get("source_db")), [file(path) for path in manifests],
     )
-    queue = PostQueue(file(config.get("editorial_db")), evidence, readonly=True)
     topics = load_topics(file(config["graph_topics"])) if "graph_topics" in config else None
+    queue = PostQueue(file(config.get("editorial_db")), evidence, readonly=True, topics=topics)
     return PrivateFeed(queue, load_bibliography(file(config.get("bibliography"))), topics)
 
 
@@ -80,7 +80,12 @@ def reader_posts(feed):
 
     return [{
         "id": post["revision"], "title": post["title"], "objective": post["objective"],
-        "prompt": post["prompt"], "claims": [{
+        "prompt": post["prompt"], "supersedes": post.get("supersedes"),
+        "concepts": [{**concept, "citations": group_citations(concept["citations"]),
+                      "example": {**concept["example"],
+                                  "citations": group_citations(concept["example"]["citations"])}}
+                     for concept in post.get("concepts", [])],
+        "claims": [{
             "text": claim["text"], "citations": group_citations(claim["citations"]),
         } for claim in post["claims"]],
     } for post in feed.queue.feed()]

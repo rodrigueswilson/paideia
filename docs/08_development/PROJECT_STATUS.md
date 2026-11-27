@@ -40,6 +40,8 @@ Private reader, 2026-11-27: D-025 connects the approved feed to the [local Frame
 
 Unified Frameworks graph, 2026-11-27: D-026 connects all 25 current reviewed claims to 16 concepts, 23 original PDF pages, eight approved posts and 24 Anki card records in the [local knowledge graph](FRAMEWORKS_KNOWLEDGE_GRAPH.md). Desktop and phone checks verified its main browsing and navigation paths.
 
+Frameworks concept study material, 2026-11-27: Eight approved replacement posts include all 16 profiles alongside the 25 reviewed claims. The profiles include nine examples from the sources, seven illustrative examples, and bilingual classroom suggestions. The private Anki proposal specifies 12 card revisions and four additions for review.
+
 Frameworks graph overview, 2026-11-27: The overview displays all reviewed claims with concept labels and filters. Claim details use Claim, Evidence, and Reasoning and show the recorded review rationale. All 25 current claims have a rationale. Desktop keyboard and phone layout checks covered the overview and the path to the source, post and card.
 
 Connected map and concept profiles, 2026-11-27: The Frameworks map draws 41 concept-to-claim connections and opens the existing CER view from a claim. All 16 concepts have a source-linked definition and a bilingual classroom suggestion. Nine examples are sourced and seven are labeled illustrative.
