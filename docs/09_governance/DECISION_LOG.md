@@ -20,6 +20,7 @@
 | D-017 | Confirmed | Approve a local-only first-group real-source Docling ingestion pilot with explicit retention and no external processing or automatic backup |
 | D-018 | Confirmed | Start a bounded local concept-to-evidence graph proof on the approved source group; external matches and posts remain review-gated |
 | D-019 | Confirmed | Build a bounded read-only scholarly metadata discovery pilot using available API credentials without copying secrets or importing full text |
+| D-020 | Confirmed | Allow reviewed Zotero paper references and local attachments for owner-selected sources; add the supplied funds-of-identity article and ingest it under the local-only policy |
 
 For future decisions record ID, status, date, approver, context, alternatives, evidence, consequence, affected requirements and superseded decision. Do not rewrite history.
 
@@ -67,6 +68,16 @@ For future decisions record ID, status, date, approver, context, alternatives, e
 - Consequence: Commit and publish only reviewed nonprivate files. Keep local setup notes, credentials, databases and private source/learner material ignored. A public repository does not resolve the open source license decision.
 - Affected requirements: REQ-10/11/18 and governance of all public project files.
 - Superseded decision: None.
+
+## D-020 — reviewed paper additions to Zotero
+- Status/date/approver: Confirmed, 2026-11-26, owner (explicitly approved adding the supplied paper and local PDF to Zotero and ingesting it; subsequently authorized updating AGENTS.md to allow paper additions).
+- Context: Scholarly discovery found an apparently missing primary funds-of-identity article, and the owner supplied its PDF. The existing discovery prohibition needed a narrow owner-approved exception for reviewed paper imports.
+- Alternatives considered: Keep the file local without a Zotero reference; allow automatic import of all search hits; or permit reviewed owner-selected papers with duplicate and hash checks. The owner chose the reviewed import for this paper and authorized the standing paper-addition rule.
+- Scope: Add bibliographically checked paper references and local PDF attachments to Zotero for owner-selected sources. Record source identity, duplicate review, attachment hash and readback. This specific article may enter the D-017 ignored local Docling database under the same local-only retention and no-external-content policy. Do not bulk import search results, upload private PDFs to the Zotero Web API, modify unrelated records, or promote extraction to verified claims/cards/posts without source review.
+- Evidence: Owner instruction, publisher citation and original PDF first-page review; extraction and write checks are recorded in the task handoff, not assumed at approval time.
+- Consequence: AGENTS.md gains a narrow Zotero paper-write exception. D-019 discovery candidates remain proposals; papers are added only after review. D-012 Anki authority and D-017 source-data policy remain unchanged.
+- Affected requirements: REQ-03/04/09/10/13.
+- Superseded decision: None; clarifies the production-data discovery boundary for selected Zotero papers.
 
 ## D-016 — reusable book chapter tool
 - Status/date/approver: Confirmed, 2026-11-26, owner ("proceed" after the assistant explained that no reusable pipeline existed).

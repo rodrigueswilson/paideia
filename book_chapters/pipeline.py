@@ -155,12 +155,12 @@ class Zotero:
     def connect(self):
         self.server_id = self.request("/")[2]["Zotero-Server-ID"]
 
-    def authorize(self):
-        payload = json.dumps({"appName": "Paideia reviewed book chapters"}).encode()
+    def authorize(self, app_name="Paideia reviewed book chapters"):
+        payload = json.dumps({"appName": app_name}).encode()
         result = self.request("/local/authorize", "POST", payload,
                               {"Content-Type": "application/json"})[1]
         if not result.get("remember"):
-            raise RuntimeError("Choose Always Allow in Zotero; chapter uploads need multiple writes")
+            raise RuntimeError("Choose Always Allow in Zotero; attachment uploads need multiple writes")
         self.key = result["key"]
 
     def item(self, key):
