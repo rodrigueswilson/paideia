@@ -219,8 +219,14 @@ class EvidenceTests(unittest.TestCase):
         }]), encoding="utf-8")
         config = root / "feed.json"
         topics = root / "topics.json"
+        ref = {"claim_id": self.claim, "item": "TESTKEY", "page": 1}
         topics.write_text(json.dumps({
             "concepts": {"test-concept": "Test concept"}, "claims": {self.claim: ["test-concept"]},
+            "profiles": {"test-concept": {
+                "definition": "A reviewed definition.", "definition_sources": [ref],
+                "example": {"kind": "source", "text": "An example found in the PDF.", "sources": [ref]},
+                "practice": "Use a small classroom example.",
+            }},
         }), encoding="utf-8")
         config.write_text(json.dumps({
             "editorial_db": "posts.sqlite", "review_db": self.store.path.name,
@@ -272,6 +278,11 @@ class EvidenceTests(unittest.TestCase):
                     self.assertIn(f"post:{approved}", {node["id"] for node in graph["nodes"]})
                     self.assertNotIn(str(root), repr(graph))
                     pdf = next(node for node in graph["nodes"] if node["kind"] == "pdf")
+                    profile = next(node["profile"] for node in graph["nodes"] if node["kind"] == "concept")
+                    self.assertEqual(profile["definition"], "A reviewed definition.")
+                    page_one = next(node["id"] for node in graph["nodes"] if node["kind"] == "pdf" and node["page"] == 1)
+                    self.assertEqual(profile["sources"], [page_one])
+                    self.assertEqual(profile["example"]["sources"], [page_one])
                     path = f"/api/frameworks/graph/pdf/{pdf['id'][4:]}"
                     conn.request("GET", path)
                     response = conn.getresponse()

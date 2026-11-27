@@ -6,6 +6,8 @@ let concepts = new Map();
 let selected;
 let overviewFilter = "";
 let detailOpen = false;
+let overviewMode = "map";
+let mapLinks = [];
 
 function el(tag, text) {
   const node = document.createElement(tag);
@@ -64,7 +66,11 @@ function showClaim(id, focus = false) {
     const button = el("button", concept.label);
     button.type = "button";
     button.className = "quiet";
-    button.addEventListener("click", () => pickConcept(concept.id, false, id));
+    button.addEventListener("click", () => {
+      overviewFilter = concept.id;
+      showOverview();
+      byId("profile-title").focus();
+    });
     byId("related-concepts").append(button);
   }
   if (!related.length) byId("related-concepts").append(el("p", "Concept assignment pending"));
@@ -103,13 +109,118 @@ function conceptLabel(id) {
   return nodes.get(id)?.label ?? "Awaiting concept assignment";
 }
 
+function renderProfile() {
+  const panel = byId("concept-profile");
+  panel.hidden = !overviewFilter || overviewFilter === "unassigned";
+  if (panel.hidden) return;
+  const concept = nodes.get(overviewFilter);
+  byId("profile-title").textContent = concept.label;
+  const body = byId("profile-body");
+  body.replaceChildren();
+  if (!concept.profile) {
+    body.append(el("p", "A current definition and its source pages are awaiting review."));
+    return;
+  }
+  function add(label, text, sources = []) {
+    body.append(el("h4", label), el("p", text));
+    if (sources.length) {
+      const list = el("ul");
+      list.className = "profile-sources";
+      for (const id of sources) list.append(pdfItem(nodes.get(id)));
+      body.append(list);
+    }
+  }
+  const { definition, sources, example, practice } = concept.profile;
+  add("Definition", definition, sources);
+  if (example) {
+    add(example.kind === "source" ? "Example from the sources" : "Illustrative example",
+      example.text, example.sources);
+  }
+  add("Try it in a bilingual classroom", practice);
+}
+
+function drawConnections() {
+  const canvas = byId("map-canvas");
+  const lines = byId("connection-lines");
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  lines.setAttribute("viewBox", `0 0 ${rect.width} ${rect.height}`);
+  lines.replaceChildren();
+  for (const { concept, start, end } of mapLinks) {
+    const a = start.getBoundingClientRect();
+    const b = end.getBoundingClientRect();
+    const x1 = a.right - rect.left;
+    const x2 = b.left - rect.left;
+    const y1 = (a.top + a.bottom) / 2 - rect.top;
+    const y2 = (b.top + b.bottom) / 2 - rect.top;
+    const mid = (x1 + x2) / 2;
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", `M ${x1} ${y1} C ${mid} ${y1}, ${mid} ${y2}, ${x2} ${y2}`);
+    if (concept === overviewFilter) path.classList.add("featured");
+    lines.append(path);
+  }
+}
+
+function renderMap(visible) {
+  const left = byId("map-concepts");
+  const right = byId("map-claims");
+  left.replaceChildren();
+  right.replaceChildren();
+  mapLinks = [];
+  const topicIds = new Set();
+  const topicsOf = new Map(visible.map((id) => {
+    const ids = (targets.get(id)?.get("ABOUT") ?? []).map((topic) => topic.id);
+    for (const topic of ids) topicIds.add(topic);
+    return [id, ids];
+  }));
+  const topicOrder = [...topicIds].sort((a, b) => conceptLabel(a).localeCompare(conceptLabel(b)));
+  const positions = new Map(topicOrder.map((id, position) => [id, position]));
+  const buttons = new Map();
+  function node(list, label, action) {
+    const item = el("li");
+    const button = el("button", label);
+    button.type = "button";
+    button.addEventListener("click", action);
+    item.append(button);
+    list.append(item);
+    return button;
+  }
+  for (const id of topicOrder) {
+    const button = node(left, conceptLabel(id), () => {
+      overviewFilter = id;
+      renderOverview();
+      byId("profile-title").focus();
+    });
+    button.dataset.concept = id;
+    button.setAttribute("aria-pressed", String(id === overviewFilter));
+    buttons.set(id, button);
+  }
+  if (!buttons.size) left.append(el("li", "Concept assignment pending"));
+  const rank = new Map();
+  for (const [id, tags] of topicsOf) {
+    rank.set(id, tags.length ? tags.reduce((total, tag) => total + positions.get(tag), 0) / tags.length : Infinity);
+  }
+  for (const id of [...visible].sort((a, b) => rank.get(a) - rank.get(b))) {
+    const button = node(right, nodes.get(id).label, () => openClaim(id));
+    button.dataset.claim = id;
+    for (const topic of topicsOf.get(id)) mapLinks.push({concept: topic, start: buttons.get(topic), end: button});
+  }
+  requestAnimationFrame(drawConnections);
+}
+
 function renderOverview() {
   const grid = byId("overview-claims");
   const visible = overviewFilter
     ? concepts.get(overviewFilter) ?? []
     : [...nodes.values()].filter((node) => node.kind === "claim").map((node) => node.id);
+  grid.hidden = overviewMode !== "list";
+  byId("connections-view").hidden = overviewMode !== "map";
+  byId("map-mode").setAttribute("aria-pressed", String(overviewMode === "map"));
+  byId("list-mode").setAttribute("aria-pressed", String(overviewMode === "list"));
+  renderProfile();
+  if (overviewMode === "map") renderMap(visible);
   grid.replaceChildren();
-  for (const id of visible) {
+  for (const id of overviewMode === "list" ? visible : []) {
     const row = el("li");
     const button = el("button");
     button.type = "button";
@@ -146,7 +257,8 @@ function showOverview(focus = false) {
   byId("graph-overview").hidden = false;
   renderOverview();
   if (focus) {
-    const button = [...byId("overview-claims").querySelectorAll("button")].find((node) => node.dataset.claim === selected);
+    const list = byId(overviewMode === "map" ? "map-claims" : "overview-claims");
+    const button = [...list.querySelectorAll("button")].find((node) => node.dataset.claim === selected);
     (button ?? byId("overview-title")).focus();
   }
 }
@@ -226,4 +338,7 @@ async function loadGraph() {
 byId("concept-select").addEventListener("change", (event) => pickConcept(event.target.value));
 byId("refresh-graph").addEventListener("click", loadGraph);
 byId("back-to-overview").addEventListener("click", () => showOverview(true));
+byId("map-mode").addEventListener("click", () => { overviewMode = "map"; renderOverview(); });
+byId("list-mode").addEventListener("click", () => { overviewMode = "list"; renderOverview(); });
+new ResizeObserver(drawConnections).observe(byId("map-canvas"));
 loadGraph();

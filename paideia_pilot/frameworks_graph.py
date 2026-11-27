@@ -20,15 +20,43 @@ def load_topics(path):
                 or any(not isinstance(tag, str) or tag not in concepts for tag in tags)
                 or len(set(tags)) != len(tags)):
             raise ValueError("Invalid reviewed claim assignment")
-    return concepts, assignments
+    profiles = data.get("profiles", {})
+    if not isinstance(profiles, dict):
+        raise ValueError("Expected a concept profile collection")
+
+    def check_refs(refs, concept):
+        return (isinstance(refs, list) and bool(refs) and all(
+            isinstance(ref, dict)
+            and isinstance(ref.get("claim_id"), str)
+            and concept in assignments.get(ref["claim_id"], [])
+            and isinstance(ref.get("item"), str) and bool(ref["item"].strip())
+            and type(ref.get("page")) is int and ref["page"] > 0
+            for ref in refs
+        ))
+
+    def nonempty(record, field):
+        return isinstance(record.get(field), str) and bool(record[field].strip())
+
+    for concept, profile in profiles.items():
+        if (concept not in concepts or not isinstance(profile, dict)
+                or not nonempty(profile, "definition") or not nonempty(profile, "practice")
+                or not check_refs(profile.get("definition_sources"), concept)):
+            raise ValueError("Each concept profile needs a definition, source pages, and a practice suggestion")
+        example = profile.get("example")
+        if (not isinstance(example, dict) or not nonempty(example, "text")
+                or example.get("kind") not in {"source", "illustrative"}
+                or (example["kind"] == "source" and not check_refs(example.get("sources"), concept))
+                or (example["kind"] == "illustrative" and example.get("sources"))):
+            raise ValueError("Examples need a source reference or an illustrative label")
+    return concepts, assignments, profiles
 
 
 def project_graph(feed):
     """Return the public-to-local-browser projection plus server-only PDF locators."""
-    concepts, assignments = feed.topics
+    concepts, assignments, profiles = feed.topics
     posts = feed.queue.feed()
     nodes, edges, originals = {}, set(), {}
-    post_claims = {}
+    post_claims, page_ids = {}, {}
 
     def add(kind, key, **fields):
         identifier = f"{kind}:{key}"
@@ -80,7 +108,27 @@ def project_graph(feed):
             metadata = feed.bibliography.get((item, document), {})
             source = add("pdf", key, label=cite["title"], page=page, **metadata)
             edges.add((target, "SUPPORTED_BY", source))
+            page_ids[claim_id, item, page] = source
             originals.setdefault(key, (claim_id, cite))
+
+    def resolve(refs):
+        ids = [page_ids.get((ref["claim_id"], ref["item"], ref["page"])) for ref in refs]
+        return list(dict.fromkeys(ids)) if all(ids) else None
+
+    for concept, profile in profiles.items():
+        node = nodes.get(f"concept:{concept}")
+        if node is None:
+            continue
+        sources = resolve(profile["definition_sources"])
+        if sources is None:
+            continue
+        example = profile["example"]
+        example_sources = resolve(example.get("sources", []))
+        node["profile"] = {"definition": profile["definition"], "sources": sources,
+                           "practice": profile["practice"], "example": None}
+        if example_sources is not None:
+            node["profile"]["example"] = {"kind": example["kind"], "text": example["text"],
+                                          "sources": example_sources}
     counts = {kind: sum(node["kind"] == kind for node in nodes.values())
               for kind in ("concept", "claim", "pdf", "post", "anki")}
     return {"nodes": list(nodes.values()),

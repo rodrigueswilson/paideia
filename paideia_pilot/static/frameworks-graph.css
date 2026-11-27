@@ -5,6 +5,7 @@
   padding: clamp(14px, 3vw, 30px);
 }
 .overview h2 { margin: 0 0 15px; font: 400 clamp(1.5rem, 3vw, 2.2rem)/1.2 var(--serif); }
+.overview-mode { margin-bottom: 12px; }
 .overview-concepts { display: flex; flex-wrap: wrap; gap: 6px; }
 .overview-concepts button {
   border: 1px solid #a4b6a6;
@@ -40,6 +41,57 @@
 }
 .overview-claim:hover { background: #edf2e9; border-color: #688a76; }
 .overview-tags { color: var(--forest); font-size: .79rem; font-weight: 650; }
+.concept-profile {
+  margin: 0 0 18px;
+  padding: clamp(12px, 2.2vw, 21px);
+  background: #edf2e9;
+  border: 1px solid #c5d4c6;
+  border-radius: 7px;
+}
+.concept-profile h3 { font: 1.45rem var(--serif); }
+.concept-profile h4 { margin: 11px 0 0; font-size: .94rem; }
+.concept-profile p, .profile-sources { margin: 3px 0 0; max-width: 75ch; }
+.profile-sources { padding-left: 18px; color: var(--muted); font-size: .85rem; }
+.profile-sources li > small { display: block; }
+.map-nav-hint { color: var(--muted); font-size: .88rem; }
+.map-scroll {
+  overflow: auto;
+  max-height: min(72vh, 720px);
+  border: 1px solid var(--rule);
+  border-radius: 7px;
+  background: #f5f6f1;
+}
+.map-canvas {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(160px, 1fr) minmax(280px, 2fr);
+  gap: clamp(48px, 10vw, 140px);
+  min-width: 530px;
+  padding: 14px;
+}
+#connection-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#connection-lines path { fill: none; stroke: #6e947f; stroke-width: 1.35; opacity: .71; }
+#connection-lines path.featured { stroke: var(--forest); stroke-width: 2.4; opacity: 1; }
+.map-column { z-index: 1; min-width: 0; display: flex; flex-direction: column; }
+.map-column h3 { margin: 0 0 8px; font-size: .92rem; }
+.map-column ul { list-style: none; margin: 0; padding: 0; display: flex; flex: 1; flex-direction: column; gap: 8px; }
+#map-concepts { justify-content: space-between; }
+.map-column button {
+  width: 100%;
+  min-height: 35px;
+  padding: 6px 8px;
+  line-height: 1.4;
+  font-size: .86rem;
+  text-align: left;
+  color: var(--forest);
+  background: #fffefa;
+  border: 1px solid #9fb7a7;
+  border-radius: 5px;
+  cursor: pointer;
+}
+#map-concepts button { background: #e6eee4; font-weight: 650; }
+#map-concepts button[aria-pressed="true"] { background: var(--forest); color: white; }
+.map-column button:hover { border-color: var(--forest); box-shadow: 0 1px 2px #29453530; }
 .back-to-overview { margin: 0 0 12px; }
 .graph-layout {
   display: grid;

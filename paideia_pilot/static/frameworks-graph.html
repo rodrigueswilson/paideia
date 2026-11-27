@@ -26,9 +26,27 @@
     <p id="graph-status" class="status" role="status">Loading reviewed links…</p>
     <section id="graph-overview" class="overview" aria-labelledby="overview-title" hidden>
       <h2 id="overview-title" tabindex="-1">Concepts and claims</h2>
+      <div class="overview-mode mode" role="group" aria-label="Overview layout">
+        <button type="button" id="map-mode" aria-pressed="true">Connections map</button>
+        <button type="button" id="list-mode" aria-pressed="false">Claim list</button>
+      </div>
       <div id="overview-concepts" class="overview-concepts" role="group" aria-label="Filter claims by concept"></div>
       <p id="overview-count" class="status" role="status"></p>
-      <ul id="overview-claims" class="overview-claims" aria-label="Reviewed claims"></ul>
+      <section id="concept-profile" class="concept-profile" aria-labelledby="profile-title" hidden>
+        <h3 id="profile-title" tabindex="-1"></h3>
+        <div id="profile-body"></div>
+      </section>
+      <div id="connections-view">
+        <p class="map-nav-hint" id="map-navigation">Select a concept for its definition or a claim for its evidence and reasoning.</p>
+        <div class="map-scroll" tabindex="0" role="region" aria-label="Scrollable connections map" aria-describedby="map-navigation">
+          <div class="map-canvas" id="map-canvas">
+            <svg id="connection-lines" aria-hidden="true" focusable="false"></svg>
+            <div class="map-column"><h3>Concepts</h3><ul id="map-concepts"></ul></div>
+            <div class="map-column"><h3>Reviewed claims</h3><ul id="map-claims"></ul></div>
+          </div>
+        </div>
+      </div>
+      <ul id="overview-claims" class="overview-claims" aria-label="Reviewed claims" hidden></ul>
     </section>
     <div id="graph-view" hidden>
       <button type="button" id="back-to-overview" class="quiet back-to-overview">Back to overview</button>
