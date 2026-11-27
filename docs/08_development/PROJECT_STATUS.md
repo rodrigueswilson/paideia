@@ -27,3 +27,5 @@ Frameworks Anki revision, 2026-11-27: The owner authorized the proposed edits. A
 Reusable Anki edits, 2026-11-27: Under D-022, the [edit workflow](ANKI_EDIT_WORKFLOW.md) turns the Frameworks steps into a CLI. The disposable backend checks exercised rehearsal, approval, stale collection rejection, schedule and review preservation, and batch-scoped queueing.
 
 Private post workflow, 2026-11-27: Under D-023, the [study post workflow](STUDY_POST_WORKFLOW.md) assembles active supported claims, cites verified original PDF attachments and pages, and queues an exact revision for editorial review. The Frameworks comparison draft has three cited claims and is pending. The approved-only feed handoff is empty.
+
+Frameworks editorial review, 2026-11-27: Three paraphrases passed checks against two original PDF pages. The approved revision and all three page citations were verified in the private feed handoff. The workflow guide records opportunities to group source page checks and automate feed readback.

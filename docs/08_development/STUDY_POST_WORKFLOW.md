@@ -33,4 +33,12 @@ This outputs structured private JSON for a feed reader. It returns approved revi
 
 ## Frameworks trial
 
-The first real draft compares funds of knowledge and funds of identity. Three supported claims use two original pages. It is queued for editorial review and the feed handoff is empty. The private draft and its editorial database are available in ignored local storage.
+The first real draft compares funds of knowledge and funds of identity. The editor checked its three paraphrases against two original PDF pages and approved the exact revision. The private feed handoff returned that revision with all three citations. The approved Markdown preview and editorial database are in ignored local storage.
+
+## Editorial automation
+
+- Build a private review packet that groups claims by original document and page. The Frameworks trial had three citations and two unique pages, so the reviewer only needed to open two pages.
+- Prefill each claim with the source title, page, attachment hash and current evidence status. The existing checks can reject a stale claim, a mismatched PDF or a changed revision before review.
+- After an editor records a decision, verify the revision and citation list in the dynamic feed output. Generate the Markdown preview from that same revision and decision.
+
+The editor judges whether each paraphrase preserves the source's meaning and whether the practice question creates a misleading implication. In this trial, a single resource can serve both roles. The distinction in the post concerns how the resource is used.
