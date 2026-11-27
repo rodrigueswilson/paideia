@@ -1,0 +1,24 @@
+# Local Anki evidence workbench
+
+The workbench uses an authorized Anki snapshot and a Docling SQLite database as read-only inputs. It stores claim wording, candidate locators, reviewer attestations, decisions and proposed edits in a separate private SQLite file. Use the Git-ignored `data/` directory for the review store, reports, and drafts.
+
+## Run a review
+
+Run `python -m anki_evidence --help` for the commands and append `--help` to any subcommand for its arguments. Use the same `--db data/review.sqlite` for each command.
+
+1. Run `inventory` with the copied Anki database and its deck path. This prototype uses a modern Anki snapshot with one card per note.
+2. Run `report` to find the local note IDs, then use `claim` to record each material assertion. Use `decomposed` when the assertions have been entered.
+3. Use `search` to retrieve source candidates. The search score counts distinct matching phrases. An optional Zotero item key limits the search to a known work.
+4. Open the original attachment at the indicated PDF page. After inspecting the page, use `review` to record the checked page, stance and rationale. The tool checks that the supplied PDF matches the document hash. The reviewer is responsible for checking the passage in context.
+5. Use `decide` to record the claim disposition and any proposed wording. The report identifies stale and contested support. Refresh the snapshot with `inventory` to detect changed card content.
+6. Use `draft` with supported claim IDs to assemble a private Markdown draft of reviewed paraphrases with source locators. The output remains pending editorial review.
+
+## Frameworks first pass
+
+The November 27 run inventoried 23 cards and recorded 38 material assertions for review. Twenty-five assertions received a disposition after checks against original PDF text or rendered pages. Seventeen were supported, four qualified, two contradicted, and two had insufficient support in the checked passage. Thirteen remain unreviewed. The primary funds-of-identity article supports the definition and grounds a correction to the attribution. The rendered book cover also grounds two author-name corrections.
+
+A known-page retrieval check found 22 of 25 checked pages in the top ten results across the source database. Median search time was 33.5 ms. A second check restricted to a known Zotero item found 25 of 25 pages within the first 100 matches, with a median of 9.16 ms. This is a retrospective check on one database with reviewer-selected terms. Precision against comprehensively labeled results and reviewer time per card remain unmeasured.
+
+The local Zotero API refused connections during source-gap preflight. Existing source records for cultural capital, broader deficit-thinking coverage and schoolwide cultural competence remain candidates for a subsequent approved ingestion. The course-level cultural-competence question still needs a scope decision. A school-level source would support a narrower card than the current cross-profession wording.
+
+The private review database and the report carry the claim-level details. Source invalidation is checked against the current extraction database and card invalidation against the latest imported snapshot. Revalidate the original PDF before publishing if its bytes may have changed since the review.
