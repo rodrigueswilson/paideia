@@ -40,3 +40,5 @@ This outputs structured private JSON for a feed reader. It returns approved revi
 The first real draft compares funds of knowledge and funds of identity. The editor checked its three paraphrases against two original PDF pages and approved the exact revision. The private feed handoff returned that revision with all three citations. The approved Markdown preview and editorial database are in ignored local storage.
 
 The Frameworks packet displays three claims alongside two unique original pages. The editor judges whether each paraphrase preserves the source's meaning and whether the practice question creates a misleading implication. In this trial, a single resource can serve both roles. The distinction in the post concerns how the resource is used.
+
+The follow-up batch grouped the remaining 22 active supported Frameworks claims into seven posts. The agent reviewed 23 distinct original PDF pages across the batch, recorded a rationale for each exact revision under D-024, and verified all seven in the private feed. Together with the first post, the feed covers all 25 active supported Frameworks claims.

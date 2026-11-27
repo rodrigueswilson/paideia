@@ -33,3 +33,5 @@ Frameworks editorial review, 2026-11-27: Three paraphrases passed checks against
 Editorial packet, 2026-11-27: The private packet groups claims by original PDF page and displays each hash-verified page beside its claims. The approval command now checks the exact revision and citations in the dynamic feed handoff. The Frameworks packet contains two original pages and three claims.
 
 Editorial authority, 2026-11-27: Under D-024, the owner assigned the agent responsibility for editorial approval of private study posts that satisfy the documented original-source checks. The agent records a decision on each exact revision.
+
+Frameworks study posts, 2026-11-27: Seven additional private posts cover the 22 active supported claims outside the first study post. Each revision passed editorial review against the original pages and was verified in the private feed. The eight approved posts cover all 25 active supported Frameworks claims.
