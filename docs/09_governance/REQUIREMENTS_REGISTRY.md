@@ -35,3 +35,7 @@ These constraints do not change C/P/R classifications or count as acceptance evi
 ## Bounded book-chapter tool authorization, 2026-11-26
 
 D-016 permits a review-gated local chapter planner and Zotero reference/attachment tool for REQ-03/04, using existing pinned PDF code for REQ-10 and explicit provenance/review checks for proposed REQ-13. Synthetic tests and read-only book checks do not satisfy the broader acceptance evidence for these requirements. D-013's Paideia real-source ingestion boundary remains in force.
+
+## Local-only real-source extraction approval, 2026-11-26
+
+D-017 supplies a bounded real-source data policy and scope for a separate Docling ingestion pilot (REQ-03/04/10/13). It does not change the synthetic D-014 learning loop, authorize real learner events under REQ-08, or satisfy the broader acceptance evidence. Citation and layout validation remain pending.

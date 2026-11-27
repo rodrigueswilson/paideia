@@ -17,6 +17,7 @@
 | D-014 | Confirmed | Approve bounded implementation of the synthetic PDF-to-question-to-answer technical pilot |
 | D-015 | Confirmed | Use local Git and publish a sanitized public GitHub repository |
 | D-016 | Confirmed | Build a bounded, review-gated local book chapter splitting and Zotero reference tool; synthetic validation before any new production book write |
+| D-017 | Confirmed | Approve a local-only first-group real-source Docling ingestion pilot with explicit retention and no external processing or automatic backup |
 
 For future decisions record ID, status, date, approver, context, alternatives, evidence, consequence, affected requirements and superseded decision. Do not rewrite history.
 
@@ -73,3 +74,13 @@ For future decisions record ID, status, date, approver, context, alternatives, e
 - Consequence: Implement a local chapter planning/splitting and Zotero write tool using pinned `pypdf` and the documented local API. No automatic production Zotero writes during development. This does not approve Paideia database ingestion of private sources, change D-013, or settle real-source retention and external-processing policy.
 - Affected requirements: REQ-03/04/10/13.
 - Superseded decision: None; this is a bounded scope addition beyond D-014.
+
+## D-017 — local-only real-source extraction pilot
+- Status/date/approver: Confirmed, 2026-11-26, owner (explicit response approving the proposed local-only pilot policy).
+- Context: The owner requested ingestion of selected Zotero books, chapters and papers with Docling. D-013 required a later approved policy and scope before private sources entered Paideia's database.
+- Alternatives considered: Continue synthetic-only tests; use external processing/automatic sync; or allow a bounded local-only derived-data pilot. The owner approved the local-only option.
+- Scope and policy: The first mapped source group may be extracted into an ignored local SQLite database. Store extracted text, table cells, figure metadata, source locators and hashes. Leave original PDFs in Zotero. Send no source content to external services; make no automatic backup; retain derived records until explicit owner deletion. Do not collect real learner events or change Anki. Public DOI-only metadata lookup for alternative formats is permitted as source discovery, not source-content transfer.
+- Evidence: The prior chapter discovery experiment, source candidate mapping, installed Docling 2.82.0 and synthetic store checks. Ingestion results and quality caveats are reported separately; the owner approval itself does not validate extraction fidelity.
+- Consequence: A separate real-source ingestion database and code path may be used for this bounded group. The D-014 study loop remains synthetic under D-013. Broader source import, backups, exports, sync, external AI processing, retention changes and use of derived claims/cards require later decisions.
+- Affected requirements: REQ-03/04/10/13.
+- Superseded decision: None; D-013 still governs the synthetic technical pilot and all unapproved real-data uses.
