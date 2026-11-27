@@ -8,7 +8,9 @@ For a given claim, multiple citations to the same source record and PDF are disp
 
 **Concepts in practice** appears in the reading view and after **Show key points** in recall practice. Each concept includes a definition with original PDF citations, an example labeled **Example from the sources** or **Illustrative example**, and a **Bilingual classroom suggestion**. Examples from the sources include their own original PDF citations.
 
-Select **Knowledge graph** to browse the same reviewed claims by concept and follow links to PDF pages, approved posts and Anki card records. See [the graph guide](FRAMEWORKS_KNOWLEDGE_GRAPH.md) for setup.
+Use the top navigation to switch between **Posts**, **Concepts**, **Claims**, and the **Connections** map. Open a claim for its PDF evidence, related posts, and Anki card. See [the graph guide](FRAMEWORKS_KNOWLEDGE_GRAPH.md) for setup.
+
+A sourced example can include a separately labeled **Interpretation** when the post adds a possible reading for study. Its source citation stays with the sourced portion of the example.
 
 Answers live in the current tab's memory. Refreshing or closing the tab clears them. The reader fetches approved posts on entry and when you select Reload posts.
 

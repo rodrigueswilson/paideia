@@ -49,6 +49,9 @@ function writeConcepts(target, concepts) {
     block.append(element("h5", sourced ? "Example from the sources" : "Illustrative example"),
       element("p", profile.example.text));
     if (sourced) block.append(citationList(profile.example.citations));
+    if (profile.example.interpretation) {
+      block.append(element("h5", "Interpretation"), element("p", profile.example.interpretation));
+    }
     block.append(element("h5", "Bilingual classroom suggestion"), element("p", profile.practice));
     group.append(block);
   }
@@ -129,7 +132,7 @@ async function loadPosts() {
     const response = await fetch("/api/frameworks", { cache: "no-store" });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error);
-    byId("graph-link").hidden = !data.knowledge_graph;
+    for (const link of document.querySelectorAll("[data-graph-link]")) link.hidden = !data.knowledge_graph;
     posts = data.posts;
     const availableIds = new Set(posts.map((post) => post.id));
     for (const id of notes.keys()) if (!availableIds.has(id)) notes.delete(id);
@@ -138,7 +141,7 @@ async function loadPosts() {
       byId("feed-status").textContent = "No approved posts with current source evidence are available.";
       return;
     }
-    selectPost(Math.max(0, posts.findIndex((post) => post.id === previousId || post.supersedes === previousId)));
+    selectPost(Math.max(0, posts.findIndex((post) => post.id === previousId || post.previous_revisions.includes(previousId))));
     byId("workspace").hidden = false;
     byId("feed-status").textContent = `${posts.length} approved ${posts.length === 1 ? "post" : "posts"}`;
   } catch {

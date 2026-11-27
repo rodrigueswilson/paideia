@@ -12,8 +12,11 @@
   <header class="masthead">
     <div class="bar">
       <a class="brand" href="/frameworks">Paideia</a>
-      <nav class="masthead-links" aria-label="Paideia">
-        <a class="pilot-link" href="/frameworks">Frameworks posts</a>
+      <nav class="masthead-links" aria-label="Frameworks">
+        <a href="/frameworks">Posts</a>
+        <a href="/frameworks/graph?view=concepts" data-view="concepts">Concepts</a>
+        <a href="/frameworks/graph?view=claims" data-view="claims">Claims</a>
+        <a href="/frameworks/graph" data-view="map" aria-current="page">Connections</a>
         <a class="pilot-link" href="/">Technical pilot</a>
       </nav>
     </div>
@@ -26,10 +29,6 @@
     <p id="graph-status" class="status" role="status">Loading reviewed links…</p>
     <section id="graph-overview" class="overview" aria-labelledby="overview-title" hidden>
       <h2 id="overview-title" tabindex="-1">Concepts and claims</h2>
-      <div class="overview-mode mode" role="group" aria-label="Overview layout">
-        <button type="button" id="map-mode" aria-pressed="true">Connections map</button>
-        <button type="button" id="list-mode" aria-pressed="false">Claim list</button>
-      </div>
       <div id="overview-concepts" class="overview-concepts" role="group" aria-label="Filter claims by concept"></div>
       <p id="overview-count" class="status" role="status"></p>
       <section id="concept-profile" class="concept-profile" aria-labelledby="profile-title" hidden>

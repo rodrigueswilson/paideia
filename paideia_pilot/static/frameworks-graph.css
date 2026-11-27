@@ -5,8 +5,8 @@
   padding: clamp(14px, 3vw, 30px);
 }
 .overview h2 { margin: 0 0 15px; font: 400 clamp(1.5rem, 3vw, 2.2rem)/1.2 var(--serif); }
-.overview-mode { margin-bottom: 12px; }
 .overview-concepts { display: flex; flex-wrap: wrap; gap: 6px; }
+.overview-concepts + .concept-profile { margin-top: 12px; }
 .overview-concepts button {
   border: 1px solid #a4b6a6;
   border-radius: 5px;

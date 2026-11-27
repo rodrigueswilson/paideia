@@ -1,6 +1,6 @@
 # Frameworks knowledge graph
 
-Open `http://127.0.0.1:8766/frameworks/graph` or select **Knowledge graph** from the Frameworks reader. The default **Connections map** draws lines from concept nodes to reviewed claim nodes. Select a concept to see its profile and highlight its connections. Select a claim to open CER, follow its original PDF links, open an approved post, or expand its Anki card. **Claim list** offers a text view, and **Back to overview** restores the filter and focus.
+Open **Connections** from the Frameworks navigation to view the map of concepts and claims. **Concepts** opens profiles and **Claims** opens the reviewed claim list. Select a claim to open CER, follow its original PDF links, open an approved post, or expand its Anki card. **Back to overview** restores the filter and focus.
 
 ## Visual structure and CER
 
@@ -54,4 +54,4 @@ New or revised supported claims are visible under **Awaiting concept assignment*
 
 An optional `profiles` object maps each concept ID to `definition`, `definition_sources`, `example`, and `practice`. A source reference specifies `claim_id`, Zotero `item`, and original PDF `page`. A sourced example has `kind: "source"` and `sources`. An illustrative example has `kind: "illustrative"` and no source assertions. The app resolves these references through the associated current reviewed claims. A definition whose evidence can no longer be resolved awaits review.
 
-The Frameworks deployment has 16 concept profiles, 38 supported claims, 23 original PDF pages, eight approved posts and links to all 28 current Anki cards. Two cards display evidence qualifications alongside their narrower supported claims.
+The Frameworks deployment has 16 concept profiles, 38 supported claims, 23 original PDF pages, eight approved posts and links to all 28 current Anki cards. The previous qualifications for the intersectionality and confianza wording are preserved in review history.

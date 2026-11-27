@@ -111,6 +111,8 @@ def write_packet(queue, revision, output):
                 f"{escape(concept['practice'])}</p>")
         if example["kind"] == "illustrative":
             text += f"<p><strong>Illustrative example</strong><br>{escape(example['text'])}</p>"
+        if "interpretation" in example:
+            text += f"<p><strong>Interpretation</strong><br>{escape(example['interpretation'])}</p>"
         supplements.append(text)
     header = (
         f'<header><p class="status">Private editorial review · {escape(status)}</p><h1>{title}</h1>'

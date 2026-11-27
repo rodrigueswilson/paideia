@@ -239,10 +239,16 @@ class EvidenceTests(unittest.TestCase):
                                   concepts=["test"], supersedes=first)
         with self.assertRaisesRegex(ValueError, "already has an approved replacement"):
             posts.decide(competing, "approved", "Editor", "Checked the amended definition")
+        bridge["example"] = {"kind": "source", "text": "A sourced example.", "sources": [reference],
+                             "interpretation": "A possible reading of the example."}
         refreshed = posts.enqueue("Test post", "Recall the concept", "Can you recall it?", [self.claim],
                                   concepts=["test"], supersedes=replacement)
         self.assertTrue(posts.decide(refreshed, "approved", "Editor", "Checked the amended definition")["feed_verified"])
         self.assertEqual([row["revision"] for row in posts.feed()], [refreshed])
+        payload, status, *_ = posts.get(refreshed)
+        self.assertIn("**Interpretation:** A possible reading of the example.", markdown(payload, refreshed, status))
+        bridge["example"]["interpretation"] = "Changed after editorial approval."
+        self.assertEqual([row["revision"] for row in posts.feed()], [first])
         self.pdf.write_bytes(b"changed source bytes")
         self.assertEqual(posts.feed(), [])
         with self.assertRaisesRegex(ValueError, "Approval is recorded"):

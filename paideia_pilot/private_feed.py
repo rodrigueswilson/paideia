@@ -77,6 +77,13 @@ def open_private_feed(config_path: Path) -> PrivateFeed:
 
 def reader_posts(feed):
     """Project the approved handoff into text and citations consumed by the reader."""
+    def previous_revisions(post):
+        revisions = []
+        while previous := post.get("supersedes"):
+            revisions.append(previous)
+            post, *_ = feed.queue.get(previous)
+        return revisions
+
     def group_citations(citations):
         groups = {}
         for cite in citations:
@@ -91,7 +98,7 @@ def reader_posts(feed):
 
     return [{
         "id": post["revision"], "title": post["title"], "objective": post["objective"],
-        "prompt": post["prompt"], "supersedes": post.get("supersedes"),
+        "prompt": post["prompt"], "supersedes": post.get("supersedes"), "previous_revisions": previous_revisions(post),
         "concepts": [{**concept, "citations": group_citations(concept["citations"]),
                       "example": {**concept["example"],
                                   "citations": group_citations(concept["example"]["citations"])}}

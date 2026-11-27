@@ -4,9 +4,11 @@ let nodes = new Map();
 let targets = new Map();
 let concepts = new Map();
 let selected;
-let overviewFilter = "";
+const query = new URLSearchParams(location.search);
+const requestedView = query.get("view");
+const overviewMode = ["concepts", "claims"].includes(requestedView) ? requestedView : "map";
+let overviewFilter = query.has("concept") ? `concept:${query.get("concept")}` : "";
 let detailOpen = false;
-let overviewMode = "map";
 let mapLinks = [];
 
 function el(tag, text) {
@@ -166,8 +168,12 @@ function renderProfile() {
   if (example) {
     add(example.kind === "source" ? "Example from the sources" : "Illustrative example",
       example.text, example.sources);
+    if (example.interpretation) add("Interpretation", example.interpretation);
   }
   add("Try it in a bilingual classroom", practice);
+  if (overviewMode === "concepts") {
+    body.append(link("View related claims", `/frameworks/graph?view=claims&concept=${encodeURIComponent(concept.id.slice(8))}`));
+  }
 }
 
 function drawConnections() {
@@ -244,14 +250,13 @@ function renderOverview() {
   const visible = overviewFilter
     ? concepts.get(overviewFilter) ?? []
     : [...nodes.values()].filter((node) => node.kind === "claim").map((node) => node.id);
-  grid.hidden = overviewMode !== "list";
+  grid.hidden = overviewMode !== "claims";
   byId("connections-view").hidden = overviewMode !== "map";
-  byId("map-mode").setAttribute("aria-pressed", String(overviewMode === "map"));
-  byId("list-mode").setAttribute("aria-pressed", String(overviewMode === "list"));
+  byId("overview-count").hidden = overviewMode === "concepts";
   renderProfile();
   if (overviewMode === "map") renderMap(visible);
   grid.replaceChildren();
-  for (const id of overviewMode === "list" ? visible : []) {
+  for (const id of overviewMode === "claims" ? visible : []) {
     const row = el("li");
     const button = el("button");
     button.type = "button";
@@ -325,19 +330,21 @@ function connect(graph) {
   }
   const filters = byId("overview-concepts");
   filters.replaceChildren();
-  for (const [id, label] of [["", "All concepts"], ...entries.map(([key, claims]) => [
-    key, `${conceptLabel(key)} (${claims.length})`,
-  ])]) {
+  const choices = overviewMode === "concepts"
+    ? entries.filter(([key]) => key !== "unassigned").map(([key]) => [key, conceptLabel(key)])
+    : [["", "All concepts"], ...entries.map(([key, claims]) => [key, `${conceptLabel(key)} (${claims.length})`])];
+  for (const [id, label] of choices) {
     const button = el("button", label);
     button.type = "button";
     button.dataset.concept = id;
     button.addEventListener("click", () => {
       overviewFilter = id;
       renderOverview();
+      if (overviewMode === "concepts") byId("profile-title").focus();
     });
     filters.append(button);
   }
-  if (!concepts.has(overviewFilter)) overviewFilter = "";
+  if (!concepts.has(overviewFilter)) overviewFilter = overviewMode === "concepts" ? choices[0]?.[0] ?? "" : "";
   return entries.length > 0;
 }
 
@@ -369,7 +376,10 @@ async function loadGraph() {
 byId("concept-select").addEventListener("change", (event) => pickConcept(event.target.value));
 byId("refresh-graph").addEventListener("click", loadGraph);
 byId("back-to-overview").addEventListener("click", () => showOverview(true));
-byId("map-mode").addEventListener("click", () => { overviewMode = "map"; renderOverview(); });
-byId("list-mode").addEventListener("click", () => { overviewMode = "list"; renderOverview(); });
+for (const link of document.querySelectorAll("[data-view]")) {
+  if (link.dataset.view === overviewMode) link.setAttribute("aria-current", "page");
+  else link.removeAttribute("aria-current");
+}
+byId("overview-title").textContent = {concepts: "Concept profiles", claims: "Reviewed claims", map: "Concepts and claims"}[overviewMode];
 new ResizeObserver(drawConnections).observe(byId("map-canvas"));
 loadGraph();

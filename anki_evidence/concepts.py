@@ -44,6 +44,7 @@ def load_topics(path):
         if (not isinstance(example, dict) or not nonempty(example, "text")
                 or example.get("kind") not in {"source", "illustrative"}
                 or (example["kind"] == "source" and not check_refs(example.get("sources"), concept))
-                or (example["kind"] == "illustrative" and example.get("sources"))):
+                or (example["kind"] == "illustrative" and example.get("sources"))
+                or ("interpretation" in example and (example["kind"] != "source" or not nonempty(example, "interpretation")))):
             raise ValueError("Examples need a source reference or an illustrative label")
     return concepts, assignments, profiles

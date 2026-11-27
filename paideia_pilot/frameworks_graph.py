@@ -135,6 +135,7 @@ def project_graph(feed, *, include_evidence=True):
                            "practice": profile["practice"], "example": None}
         if example_sources is not None:
             node["profile"]["example"] = {"kind": example["kind"], "text": example["text"],
+                                          **({"interpretation": example["interpretation"]} if "interpretation" in example else {}),
                                           "sources": example_sources}
     counts = {kind: sum(node["kind"] == kind for node in nodes.values())
               for kind in ("concept", "claim", "pdf", "post", "anki")}

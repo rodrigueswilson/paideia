@@ -120,6 +120,7 @@ class PostQueue:
                 "id": concept, "title": labels[concept], "definition": profile["definition"],
                 "citations": citations(profile["definition_sources"]),
                 "example": {"kind": example["kind"], "text": example["text"],
+                            **({"interpretation": example["interpretation"]} if "interpretation" in example else {}),
                             "citations": citations(example.get("sources", []))},
                 "practice": profile["practice"],
             })
@@ -245,8 +246,10 @@ def markdown(payload, revision, status):
             example_sources = f" — {sources(example['citations'])}" if example["citations"] else ""
             lines.extend([f"### {literal(concept['title'])}", "",
                           f"**Definition:** {literal(concept['definition'])} — {sources(concept['citations'])}", "",
-                          f"**{label}:** {literal(example['text'])}{example_sources}", "",
-                          f"**Bilingual classroom suggestion:** {literal(concept['practice'])}", ""])
+                          f"**{label}:** {literal(example['text'])}{example_sources}", ""])
+            if "interpretation" in example:
+                lines.extend([f"**Interpretation:** {literal(example['interpretation'])}", ""])
+            lines.extend([f"**Bilingual classroom suggestion:** {literal(concept['practice'])}", ""])
     lines.extend(["## What the sources say", ""])
     for claim in payload["claims"]:
         lines.extend([f"{literal(claim['text'])} — {sources(claim['citations'])}", ""])
