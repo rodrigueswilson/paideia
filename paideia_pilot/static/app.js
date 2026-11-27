@@ -31,6 +31,7 @@ function say(message) { status.textContent = message; }
 
 async function refresh() {
   const data = await request("/api/state");
+  byId("private-nav").hidden = !data.private_feed;
   byId("counts").textContent = `${data.summary.documents} document · ${data.summary.approved}/${data.summary.objects} approved objects · ${data.summary.attempts} attempts`;
   const list = byId("objects");
   list.replaceChildren();

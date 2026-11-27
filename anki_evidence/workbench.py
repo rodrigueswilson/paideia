@@ -57,8 +57,13 @@ def read_only(path: str | Path) -> sqlite3.Connection:
 class ReviewStore:
     """An ignored private SQLite store. Paths and content must not be committed."""
 
-    def __init__(self, path: str | Path):
+    def __init__(self, path: str | Path, *, readonly=False):
         self.path = Path(path)
+        self.readonly = readonly
+        if readonly:
+            with closing(self.connect()) as db:
+                db.execute("SELECT 1 FROM claims LIMIT 1")
+            return
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with closing(self.connect()) as db, db:
             app_id = db.execute("PRAGMA application_id").fetchone()[0]
@@ -114,7 +119,7 @@ class ReviewStore:
             """)
 
     def connect(self) -> sqlite3.Connection:
-        db = sqlite3.connect(self.path)
+        db = read_only(self.path) if self.readonly else sqlite3.connect(self.path)
         db.execute("PRAGMA foreign_keys=ON")
         return db
 

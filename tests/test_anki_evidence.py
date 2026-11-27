@@ -1,7 +1,7 @@
 import hashlib
 from contextlib import closing
 from http.client import HTTPConnection
-from http.server import HTTPServer
+from http.server import HTTPServer, ThreadingHTTPServer
 import json
 from pathlib import Path
 import re
@@ -16,6 +16,9 @@ from anki_evidence.post_packet import write_packet
 from anki_evidence.posts import PostQueue, markdown
 from anki_evidence.queue import ReviewQueue, make_handler
 from anki_evidence.workbench import ReviewStore
+from paideia_pilot.core import Store
+from paideia_pilot.private_feed import open_private_feed
+from paideia_pilot.server import handler_for
 
 
 class EvidenceTests(unittest.TestCase):
@@ -190,3 +193,53 @@ class EvidenceTests(unittest.TestCase):
         self.pdf.write_bytes(b"changed source bytes")
         with self.assertRaisesRegex(ValueError, "PDF missing or changed"):
             write_packet(posts, revision, self.pdf.parent / "stale.html")
+
+    def test_private_app_reader_serves_only_current_approved_posts(self):
+        root = self.pdf.parent
+        manifest = root / "manifest.json"
+        manifest.write_text(json.dumps({"sources": [{
+            "zotero_library_id": 1, "zotero_item_key": "TESTKEY",
+            "zotero_attachment_key": "TESTPDF", "source_pdf": str(self.pdf),
+            "source_sha256": hashlib.sha256(self.pdf.read_bytes()).hexdigest(),
+        }]}), encoding="utf-8")
+        candidate = self.store.search(self.source, self.claim, ["test concept"])[0]["candidate_id"]
+        self.review(candidate)
+        self.store.decide(self.source, self.claim, "supported", "Original checked", "Reviewer")
+        posts = PostQueue(root / "posts.sqlite", ReviewQueue(self.store, self.source, [manifest]))
+        approved = posts.enqueue("Approved post", "Recall the concept", "Can you recall it?", [self.claim])
+        posts.enqueue("Pending post", "Recall the concept", "Can you recall it?", [self.claim])
+        posts.decide(approved, "approved", "Editor", "Checked the wording and page")
+        config = root / "feed.json"
+        config.write_text(json.dumps({
+            "editorial_db": "posts.sqlite", "review_db": self.store.path.name,
+            "source_db": self.source.name, "manifests": ["manifest.json"],
+        }), encoding="utf-8")
+        feed = open_private_feed(config)
+        with closing(feed.connect()) as db, self.assertRaisesRegex(sqlite3.OperationalError, "readonly"):
+            db.execute("DELETE FROM posts")
+        pilot = Store(root / "pilot.sqlite")
+        with ThreadingHTTPServer(("127.0.0.1", 0), handler_for(pilot, feed)) as server:
+            port = server.server_port
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                with closing(HTTPConnection("127.0.0.1", port, timeout=3)) as conn:
+                    conn.request("GET", "/frameworks")
+                    response = conn.getresponse()
+                    self.assertEqual(response.status, 200)
+                    self.assertIn(b"Practice recall", response.read())
+                    conn.request("GET", "/api/frameworks")
+                    response = conn.getresponse()
+                    self.assertEqual(response.getheader("Cache-Control"), "no-store")
+                    [post] = json.loads(response.read())["posts"]
+                    self.assertEqual(post["id"], approved)
+                    self.assertEqual(post["prompt"], "Can you recall it?")
+                    self.assertEqual(post["claims"][0]["citations"], [{"title": "Synthetic source", "page": 1}])
+                    self.assertNotIn(str(root), repr(post))
+                    self.pdf.write_bytes(b"changed source bytes")
+                    conn.request("GET", "/api/frameworks")
+                    self.assertEqual(json.loads(conn.getresponse().read()), {"posts": []})
+                self.assertEqual(pilot.summary()["attempts"], 0)
+            finally:
+                server.shutdown()
+                thread.join(timeout=3)

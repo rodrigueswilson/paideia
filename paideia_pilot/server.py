@@ -1,4 +1,4 @@
-"""Loopback-only HTTP interface for the synthetic technical pilot."""
+"""Loopback HTTP interface for Paideia's pilot and optional private reader."""
 
 from __future__ import annotations
 
@@ -6,9 +6,11 @@ import argparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
+import sqlite3
 from urllib.parse import urlsplit
 
 from .core import PilotError, Store
+from .private_feed import open_private_feed, reader_posts
 
 STATIC = Path(__file__).parent / "static"
 FILES = {
@@ -16,9 +18,14 @@ FILES = {
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
 }
+READER_FILES = {
+    "/frameworks": ("frameworks.html", "text/html; charset=utf-8"),
+    "/frameworks.js": ("frameworks.js", "text/javascript; charset=utf-8"),
+    "/frameworks.css": ("frameworks.css", "text/css; charset=utf-8"),
+}
 
 
-def handler_for(store: Store):
+def handler_for(store: Store, private_feed=None):
     class Handler(BaseHTTPRequestHandler):
         server_version = "PaideiaPilot/0.1"
 
@@ -28,6 +35,7 @@ def handler_for(store: Store):
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
+            self.send_header("Cross-Origin-Resource-Policy", "same-origin")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'")
             self.end_headers()
@@ -42,20 +50,28 @@ def handler_for(store: Store):
                 self._json(403, {"error": "Loopback host required"})
                 return
             path = urlsplit(self.path).path
-            if path in FILES:
-                filename, mime = FILES[path]
+            asset = FILES.get(path) or (READER_FILES.get(path) if private_feed is not None else None)
+            if asset:
+                filename, mime = asset
                 body = (STATIC / filename).read_bytes()
                 self.send_response(200)
                 self.send_header("Content-Type", mime)
                 self.send_header("Content-Length", str(len(body)))
                 self.send_header("X-Content-Type-Options", "nosniff")
-                self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; form-action 'none'")
                 self.end_headers()
                 self.wfile.write(body)
             elif path == "/api/state":
-                self._json(200, {"summary": store.summary(), "objects": store.objects(), "mode": "synthetic-only"})
+                self._json(200, {"summary": store.summary(), "objects": store.objects(), "mode": "synthetic-only",
+                                 "private_feed": private_feed is not None})
             elif path == "/api/next":
                 self._json(200, {"next": store.next_object()})
+            elif path == "/api/frameworks" and private_feed is not None:
+                try:
+                    self._json(200, {"posts": reader_posts(private_feed)})
+                except (OSError, sqlite3.Error, ValueError):
+                    self._json(503, {"error": "The private feed is unavailable. Try reloading the posts."})
             else:
                 self._json(404, {"error": "Not found"})
 
@@ -104,13 +120,19 @@ def handler_for(store: Store):
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Paideia synthetic technical pilot")
+    parser = argparse.ArgumentParser(description="Paideia local study app")
     parser.add_argument("--port", type=int, default=8766)
     parser.add_argument("--db", type=Path, default=Path("data/pilot.sqlite"))
+    parser.add_argument("--private-feed-config", type=Path)
     args = parser.parse_args()
+    try:
+        feed = open_private_feed(args.private_feed_config) if args.private_feed_config else None
+    except (ValueError, OSError, sqlite3.Error, KeyError, TypeError):
+        parser.error("Could not open the private feed configuration, databases, or manifests")
     store = Store(args.db)
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), handler_for(store))
-    print(f"Synthetic-only Paideia pilot: http://127.0.0.1:{server.server_port}")
+    server = ThreadingHTTPServer(("127.0.0.1", args.port), handler_for(store, feed))
+    path = "/frameworks" if feed is not None else "/"
+    print(f"Paideia: http://127.0.0.1:{server.server_port}{path}", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

@@ -1,0 +1,26 @@
+# Private Frameworks reader
+
+Open `http://127.0.0.1:8766/frameworks` in the locally configured Paideia app. Choose a post to read the supported claims and original page citations. Select **Practice recall** to see its question, enter a private answer if helpful, and **Show key points** to compare with the reviewed claims. Previous and Next move through the posts in the current mode.
+
+Answers live in the current tab's memory. Refreshing or closing the tab clears them. The reader fetches approved posts on entry and when you select Reload posts.
+
+## Local setup
+
+Create an ignored `data/frameworks-app-config.json` with the following keys. Relative paths are resolved from the configuration file's directory. Include the manifests for every source batch represented in the editorial database.
+
+```json
+{
+  "editorial_db": "frameworks-editorial.sqlite",
+  "review_db": "frameworks-revised-evidence.sqlite",
+  "source_db": "path/to/real_sources.sqlite",
+  "manifests": ["path/to/first-manifest.json", "path/to/second-manifest.json"]
+}
+```
+
+```powershell
+python -m paideia_pilot.server --private-feed-config data/frameworks-app-config.json
+```
+
+The private routes are enabled by explicit configuration. They read the current approved editorial feed through read-only connections on loopback. Each feed fetch revalidates claim currency, source locators and attachment hashes through the existing editorial handoff. The browser receives post text, questions and page citations. The reader uses browser memory for practice, while the synthetic pilot keeps its existing store and synthetic study flow.
+
+For the Frameworks collection, verification found eight approved posts and 25 cited claims. Browser checks covered the desktop list, narrow-screen picker, page citations, note entry, recall reveal, and navigation.

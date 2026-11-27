@@ -10,13 +10,18 @@ import sqlite3
 
 from .queue import ReviewQueue
 from .post_packet import write_packet
-from .workbench import ReviewStore, now
+from .workbench import ReviewStore, now, read_only
 
 
 class PostQueue:
-    def __init__(self, path, evidence):
+    def __init__(self, path, evidence, *, readonly=False):
         self.path = Path(path)
         self.evidence = evidence
+        self.readonly = readonly
+        if readonly:
+            with closing(self.connect()) as db:
+                db.execute("SELECT 1 FROM posts LEFT JOIN editorial_decisions USING(revision) LIMIT 1")
+            return
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with closing(self.connect()) as db, db:
             app_id = db.execute("PRAGMA application_id").fetchone()[0]
@@ -35,7 +40,7 @@ class PostQueue:
             )""")
 
     def connect(self):
-        db = sqlite3.connect(self.path)
+        db = read_only(self.path) if self.readonly else sqlite3.connect(self.path)
         db.execute("PRAGMA foreign_keys=ON")
         return db
 

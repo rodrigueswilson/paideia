@@ -25,6 +25,7 @@
 | D-022 | Confirmed | Build a reusable Anki edit workflow with rehearsal, per-batch approval, schedule and history checks, and scoped claim queueing |
 | D-023 | Confirmed | Build a private study post workflow from reviewed claims with page citations and editorial approval before feed eligibility |
 | D-024 | Confirmed | Delegate editorial decisions for private study posts to the agent under the D-023 review workflow |
+| D-025 | Confirmed | Connect the approved private feed to a local reading and recall view in Paideia |
 
 For future decisions record ID, status, date, approver, context, alternatives, evidence, consequence, affected requirements and superseded decision. Do not rewrite history.
 
@@ -72,6 +73,13 @@ For future decisions record ID, status, date, approver, context, alternatives, e
 - Consequence: Commit and publish only reviewed nonprivate files. Keep local setup notes, credentials, databases and private source/learner material ignored. A public repository does not resolve the open source license decision.
 - Affected requirements: REQ-10/11/18 and governance of all public project files.
 - Superseded decision: None.
+
+## D-025 — local private study reader
+
+- Status/date/approver: Confirmed, 2026-11-27, owner.
+- Scope: Read the approved private feed through the local Paideia app, display source citations, and practice recall against the reviewed key points.
+- Consequence: The configured reader uses the D-023 editorial handoff and browser memory for notes and recall. It reads the editorial and claim databases through read-only connections on loopback. D-013 continues to govern the synthetic event store.
+- Affected requirements: REQ-04/06/13.
 
 ## D-024 — agent editorial authority for private study posts
 

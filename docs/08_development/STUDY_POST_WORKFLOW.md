@@ -35,6 +35,8 @@ python -m anki_evidence.posts @postArgs verify-feed $revision
 
 This outputs structured private JSON for a feed reader. It returns approved revisions with current claim versions, reviewed evidence and matching PDFs. A pending, returned or stale revision is absent. The synthetic pilot feed is a separate system. Consume this output at read time to retain the source checks.
 
+The [local Frameworks reader](PRIVATE_FRAMEWORKS_READER.md) consumes the same checked handoff and provides reading and recall practice.
+
 ## Frameworks trial
 
 The first real draft compares funds of knowledge and funds of identity. The editor checked its three paraphrases against two original PDF pages and approved the exact revision. The private feed handoff returned that revision with all three citations. The approved Markdown preview and editorial database are in ignored local storage.
