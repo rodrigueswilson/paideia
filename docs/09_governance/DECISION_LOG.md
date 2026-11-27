@@ -23,6 +23,7 @@
 | D-020 | Confirmed | Allow reviewed Zotero paper references and local attachments for owner-selected sources; add the supplied funds-of-identity article and ingest it under the local-only policy |
 | D-021 | Confirmed | Discover and ingest sources as needed for Paideia and build the evidence review queue |
 | D-022 | Confirmed | Build a reusable Anki edit workflow with rehearsal, per-batch approval, schedule and history checks, and scoped claim queueing |
+| D-023 | Confirmed | Build a private study post workflow from reviewed claims with page citations and editorial approval before feed eligibility |
 
 For future decisions record ID, status, date, approver, context, alternatives, evidence, consequence, affected requirements and superseded decision. Do not rewrite history.
 
@@ -70,6 +71,13 @@ For future decisions record ID, status, date, approver, context, alternatives, e
 - Consequence: Commit and publish only reviewed nonprivate files. Keep local setup notes, credentials, databases and private source/learner material ignored. A public repository does not resolve the open source license decision.
 - Affected requirements: REQ-10/11/18 and governance of all public project files.
 - Superseded decision: None.
+
+## D-023 — private study posts
+
+- Status/date/approver: Confirmed, 2026-11-27, owner.
+- Scope: Draft private study posts from reviewed claims, cite original PDF pages, and queue drafts for editorial review before feed eligibility.
+- Consequence: An editorial decision must identify the exact draft. A private feed handoff uses only approved revisions whose evidence is still current.
+- Affected requirements: REQ-04/06/13.
 
 ## D-022 — reusable Anki edit workflow
 

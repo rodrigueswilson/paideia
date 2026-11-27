@@ -11,6 +11,7 @@ import threading
 import unittest
 from urllib.parse import urlencode
 
+from anki_evidence.posts import PostQueue, markdown
 from anki_evidence.queue import ReviewQueue, make_handler
 from anki_evidence.workbench import ReviewStore
 
@@ -127,3 +128,28 @@ class EvidenceTests(unittest.TestCase):
             finally:
                 server.shutdown()
                 thread.join(timeout=3)
+
+    def test_study_post_feed_requires_current_evidence_and_exact_approval(self):
+        manifest = self.pdf.parent / "manifest.json"
+        manifest.write_text(json.dumps({"sources": [{
+            "zotero_library_id": 1, "zotero_item_key": "TESTKEY",
+            "zotero_attachment_key": "TESTPDF", "source_pdf": str(self.pdf),
+            "source_sha256": hashlib.sha256(self.pdf.read_bytes()).hexdigest(),
+        }]}), encoding="utf-8")
+        posts = PostQueue(self.pdf.parent / "posts.sqlite", ReviewQueue(self.store, self.source, [manifest]))
+        with self.assertRaisesRegex(ValueError, "current, unconflicted"):
+            posts.enqueue("Test post", "Recall the concept", "Can you recall it?", [self.claim])
+        candidate = self.store.search(self.source, self.claim, ["test concept"])[0]["candidate_id"]
+        self.review(candidate)
+        self.store.decide(self.source, self.claim, "supported", "Original checked", "Reviewer")
+        first = posts.enqueue("Test post", "Recall the concept", "Can you recall it?", [self.claim])
+        second = posts.enqueue("Revised title", "Recall the concept", "Can you recall it?", [self.claim])
+        payload, status, *_ = posts.get(first)
+        self.assertEqual(status, "pending")
+        self.assertIn("original PDF p. 1", markdown(payload, first, status))
+        self.assertEqual(posts.feed(), [])
+        posts.decide(first, "approved", "Editor", "Checked wording and page")
+        posts.decide(second, "changes_requested", "Editor", "The title needs work")
+        self.assertEqual([row["revision"] for row in posts.feed()], [first])
+        self.pdf.write_bytes(b"changed source bytes")
+        self.assertEqual(posts.feed(), [])
