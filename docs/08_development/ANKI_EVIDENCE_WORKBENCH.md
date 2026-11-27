@@ -19,6 +19,12 @@ The November 27 run inventoried 23 cards and recorded 38 material assertions for
 
 A known-page retrieval check found 22 of 25 checked pages in the top ten results across the source database. Median search time was 33.5 ms. A second check restricted to a known Zotero item found 25 of 25 pages within the first 100 matches, with a median of 9.16 ms. This is a retrospective check on one database with reviewer-selected terms. Precision against comprehensively labeled results and reviewer time per card remain unmeasured.
 
-The local Zotero API refused connections during source-gap preflight. Existing source records for cultural capital, broader deficit-thinking coverage and schoolwide cultural competence remain candidates for a subsequent approved ingestion. The course-level cultural-competence question still needs a scope decision. A school-level source would support a narrower card than the current cross-profession wording.
+## Source intake and follow-up
+
+Run `python -m anki_evidence.source_check <source-db> <zotero-item-keys>` for a batch comparison. The command checks PDF hashes and attachment identities against completed extractions. It distinguishes an indexed attachment, changed bytes or mapping, an incomplete extraction, an identical PDF already indexed elsewhere, and a PDF awaiting extraction. Use `--manifest data/<private-name>.json` to stage a new manifest for review. The manifest retains the ingestion pipeline's unapproved state.
+
+After Zotero was reopened, a live intake run recognized one already indexed attachment and four existing PDFs awaiting extraction. The next review pass recorded five more page checks in the workbench, leaving eight claims without database dispositions. Direct original-PDF review outside the extraction database also produced draft wording for cultural capital, deficit thinking and schoolwide cultural competence. Those checks are noted separately in the private edit packet while the source group remains outside the approved ingestion set.
+
+The next automation improvement is a review queue that opens a chosen original page and prepopulates its attachment, page and evidence IDs, then collects the reviewer’s stance and rationale. The app can then assemble a batch edit preview grouped by card, highlight competing reviews, and surface missing sources by attachment rather than one claim at a time. Track active review time and the share of candidates reviewers select before tuning retrieval.
 
 The private review database and the report carry the claim-level details. Source invalidation is checked against the current extraction database and card invalidation against the latest imported snapshot. Revalidate the original PDF before publishing if its bytes may have changed since the review.
