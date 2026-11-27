@@ -18,6 +18,7 @@
 | D-015 | Confirmed | Use local Git and publish a sanitized public GitHub repository |
 | D-016 | Confirmed | Build a bounded, review-gated local book chapter splitting and Zotero reference tool; synthetic validation before any new production book write |
 | D-017 | Confirmed | Approve a local-only first-group real-source Docling ingestion pilot with explicit retention and no external processing or automatic backup |
+| D-018 | Confirmed | Start a bounded local concept-to-evidence graph proof on the approved source group; external matches and posts remain review-gated |
 
 For future decisions record ID, status, date, approver, context, alternatives, evidence, consequence, affected requirements and superseded decision. Do not rewrite history.
 
@@ -84,3 +85,13 @@ For future decisions record ID, status, date, approver, context, alternatives, e
 - Consequence: A separate real-source ingestion database and code path may be used for this bounded group. The D-014 study loop remains synthetic under D-013. Broader source import, backups, exports, sync, external AI processing, retention changes and use of derived claims/cards require later decisions.
 - Affected requirements: REQ-03/04/10/13.
 - Superseded decision: None; D-013 still governs the synthetic technical pilot and all unapproved real-data uses.
+
+## D-018 — local concept-to-evidence graph proof
+- Status/date/approver: Confirmed, 2026-11-26, owner (accepted the concept-to-evidence map suggestion and directed work on a graph database, NER and external graphs).
+- Context: The first approved local source group and Frameworks card review reveal a concrete use case: find passages associated with course concepts, then validate claims for feed posts and graphs.
+- Alternatives considered: Documentation only; immediately stand up Neo4j and import external graphs; or start with an auditable local graph projection from existing extraction records. The latter is the bounded implementation choice, not an owner selection of final database technology.
+- Scope: Project candidate concept/person mentions and source locators from the D-017 group into ignored local derived storage. Use public labels only for optional external entity searches. No private passage text leaves the device; no external processing of sources, production Anki/Zotero writes, automatic post/card publication, real learner events, or new backup/sync policy.
+- Evidence: Existing D-017 extraction identity and read-only card review; pilot counts and synthetic tests are reported separately and do not validate NER accuracy or source claims.
+- Consequence: REQ-09 receives a bounded proof path. SQLite edge tables are the current prototype; Neo4j remains a candidate pending measured need. Claims, posts and Anki proposals remain review-gated, and broader derived-content use still needs a decision.
+- Affected requirements: REQ-04/06/09/13/18.
+- Superseded decision: None; D-013/014/017 retain their respective boundaries.

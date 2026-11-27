@@ -39,3 +39,7 @@ D-016 permits a review-gated local chapter planner and Zotero reference/attachme
 ## Local-only real-source extraction approval, 2026-11-26
 
 D-017 supplies a bounded real-source data policy and scope for a separate Docling ingestion pilot (REQ-03/04/10/13). It does not change the synthetic D-014 learning loop, authorize real learner events under REQ-08, or satisfy the broader acceptance evidence. Citation and layout validation remain pending.
+
+## Concept-to-evidence graph proof, 2026-11-26
+
+D-018 allows a local, candidate-only graph projection of the D-017 source group for REQ-04/09 and prepares review-gated feed-post design for REQ-06. It does not establish claim support, publish posts/cards, validate general NER, select Neo4j under REQ-18, or satisfy acceptance evidence for those requirements.
