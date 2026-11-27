@@ -2,7 +2,7 @@
 
 Open `http://127.0.0.1:8766/frameworks` in the locally configured Paideia app. Choose a post to read the supported claims and original page citations. Select **Practice recall** to see its question, enter a private answer if helpful, and **Show key points** to compare with the reviewed claims. Previous and Next move through the posts in the current mode.
 
-References in both modes show the full author list, publication year, title, and original PDF page.
+References in both modes place the full author list, publication year, title, and original PDF page on separate lines. Long names and titles wrap naturally. Each reference has semantic field labels for screen readers.
 
 Answers live in the current tab's memory. Refreshing or closing the tab clears them. The reader fetches approved posts on entry and when you select Reload posts.
 

@@ -12,6 +12,22 @@ function element(tag, text, className) {
   return node;
 }
 
+function citationItem(cite) {
+  const item = element("li");
+  const details = element("dl", undefined, "citation-details");
+  const fields = [
+    [cite.authors.length === 1 ? "Author" : "Authors", authorList.format(cite.authors), "citation-authors"],
+    ["Publication year", String(cite.year)],
+    ["Title", cite.title],
+    ["Page", `original PDF p. ${cite.page}`],
+  ];
+  for (const [label, value, className] of fields) {
+    details.append(element("dt", label, "citation-label"), element("dd", value, className));
+  }
+  item.append(details);
+  return item;
+}
+
 function writeClaims(target, claims) {
   target.replaceChildren();
   for (const claim of claims) {
@@ -19,7 +35,7 @@ function writeClaims(target, claims) {
     item.append(element("p", claim.text, "claim"));
     const citations = element("ul", undefined, "citations");
     for (const cite of claim.citations) {
-      citations.append(element("li", `${authorList.format(cite.authors)} (${cite.year}). ${cite.title} · original PDF p. ${cite.page}`));
+      citations.append(citationItem(cite));
     }
     item.append(citations);
     target.append(item);
