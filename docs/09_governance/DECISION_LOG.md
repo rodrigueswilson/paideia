@@ -19,6 +19,7 @@
 | D-016 | Confirmed | Build a bounded, review-gated local book chapter splitting and Zotero reference tool; synthetic validation before any new production book write |
 | D-017 | Confirmed | Approve a local-only first-group real-source Docling ingestion pilot with explicit retention and no external processing or automatic backup |
 | D-018 | Confirmed | Start a bounded local concept-to-evidence graph proof on the approved source group; external matches and posts remain review-gated |
+| D-019 | Confirmed | Build a bounded read-only scholarly metadata discovery pilot using available API credentials without copying secrets or importing full text |
 
 For future decisions record ID, status, date, approver, context, alternatives, evidence, consequence, affected requirements and superseded decision. Do not rewrite history.
 
@@ -95,3 +96,13 @@ For future decisions record ID, status, date, approver, context, alternatives, e
 - Consequence: REQ-09 receives a bounded proof path. SQLite edge tables are the current prototype; Neo4j remains a candidate pending measured need. Claims, posts and Anki proposals remain review-gated, and broader derived-content use still needs a decision.
 - Affected requirements: REQ-04/06/09/13/18.
 - Superseded decision: None; D-013/014/017 retain their respective boundaries.
+
+## D-019 — scholarly metadata discovery pilot
+- Status/date/approver: Confirmed, 2026-11-26, owner (directed inspection and use of Research MCP API keys and work on scholarly search pipelines; later confirmed keys were copied to Paideia's ignored `.env`).
+- Context: The Frameworks deck review identified missing primary sources, while Google Knowledge Graph returned entity IDs rather than works or evidence.
+- Alternatives considered: Automate Google Scholar pages; import Research MCP's full provider runtime; or build a narrow documented-API metadata pilot. The narrow pilot is the implementation choice; no final source provider or license adoption is approved.
+- Scope: Query public scholarly metadata through OpenAlex and CORE, optionally validate DOI metadata with Crossref and compare candidate titles/DOIs with Zotero read-only. Keys are read only at runtime from ignored local configuration, never copied into code or reports. No private passage text is sent, no PDFs downloaded, no Zotero/Anki writes, and no candidate becomes an evidence claim automatically.
+- Evidence: Read-only Research MCP provider/key-name audit, current public provider documentation, synthetic tests and small live requests. Discovery results are reported separately; they do not validate article contents or search coverage.
+- Consequence: REQ-03/04/09/10 receive a candidate acquisition route. Semantic Scholar and broad/bulk import remain deferred. D-017 source retention and D-018 graph evidence gates still apply.
+- Affected requirements: REQ-03/04/09/10/13/18.
+- Superseded decision: None.

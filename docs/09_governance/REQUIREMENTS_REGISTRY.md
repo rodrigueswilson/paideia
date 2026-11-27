@@ -43,3 +43,7 @@ D-017 supplies a bounded real-source data policy and scope for a separate Doclin
 ## Concept-to-evidence graph proof, 2026-11-26
 
 D-018 allows a local, candidate-only graph projection of the D-017 source group for REQ-04/09 and prepares review-gated feed-post design for REQ-06. It does not establish claim support, publish posts/cards, validate general NER, select Neo4j under REQ-18, or satisfy acceptance evidence for those requirements.
+
+## Scholarly discovery proof, 2026-11-26
+
+D-019 permits a bounded read-only public-metadata discovery route for REQ-03/04/09/10/13. It does not approve a new API dependency, bulk harvesting, automatic Zotero import, source-content transfer, or claim/post/card generation. The exact primary-source lead and provider limitations are recorded in `docs/08_development/SCHOLARLY_DISCOVERY_PILOT.md`.
