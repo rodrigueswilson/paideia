@@ -24,6 +24,7 @@
 | D-021 | Confirmed | Discover and ingest sources as needed for Paideia and build the evidence review queue |
 | D-022 | Confirmed | Build a reusable Anki edit workflow with rehearsal, per-batch approval, schedule and history checks, and scoped claim queueing |
 | D-023 | Confirmed | Build a private study post workflow from reviewed claims with page citations and editorial approval before feed eligibility |
+| D-024 | Confirmed | Delegate editorial decisions for private study posts to the agent under the D-023 review workflow |
 
 For future decisions record ID, status, date, approver, context, alternatives, evidence, consequence, affected requirements and superseded decision. Do not rewrite history.
 
@@ -71,6 +72,15 @@ For future decisions record ID, status, date, approver, context, alternatives, e
 - Consequence: Commit and publish only reviewed nonprivate files. Keep local setup notes, credentials, databases and private source/learner material ignored. A public repository does not resolve the open source license decision.
 - Affected requirements: REQ-10/11/18 and governance of all public project files.
 - Superseded decision: None.
+
+## D-024 — agent editorial authority for private study posts
+
+- Status/date/approver: Confirmed, 2026-11-27, owner.
+- Scope: The agent is the responsible editor for private Paideia study posts assembled from current supported paraphrases with verified original PDF page citations.
+- Evidence: The owner explicitly granted standing authority after the Frameworks editorial trial and the discussion of who may approve posts.
+- Consequence: The agent examines each exact revision against the original pages, checks the recall question for misleading implications, and records its identity, decision, and rationale. It may approve a revision that satisfies these checks without separate owner signoff, or request changes when the checks fail. It refers decisions beyond this private workflow to the owner. The approval command verifies the exact revision and citations in the private feed afterward.
+- Affected requirements: REQ-04/06/11/13.
+- Relationship: D-024 assigns the editor for D-023. Each revision still requires an explicit editorial decision.
 
 ## D-023 — private study posts
 

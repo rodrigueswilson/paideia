@@ -18,7 +18,7 @@ Use active claim IDs from the evidence report. The draft records their current p
 
 The packet uses Poppler's `pdftoppm` on PATH and contains the cited original page images. It renders each unique document and page once, with all the associated claims beside it. It verifies the original attachment hashes and renders from temporary local copies that match those hashes. Keep the self-contained HTML private because it includes original source pages.
 
-After checking the wording, citations and recall question, the editor records a decision on that revision.
+Under [D-024](../09_governance/DECISION_LOG.md#d-024--agent-editorial-authority-for-private-study-posts), the agent is responsible for editorial decisions on private study posts that use current supported paraphrases and verified original PDF page citations. For each exact revision, the agent compares the wording and citations with the original pages, checks the recall question for misleading implications, and records its identity and rationale. It may approve a revision that passes without separate owner signoff. It requests changes when the evidence or wording falls short and refers posts outside this scope to the owner.
 
 ```powershell
 python -m anki_evidence.posts @postArgs decide $revision approved --editor $editor --rationale $rationale

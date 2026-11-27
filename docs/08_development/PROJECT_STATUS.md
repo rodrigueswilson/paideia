@@ -31,3 +31,5 @@ Private post workflow, 2026-11-27: Under D-023, the [study post workflow](STUDY_
 Frameworks editorial review, 2026-11-27: Three paraphrases passed checks against two original PDF pages. The approved revision and all three page citations were verified in the private feed handoff. The workflow guide records opportunities to group source page checks and automate feed readback.
 
 Editorial packet, 2026-11-27: The private packet groups claims by original PDF page and displays each hash-verified page beside its claims. The approval command now checks the exact revision and citations in the dynamic feed handoff. The Frameworks packet contains two original pages and three claims.
+
+Editorial authority, 2026-11-27: Under D-024, the owner assigned the agent responsibility for editorial approval of private study posts that satisfy the documented original-source checks. The agent records a decision on each exact revision.

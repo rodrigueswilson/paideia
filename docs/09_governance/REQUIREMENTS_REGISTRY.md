@@ -51,3 +51,7 @@ D-019 permits a bounded read-only public-metadata discovery route for REQ-03/04/
 ## Reviewed Zotero paper additions, 2026-11-26
 
 D-020 permits review-gated Zotero journal-article references and local PDF attachments for owner-selected papers (REQ-03/04/10/13). The first article's citation and attachment were verified by readback, then extracted under D-017 and projected as candidate mentions under D-018. This does not count as source-content validation, verified claim support, or acceptance evidence for the full requirements. See `docs/08_development/PAPER_IMPORT_PILOT.md`.
+
+## Private editorial authority, 2026-11-27
+
+D-023 defines the reviewed-claim path into the private study feed (REQ-04/06/13). D-024 assigns editorial responsibility to the agent and records the review and decision requirements (REQ-11/13). The agent may approve eligible private revisions after checking the exact wording and original pages. The feed handoff verifies the revision and citations after approval. See `docs/08_development/STUDY_POST_WORKFLOW.md`.
