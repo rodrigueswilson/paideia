@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Frameworks knowledge graph · Paideia</title>
+  <link rel="stylesheet" href="/frameworks.css">
+  <link rel="stylesheet" href="/frameworks-graph.css">
+  <script src="/frameworks-graph.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="bar">
+      <a class="brand" href="/frameworks">Paideia</a>
+      <nav class="masthead-links" aria-label="Paideia">
+        <a class="pilot-link" href="/frameworks">Frameworks posts</a>
+        <a class="pilot-link" href="/">Technical pilot</a>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <div class="intro">
+      <div><p class="kicker">Frameworks</p><h1>Knowledge graph</h1></div>
+      <button type="button" id="refresh-graph" class="quiet">Reload graph</button>
+    </div>
+    <p id="graph-status" class="status" role="status">Loading reviewed links…</p>
+    <div id="graph-view" class="graph-layout" hidden>
+      <aside class="graph-picker" aria-labelledby="browse-title">
+        <h2 id="browse-title">Browse by concept</h2>
+        <label for="concept-select">Concept</label>
+        <select id="concept-select"></select>
+        <h3 id="claims-title">Reviewed claims</h3>
+        <ul id="claim-list" aria-labelledby="claims-title"></ul>
+      </aside>
+      <article class="graph-detail" aria-labelledby="selected-claim">
+        <div class="concept-node">
+          <p class="kicker" id="concept-label">Concept</p>
+          <div id="related-concepts" class="concept-links"></div>
+        </div>
+        <div id="about" class="edge-label" aria-hidden="true">About</div>
+        <div class="claim-node">
+          <p class="kicker">Reviewed claim</p>
+          <h2 id="selected-claim" tabindex="-1"></h2>
+          <details class="claim-identity"><summary>Claim ID</summary><code id="claim-id"></code></details>
+        </div>
+        <div class="graph-branches">
+          <section aria-labelledby="evidence-title">
+            <p class="edge-label" aria-hidden="true">Supported by</p>
+            <div class="graph-node">
+              <h3 id="evidence-title">Original PDF pages</h3>
+              <ul id="evidence-list"></ul>
+            </div>
+          </section>
+          <section aria-labelledby="posts-title">
+            <p class="edge-label" aria-hidden="true">Taught in</p>
+            <div class="graph-node">
+              <h3 id="posts-title">Approved study posts</h3>
+              <ul id="study-post-list"></ul>
+            </div>
+          </section>
+          <section aria-labelledby="anki-title">
+            <p class="edge-label" aria-hidden="true">Practiced with</p>
+            <div class="graph-node">
+              <h3 id="anki-title">Anki cards</h3>
+              <ul id="anki-list"></ul>
+            </div>
+          </section>
+        </div>
+      </article>
+    </div>
+  </main>
+</body>
+</html>

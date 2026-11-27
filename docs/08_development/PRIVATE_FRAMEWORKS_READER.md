@@ -6,6 +6,8 @@ References in both modes place the full author list, publication year, title, an
 
 For a given claim, multiple citations to the same source record and PDF are displayed as one reference with its pages in ascending order. For example, the page line can read `original PDF pp. 1, 3`.
 
+Select **Knowledge graph** to browse the same reviewed claims by concept and follow links to PDF pages, approved posts and Anki card records. See [the graph guide](FRAMEWORKS_KNOWLEDGE_GRAPH.md) for setup.
+
 Answers live in the current tab's memory. Refreshing or closing the tab clears them. The reader fetches approved posts on entry and when you select Reload posts.
 
 ## Local setup

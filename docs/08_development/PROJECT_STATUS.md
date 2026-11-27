@@ -37,3 +37,5 @@ Editorial authority, 2026-11-27: Under D-024, the owner assigned the agent respo
 Frameworks study posts, 2026-11-27: Seven additional private posts cover the 22 active supported claims outside the first study post. Each revision passed editorial review against the original pages and was verified in the private feed. The eight approved posts cover all 25 active supported Frameworks claims.
 
 Private reader, 2026-11-27: D-025 connects the approved feed to the [local Frameworks reader](PRIVATE_FRAMEWORKS_READER.md). Eight posts and 25 cited claims passed live readback. Recall questions, key point reveal, and browser-local practice were verified at desktop and phone widths.
+
+Unified Frameworks graph, 2026-11-27: D-026 connects all 25 current reviewed claims to 16 concepts, 23 original PDF pages, eight approved posts and 24 Anki card records in the [local knowledge graph](FRAMEWORKS_KNOWLEDGE_GRAPH.md). Desktop and phone checks verified its main browsing and navigation paths.

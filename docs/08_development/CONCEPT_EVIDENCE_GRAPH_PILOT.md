@@ -2,6 +2,8 @@
 
 Status: bounded local proof, 2026-11-26. This branch is for owner/lead review. It addresses REQ-04, REQ-06 and REQ-09 without changing Anki/Zotero data or the synthetic learning-loop scope. The output database is ignored local derived data.
 
+The later [Frameworks knowledge graph](FRAMEWORKS_KNOWLEDGE_GRAPH.md) projects reviewed claims and their learning materials into Paideia. The description below records the earlier candidate mention pilot.
+
 ## Learning use case
 
 Starting with a concept such as *funds of knowledge*, find the Zotero sources and exact PDF page/Docling element locators where the term occurs. A reviewer can inspect those passages and classify claims before creating an explanatory feed post, comparison prompt, diagram, or Anki proposal. A term mention is a **candidate**, not evidence of agreement or support. This distinction matters for the Frameworks deck review: a card may name a real author while adding an unsupported detail.

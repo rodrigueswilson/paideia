@@ -57,3 +57,5 @@ D-020 permits review-gated Zotero journal-article references and local PDF attac
 D-023 defines the reviewed-claim path into the private study feed (REQ-04/06/13). D-024 assigns editorial responsibility to the agent and records the review and decision requirements (REQ-11/13). The agent may approve eligible private revisions after checking the exact wording and original pages. The feed handoff verifies the revision and citations after approval. See `docs/08_development/STUDY_POST_WORKFLOW.md`.
 
 D-025 exposes approved, current posts and original page citations in the local reader and provides browser-local recall practice (REQ-04/06/13). See `docs/08_development/PRIVATE_FRAMEWORKS_READER.md`.
+
+D-026 uses current reviewed claim IDs to connect concepts, supporting PDF pages, approved posts and Anki card records in a browsable private graph (REQ-04/05/06/09/13). See `docs/08_development/FRAMEWORKS_KNOWLEDGE_GRAPH.md`.

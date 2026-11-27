@@ -97,7 +97,7 @@ function buildNavigation() {
 }
 
 async function loadPosts() {
-  const previousId = posts[index]?.id;
+  const previousId = posts[index]?.id ?? new URLSearchParams(location.search).get("post");
   byId("reload").disabled = true;
   byId("workspace").hidden = true;
   byId("feed-status").textContent = "Loading approved posts…";
@@ -105,6 +105,7 @@ async function loadPosts() {
     const response = await fetch("/api/frameworks", { cache: "no-store" });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error);
+    byId("graph-link").hidden = !data.knowledge_graph;
     posts = data.posts;
     const availableIds = new Set(posts.map((post) => post.id));
     for (const id of notes.keys()) if (!availableIds.has(id)) notes.delete(id);

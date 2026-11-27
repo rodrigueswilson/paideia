@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 import argparse
+from hashlib import file_digest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import os
 from pathlib import Path
+from shutil import copyfileobj
 import sqlite3
 from urllib.parse import urlsplit
 
 from .core import PilotError, Store
+from .frameworks_graph import original_pdf, project_graph
 from .private_feed import open_private_feed, reader_posts
 
 STATIC = Path(__file__).parent / "static"
@@ -23,9 +27,16 @@ READER_FILES = {
     "/frameworks.js": ("frameworks.js", "text/javascript; charset=utf-8"),
     "/frameworks.css": ("frameworks.css", "text/css; charset=utf-8"),
 }
+GRAPH_FILES = {
+    "/frameworks/graph": ("frameworks-graph.html", "text/html; charset=utf-8"),
+    "/frameworks-graph.js": ("frameworks-graph.js", "text/javascript; charset=utf-8"),
+    "/frameworks-graph.css": ("frameworks-graph.css", "text/css; charset=utf-8"),
+}
 
 
 def handler_for(store: Store, private_feed=None):
+    graph_enabled = private_feed is not None and private_feed.topics is not None
+
     class Handler(BaseHTTPRequestHandler):
         server_version = "PaideiaPilot/0.1"
 
@@ -50,7 +61,8 @@ def handler_for(store: Store, private_feed=None):
                 self._json(403, {"error": "Loopback host required"})
                 return
             path = urlsplit(self.path).path
-            asset = FILES.get(path) or (READER_FILES.get(path) if private_feed is not None else None)
+            asset = (FILES.get(path) or (READER_FILES.get(path) if private_feed is not None else None)
+                     or (GRAPH_FILES.get(path) if graph_enabled else None))
             if asset:
                 filename, mime = asset
                 body = (STATIC / filename).read_bytes()
@@ -69,11 +81,41 @@ def handler_for(store: Store, private_feed=None):
                 self._json(200, {"next": store.next_object()})
             elif path == "/api/frameworks" and private_feed is not None:
                 try:
-                    self._json(200, {"posts": reader_posts(private_feed)})
+                    self._json(200, {"posts": reader_posts(private_feed), "knowledge_graph": graph_enabled})
                 except (OSError, sqlite3.Error, ValueError):
                     self._json(503, {"error": "The private feed is unavailable. Try reloading the posts."})
+            elif path == "/api/frameworks/graph" and graph_enabled:
+                try:
+                    graph, _ = project_graph(private_feed)
+                    self._json(200, graph)
+                except (OSError, sqlite3.Error, ValueError):
+                    self._json(503, {"error": "The Frameworks graph is unavailable. Try reloading the graph."})
+            elif path.startswith("/api/frameworks/graph/pdf/") and graph_enabled:
+                self._graph_pdf(path.removeprefix("/api/frameworks/graph/pdf/"))
             else:
                 self._json(404, {"error": "Not found"})
+
+        def _graph_pdf(self, key):
+            try:
+                original = original_pdf(private_feed, key)
+                if original is None:
+                    return self._json(404, {"error": "No current evidence page matches this link"})
+                pdf, document = original
+                content = pdf.open("rb")
+            except (OSError, sqlite3.Error, ValueError):
+                return self._json(404, {"error": "The original PDF is unavailable or changed"})
+            with content:
+                if file_digest(content, "sha256").hexdigest() != document:
+                    return self._json(404, {"error": "The original PDF is unavailable or changed"})
+                content.seek(0)
+                self.send_response(200)
+                self.send_header("Content-Type", "application/pdf")
+                self.send_header("Content-Length", str(os.fstat(content.fileno()).st_size))
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.end_headers()
+                copyfileobj(content, self.wfile)
 
         def do_POST(self):
             if not self._allowed_host():

@@ -7,12 +7,14 @@ import re
 from anki_evidence.posts import PostQueue
 from anki_evidence.queue import ReviewQueue
 from anki_evidence.workbench import ReviewStore
+from .frameworks_graph import load_topics
 
 
 class PrivateFeed:
-    def __init__(self, queue, bibliography):
+    def __init__(self, queue, bibliography, topics=None):
         self.queue = queue
         self.bibliography = bibliography
+        self.topics = topics
 
 
 def load_bibliography(path):
@@ -58,7 +60,8 @@ def open_private_feed(config_path: Path) -> PrivateFeed:
         file(config.get("source_db")), [file(path) for path in manifests],
     )
     queue = PostQueue(file(config.get("editorial_db")), evidence, readonly=True)
-    return PrivateFeed(queue, load_bibliography(file(config.get("bibliography"))))
+    topics = load_topics(file(config["graph_topics"])) if "graph_topics" in config else None
+    return PrivateFeed(queue, load_bibliography(file(config.get("bibliography"))), topics)
 
 
 def reader_posts(feed):

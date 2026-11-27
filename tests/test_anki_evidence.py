@@ -218,9 +218,14 @@ class EvidenceTests(unittest.TestCase):
             "authors": ["First Author", "Second Author"], "year": 2014,
         }]), encoding="utf-8")
         config = root / "feed.json"
+        topics = root / "topics.json"
+        topics.write_text(json.dumps({
+            "concepts": {"test-concept": "Test concept"}, "claims": {self.claim: ["test-concept"]},
+        }), encoding="utf-8")
         config.write_text(json.dumps({
             "editorial_db": "posts.sqlite", "review_db": self.store.path.name,
             "source_db": self.source.name, "manifests": ["manifest.json"], "bibliography": bibliography.name,
+            "graph_topics": topics.name,
         }), encoding="utf-8")
         feed = open_private_feed(config)
         with closing(feed.queue.connect()) as db, self.assertRaisesRegex(sqlite3.OperationalError, "readonly"):
@@ -239,7 +244,9 @@ class EvidenceTests(unittest.TestCase):
                     conn.request("GET", "/api/frameworks")
                     response = conn.getresponse()
                     self.assertEqual(response.getheader("Cache-Control"), "no-store")
-                    [post] = json.loads(response.read())["posts"]
+                    payload = json.loads(response.read())
+                    self.assertTrue(payload["knowledge_graph"])
+                    [post] = payload["posts"]
                     self.assertEqual(post["id"], approved)
                     self.assertEqual(post["prompt"], "Can you recall it?")
                     self.assertEqual(post["claims"][0]["citations"], [{
@@ -253,9 +260,29 @@ class EvidenceTests(unittest.TestCase):
                     self.assertEqual(missing.status, 503)
                     missing.read()
                     feed.bibliography[identity] = info
+                    conn.request("GET", "/api/frameworks/graph")
+                    graph = json.loads(conn.getresponse().read())
+                    self.assertEqual(graph["counts"], {"concept": 1, "claim": 1, "pdf": 2, "post": 1, "anki": 1})
+                    self.assertEqual(graph["unassigned"], 0)
+                    self.assertEqual({edge["from"] for edge in graph["edges"]}, {f"claim:{self.claim}"})
+                    self.assertEqual({edge["relation"] for edge in graph["edges"]},
+                                     {"ABOUT", "SUPPORTED_BY", "TAUGHT_IN", "PRACTICED_BY"})
+                    self.assertIn(f"post:{approved}", {node["id"] for node in graph["nodes"]})
+                    self.assertNotIn(str(root), repr(graph))
+                    pdf = next(node for node in graph["nodes"] if node["kind"] == "pdf")
+                    path = f"/api/frameworks/graph/pdf/{pdf['id'][4:]}"
+                    conn.request("GET", path)
+                    response = conn.getresponse()
+                    self.assertEqual(response.status, 200)
+                    self.assertEqual(response.getheader("Content-Type"), "application/pdf")
+                    self.assertEqual(response.read(), self.pdf.read_bytes())
                     self.pdf.write_bytes(b"changed source bytes")
                     conn.request("GET", "/api/frameworks")
-                    self.assertEqual(json.loads(conn.getresponse().read()), {"posts": []})
+                    self.assertEqual(json.loads(conn.getresponse().read()), {"posts": [], "knowledge_graph": True})
+                    conn.request("GET", path)
+                    response = conn.getresponse()
+                    self.assertEqual(response.status, 404)
+                    response.read()
                 self.assertEqual(pilot.summary()["attempts"], 0)
             finally:
                 server.shutdown()
