@@ -50,6 +50,8 @@ Frameworks corrections and navigation, 2026-11-27: The two qualified cards and t
 
 Frameworks source expansion, 2026-11-27: Existing ingested sources supported six new concepts and 12 reviewed claims. Three approved private posts teach applications, and six copy-rehearsed Anki proposals await live batch approval. The [expansion workflow](SOURCE_STUDY_EXPANSION.md) adds source passage discovery and repeatable review staging.
 
+Frameworks source-expansion application, 2026-11-27: All six owner-approved cards passed fresh rehearsal and live readback. The reusable handoff remaps 12 supported claims and their source locators to the live card IDs and updates three approved post revisions. The graph now shows 34 live Anki cards.
+
 Frameworks graph overview, 2026-11-27: The overview displays all reviewed claims with concept labels and filters. Claim details use Claim, Evidence, and Reasoning and show the recorded review rationale. All 25 current claims have a rationale. Desktop keyboard and phone layout checks covered the overview and the path to the source, post and card.
 
 Connected map and concept profiles, 2026-11-27: The Frameworks map draws 41 concept-to-claim connections and opens the existing CER view from a claim. All 16 concepts have a source-linked definition and a bilingual classroom suggestion. Nine examples are sourced and seven are labeled illustrative.

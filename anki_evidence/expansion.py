@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 from .edit_workflow import load, state, verify
-from .workbench import file_sha256, read_only
+from .workbench import digest, file_sha256, read_only
 
 
 def discover(source_db, terms, items=(), limit=30):
@@ -36,23 +36,33 @@ def discover(source_db, terms, items=(), limit=30):
     return matches[:limit]
 
 
-def stage_reviewed_additions(run, queue, reviewed, reviewer):
-    """Use original-page attestations for an additions-only rehearsal in an isolated review store."""
+def verified_additions(run):
     record = load(run / "rehearsal.json")
     before, copy = run / "before.anki2", run / "rehearsal.anki2"
     if (file_sha256(before) != record["snapshot_sha256"] or file_sha256(copy) != record["rehearsal_copy_sha256"]
             or any(edit["action"] != "add" for edit in record["plan"]["edits"])):
         raise ValueError("Expected an intact additions-only rehearsal")
-    revisions = verify(state(before), state(copy), record["plan"])
-    exact = [text for revision in revisions for text in revision["revised_claims"]]
-    if len(set(exact)) != len(exact) or set(exact) != reviewed.keys():
+    return record, verify(state(before), state(copy), record["plan"])
+
+
+def claims_by_text(revisions):
+    claims = {}
+    for revision in revisions:
+        fingerprint = digest("\x1f".join(revision["fields"]))
+        for text in revision["revised_claims"]:
+            if text in claims:
+                raise ValueError("Each rehearsed claim must have distinct wording in a source expansion batch")
+            claims[text] = digest(revision["note_id"], fingerprint, "paraphrase", text)
+    return claims
+
+
+def record_source_reviews(queue, claim_ids, reviewed, reviewer):
+    if claim_ids.keys() != reviewed.keys():
         raise ValueError("Each rehearsed claim needs one exact page review")
     for text, review in reviewed.items():
         if not review["rationale"].strip() or not review["evidence"]:
             raise ValueError(f"Missing original-page review for {text}")
     store = queue.store
-    ids = store.enqueue_revisions(record["plan"]["deck_name"], revisions)
-    claim_ids = dict(zip(exact, ids, strict=True))
     for text, cid in claim_ids.items():
         review = reviewed[text]
         for ref in review["evidence"]:
@@ -65,8 +75,50 @@ def stage_reviewed_additions(run, queue, reviewed, reviewer):
             candidate = matches[0]["candidate_id"]
             pdf, page, *_ = queue.original(cid, candidate)
             store.review(queue.source_db, cid, candidate, pdf, "supports", ref["note"], reviewer, checked_page=page)
-        store.decide(queue.source_db, cid, "supported", review["rationale"], reviewer)
+        with closing(store.connect()) as db:
+            [status] = db.execute("SELECT status FROM claims WHERE claim_id=?", (cid,)).fetchone()
+            status = store.effective_status(queue.source_db, db, cid, status)
+        if status != "supported":
+            store.decide(queue.source_db, cid, "supported", review["rationale"], reviewer)
+
+
+def stage_reviewed_additions(run, queue, reviewed, reviewer):
+    """Use original-page attestations for an additions-only rehearsal in an isolated review store."""
+    record, revisions = verified_additions(run)
+    claim_ids = claims_by_text(revisions)
+    if claim_ids.keys() != reviewed.keys():
+        raise ValueError("Each rehearsed claim needs one exact page review")
+    queue.store.enqueue_revisions(record["plan"]["deck_name"], revisions)
+    record_source_reviews(queue, claim_ids, reviewed, reviewer)
     return revisions, claim_ids
+
+
+def applied_bindings(preview_run, live_run, review_db):
+    """Verify that the approved live receipt represents the exact preview additions."""
+    preview, old = verified_additions(preview_run)
+    current, _ = verified_additions(live_run)
+    def approved_plan(record):
+        plan = record["plan"]
+        return plan["deck_name"], [{key: value for key, value in edit.items() if key != "guid"}
+                                   for edit in plan["edits"]]
+
+    if approved_plan(preview) != approved_plan(current):
+        raise ValueError("The live rehearsal differs from the reviewed preview wording or anchors")
+    approval_file = live_run / "approval.json"
+    receipt = load(live_run / "applied.json")
+    queued = load(live_run / "queued.json")
+    if (load(approval_file)["rehearsal_sha256"] != file_sha256(live_run / "rehearsal.json")
+            or receipt["approval_sha256"] != file_sha256(approval_file)
+            or any(Path(row["review_db"]).resolve() != review_db.resolve() for row in (receipt, queued))):
+        raise ValueError("The approval, application receipt and review database must belong to the same batch")
+    before, live = state(live_run / "before.anki2"), state(Path(current["collection"]))
+    live_cards = verify(before, live, current["plan"])
+    claims = claims_by_text(live_cards)
+    if (live_cards != receipt["revisions"] or queued["edited_notes"] != len(live_cards)
+            or list(claims.values()) != queued["claim_ids"]):
+        raise ValueError("Live Anki readback does not match the scoped queue receipt")
+    keys = claims_by_text(old)
+    return old, live_cards, claims, {keys[text]: cid for text, cid in claims.items()}
 
 
 def main():
