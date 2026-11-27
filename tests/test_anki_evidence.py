@@ -209,13 +209,19 @@ class EvidenceTests(unittest.TestCase):
         approved = posts.enqueue("Approved post", "Recall the concept", "Can you recall it?", [self.claim])
         posts.enqueue("Pending post", "Recall the concept", "Can you recall it?", [self.claim])
         posts.decide(approved, "approved", "Editor", "Checked the wording and page")
+        bibliography = root / "bibliography.json"
+        bibliography.write_text(json.dumps([{
+            "zotero_item_key": "TESTKEY",
+            "document_sha256": hashlib.sha256(self.pdf.read_bytes()).hexdigest(),
+            "authors": ["First Author", "Second Author"], "year": 2014,
+        }]), encoding="utf-8")
         config = root / "feed.json"
         config.write_text(json.dumps({
             "editorial_db": "posts.sqlite", "review_db": self.store.path.name,
-            "source_db": self.source.name, "manifests": ["manifest.json"],
+            "source_db": self.source.name, "manifests": ["manifest.json"], "bibliography": bibliography.name,
         }), encoding="utf-8")
         feed = open_private_feed(config)
-        with closing(feed.connect()) as db, self.assertRaisesRegex(sqlite3.OperationalError, "readonly"):
+        with closing(feed.queue.connect()) as db, self.assertRaisesRegex(sqlite3.OperationalError, "readonly"):
             db.execute("DELETE FROM posts")
         pilot = Store(root / "pilot.sqlite")
         with ThreadingHTTPServer(("127.0.0.1", 0), handler_for(pilot, feed)) as server:
@@ -234,8 +240,17 @@ class EvidenceTests(unittest.TestCase):
                     [post] = json.loads(response.read())["posts"]
                     self.assertEqual(post["id"], approved)
                     self.assertEqual(post["prompt"], "Can you recall it?")
-                    self.assertEqual(post["claims"][0]["citations"], [{"title": "Synthetic source", "page": 1}])
+                    self.assertEqual(post["claims"][0]["citations"], [{
+                        "authors": ["First Author", "Second Author"], "year": 2014,
+                        "title": "Synthetic source", "page": 1,
+                    }])
                     self.assertNotIn(str(root), repr(post))
+                    identity, info = feed.bibliography.popitem()
+                    conn.request("GET", "/api/frameworks")
+                    missing = conn.getresponse()
+                    self.assertEqual(missing.status, 503)
+                    missing.read()
+                    feed.bibliography[identity] = info
                     self.pdf.write_bytes(b"changed source bytes")
                     conn.request("GET", "/api/frameworks")
                     self.assertEqual(json.loads(conn.getresponse().read()), {"posts": []})

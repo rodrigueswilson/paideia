@@ -2,13 +2,41 @@
 
 import json
 from pathlib import Path
+import re
 
 from anki_evidence.posts import PostQueue
 from anki_evidence.queue import ReviewQueue
 from anki_evidence.workbench import ReviewStore
 
 
-def open_private_feed(config_path: Path) -> PostQueue:
+class PrivateFeed:
+    def __init__(self, queue, bibliography):
+        self.queue = queue
+        self.bibliography = bibliography
+
+
+def load_bibliography(path):
+    data = json.loads(path.read_text(encoding="utf-8-sig"))
+    if not isinstance(data, list):
+        raise ValueError("Expected a list of verified bibliography entries")
+    result = {}
+    for row in data:
+        if not isinstance(row, dict):
+            raise ValueError("Invalid verified bibliography entry")
+        item, document = row.get("zotero_item_key"), row.get("document_sha256")
+        authors, year = row.get("authors"), row.get("year")
+        if (not isinstance(item, str) or not item.strip()
+                or not isinstance(document, str) or not re.fullmatch(r"[a-f0-9]{64}", document)
+                or not isinstance(authors, list) or not authors
+                or not all(isinstance(author, str) and author.strip() for author in authors)
+                or type(year) is not int or not 1000 <= year <= 9999
+                or (item, document) in result):
+            raise ValueError("Each citation needs unique source identity, author names, and publication year")
+        result[item, document] = {"authors": [author.strip() for author in authors], "year": year}
+    return result
+
+
+def open_private_feed(config_path: Path) -> PrivateFeed:
     config = json.loads(config_path.read_text(encoding="utf-8-sig"))
     if not isinstance(config, dict):
         raise ValueError("Expected a private feed configuration object")
@@ -29,16 +57,22 @@ def open_private_feed(config_path: Path) -> PostQueue:
         ReviewStore(file(config.get("review_db")), readonly=True),
         file(config.get("source_db")), [file(path) for path in manifests],
     )
-    return PostQueue(file(config.get("editorial_db")), evidence, readonly=True)
+    queue = PostQueue(file(config.get("editorial_db")), evidence, readonly=True)
+    return PrivateFeed(queue, load_bibliography(file(config.get("bibliography"))))
 
 
-def reader_posts(queue):
+def reader_posts(feed):
     """Project the approved handoff into text and citations consumed by the reader."""
+    def citation(cite):
+        key = cite["zotero_item_key"], cite["document_sha256"]
+        metadata = feed.bibliography.get(key)
+        if metadata is None:
+            raise ValueError("Missing verified authors and year for a cited PDF")
+        return {**metadata, "title": cite["title"], "page": cite["pdf_page"]}
+
     return [{
         "id": post["revision"], "title": post["title"], "objective": post["objective"],
         "prompt": post["prompt"], "claims": [{
-            "text": claim["text"], "citations": [
-                {"title": cite["title"], "page": cite["pdf_page"]} for cite in claim["citations"]
-            ],
+            "text": claim["text"], "citations": [citation(cite) for cite in claim["citations"]],
         } for claim in post["claims"]],
-    } for post in queue.feed()]
+    } for post in feed.queue.feed()]

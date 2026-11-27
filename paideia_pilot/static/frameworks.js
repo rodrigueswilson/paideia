@@ -1,4 +1,5 @@
 const byId = (id) => document.getElementById(id);
+const authorList = new Intl.ListFormat("en", { type: "conjunction" });
 const notes = new Map();
 let posts = [];
 let index = 0;
@@ -18,7 +19,7 @@ function writeClaims(target, claims) {
     item.append(element("p", claim.text, "claim"));
     const citations = element("ul", undefined, "citations");
     for (const cite of claim.citations) {
-      citations.append(element("li", `${cite.title} · original PDF p. ${cite.page}`));
+      citations.append(element("li", `${authorList.format(cite.authors)} (${cite.year}). ${cite.title} · original PDF p. ${cite.page}`));
     }
     item.append(citations);
     target.append(item);
