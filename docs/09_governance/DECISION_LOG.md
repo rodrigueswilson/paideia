@@ -22,6 +22,7 @@
 | D-019 | Confirmed | Build a bounded read-only scholarly metadata discovery pilot using available API credentials without copying secrets or importing full text |
 | D-020 | Confirmed | Allow reviewed Zotero paper references and local attachments for owner-selected sources; add the supplied funds-of-identity article and ingest it under the local-only policy |
 | D-021 | Confirmed | Discover and ingest sources as needed for Paideia and build the evidence review queue |
+| D-022 | Confirmed | Build a reusable Anki edit workflow with rehearsal, per-batch approval, schedule and history checks, and scoped claim queueing |
 
 For future decisions record ID, status, date, approver, context, alternatives, evidence, consequence, affected requirements and superseded decision. Do not rewrite history.
 
@@ -69,6 +70,13 @@ For future decisions record ID, status, date, approver, context, alternatives, e
 - Consequence: Commit and publish only reviewed nonprivate files. Keep local setup notes, credentials, databases and private source/learner material ignored. A public repository does not resolve the open source license decision.
 - Affected requirements: REQ-10/11/18 and governance of all public project files.
 - Superseded decision: None.
+
+## D-022 — reusable Anki edit workflow
+
+- Status/date/approver: Confirmed, 2026-11-27, owner.
+- Scope: Rehearse explicit Anki revisions on a local copy, apply the exact approved batch, verify scheduling and history, and queue only its revised claims.
+- Consequence: A workflow implementation can be exercised on disposable collections. An individual run's live edit still depends on its recorded local batch approval. D-012 continues to govern scheduling authority.
+- Affected requirements: REQ-05/08/13.
 
 ## D-021 — source discovery and local ingestion
 

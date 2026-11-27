@@ -19,6 +19,11 @@ def digest(*values: object) -> str:
     return hashlib.sha256("\x1f".join(str(v) for v in values).encode("utf-8")).hexdigest()
 
 
+def file_sha256(path: Path) -> str:
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
 def now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
@@ -161,6 +166,41 @@ class ReviewStore:
                        (claim_id, note_id, statement, kind, 1, "unreviewed", card[0], now()))
             return claim_id
 
+    @staticmethod
+    def _check_revision_target(db, deck, note_id, expected):
+        current = db.execute("SELECT deck,fingerprint FROM cards WHERE note_id=?", (note_id,)).fetchone()
+        if current and (current[0] != deck or current[1] not in expected):
+            raise ValueError(f"Review store has a different deck or version for note {note_id}")
+
+    def check_revision_targets(self, deck, targets):
+        with closing(self.connect()) as db:
+            for note_id, previous in targets:
+                self._check_revision_target(db, deck, note_id, {previous})
+
+    def enqueue_revisions(self, deck, revisions):
+        """Import only verified edit readback and enqueue its exact claim wording."""
+        ids = []
+        with closing(self.connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            for row in revisions:
+                note_id, card_id = row["note_id"], row["card_id"]
+                front, back = row["fields"]
+                fingerprint = digest("\x1f".join(row["fields"]))
+                self._check_revision_target(db, deck, note_id, {row["before_fingerprint"], fingerprint})
+                db.execute("""INSERT INTO cards VALUES (?,?,?,?,?,?,?)
+                    ON CONFLICT(note_id) DO UPDATE SET card_id=excluded.card_id,
+                    fingerprint=excluded.fingerprint,question=excluded.question,
+                    answer=excluded.answer,captured_at=excluded.captured_at""",
+                    (note_id, card_id, deck, fingerprint, plain(front), plain(back), now()))
+                db.execute("DELETE FROM claims WHERE note_id=? AND card_fingerprint=? AND atomic=0",
+                           (note_id, fingerprint))
+                for statement in row["revised_claims"]:
+                    claim_id = digest(note_id, fingerprint, "paraphrase", statement)
+                    db.execute("INSERT OR IGNORE INTO claims VALUES (?,?,?,?,?,?,?,?)",
+                               (claim_id, note_id, statement, "paraphrase", 1, "unreviewed", fingerprint, now()))
+                    ids.append(claim_id)
+        return ids
+
     def mark_decomposed(self, note_id: int) -> None:
         with closing(self.connect()) as db, db:
             if not db.execute("SELECT 1 FROM claims WHERE note_id=? AND atomic=1", (note_id,)).fetchone():
@@ -221,7 +261,7 @@ class ReviewStore:
                 (candidate_id, claim_id)).fetchone()
         if not row or row[4] != row[5] or row[3] != checked_page or checked_page < 1:
             raise ValueError("Candidate is missing, lacks a page, or card changed")
-        pdf_hash = hashlib.sha256(Path(pdf).read_bytes()).hexdigest()
+        pdf_hash = file_sha256(Path(pdf))
         if pdf_hash != row[0]:
             raise ValueError("Original PDF does not match the extracted document")
         with closing(read_only(source_db)) as src:

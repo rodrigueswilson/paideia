@@ -11,15 +11,14 @@ import secrets
 from shutil import copyfileobj
 from urllib.parse import parse_qs, urlsplit
 
-from book_chapters.pipeline import digest
-
-from .workbench import ReviewStore, read_only
+from .workbench import ReviewStore, file_sha256, read_only
 
 
 class ReviewQueue:
-    def __init__(self, store, source_db, manifests):
+    def __init__(self, store, source_db, manifests, claim_scope=None):
         self.store = store
         self.source_db = source_db
+        self.claim_scope = claim_scope
         self.attachments = {}
         for manifest in manifests:
             sources = json.loads(manifest.read_text(encoding="utf-8-sig"))["sources"]
@@ -37,7 +36,8 @@ class ReviewQueue:
                 ORDER BY c.note_id,a.rowid
             """).fetchall()
             return [(cid, statement, state, question) for cid, statement, status, question in rows
-                    if (state := self.store.effective_status(self.source_db, db, cid, status))
+                    if (self.claim_scope is None or cid in self.claim_scope)
+                    and (state := self.store.effective_status(self.source_db, db, cid, status))
                     in {"unreviewed", "stale", "contested"}]
 
     def candidates(self, claim):
@@ -82,7 +82,7 @@ class ReviewQueue:
             raise ValueError("The extraction locator changed. Search the current source again.")
         library, attachment, title, excerpt = source
         path = self.attachments.get((library, row[1], attachment, row[2]))
-        if not path or not path.is_file() or digest(path) != row[2]:
+        if not path or not path.is_file() or file_sha256(path) != row[2]:
             raise ValueError("Original PDF missing or changed. Refresh the reviewed attachment manifest.")
         return path, row[5], row[1], title, excerpt
 
@@ -219,9 +219,16 @@ def main():
     parser.add_argument("--db", required=True, type=Path)
     parser.add_argument("--source-db", required=True, type=Path)
     parser.add_argument("--manifest", required=True, action="append", type=Path)
+    parser.add_argument("--batch-receipt", type=Path, help="Show only claims from a queued.json receipt")
     parser.add_argument("--port", type=int, default=8767)
     args = parser.parse_args()
-    queue = ReviewQueue(ReviewStore(args.db), args.source_db, args.manifest)
+    scope = None
+    if args.batch_receipt:
+        receipt = json.loads(args.batch_receipt.read_text(encoding="utf-8"))
+        if Path(receipt["review_db"]).resolve() != args.db.resolve():
+            parser.error("The batch receipt belongs to a different review database")
+        scope = frozenset(receipt["claim_ids"])
+    queue = ReviewQueue(ReviewStore(args.db), args.source_db, args.manifest, scope)
     with HTTPServer(("127.0.0.1", args.port), None) as server:
         server.RequestHandlerClass = make_handler(queue, server.server_port)
         print(f"Evidence review queue at http://127.0.0.1:{server.server_port}/", flush=True)

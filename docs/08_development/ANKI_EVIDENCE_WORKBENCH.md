@@ -33,4 +33,6 @@ Choose a pending claim and a candidate, or enter one search phrase per line (and
 
 The local server uses a loopback address and validates the request host and form submissions. Keep the queue server and private manifests on the review machine. For the Frameworks deck, the two priority sources were indexed under D-021, and all eight pending claims have a checked original locator ready for the reviewer.
 
+For applying approved card revisions and opening a queue scoped to those revisions, see the [reusable Anki edit workflow](ANKI_EDIT_WORKFLOW.md).
+
 The private review database and the report carry the claim-level details. Source invalidation is checked against the current extraction database and card invalidation against the latest imported snapshot. Revalidate the original PDF before publishing if its bytes may have changed since the review.
