@@ -61,7 +61,9 @@ class ReviewStore:
                 "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
             )}
             review_tables = {"cards", "claims", "candidates", "reviews", "dispositions"}
-            if app_id not in {0, 0x50414556} or (existing and existing != review_tables):
+            if app_id not in {0, 0x50414556} or (existing and existing not in (
+                review_tables, review_tables | {"disposition_evidence"}
+            )):
                 raise ValueError("Choose a separate Paideia review database")
             db.execute("PRAGMA application_id=0x50414556")
             db.executescript("""
@@ -98,6 +100,11 @@ class ReviewStore:
                     status TEXT NOT NULL CHECK(status IN ('supported','qualified','contradicted','insufficient')),
                     rationale TEXT NOT NULL, proposed_edit TEXT, reviewer TEXT NOT NULL,
                     decided_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS disposition_evidence (
+                    disposition_id TEXT NOT NULL REFERENCES dispositions(disposition_id),
+                    review_id TEXT NOT NULL REFERENCES reviews(review_id),
+                    PRIMARY KEY(disposition_id,review_id)
                 );
             """)
 
@@ -241,7 +248,8 @@ class ReviewStore:
                 JOIN cards c ON c.note_id=a.note_id WHERE a.claim_id=?""", (claim_id,)).fetchone()
             if not row or not row[0] or row[1] != row[2]:
                 raise ValueError("Claim missing, undecomposed, or stale")
-            stances = {row[0] for row in self.current_evidence(source_db, db, claim_id)}
+            evidence = self._current_reviews(source_db, db, claim_id)
+            stances = {row[0] for row in evidence}
             required = {"supported": "supports", "qualified": "qualifies", "contradicted": "contradicts"}
             if status in required and required[status] not in stances:
                 raise ValueError("Disposition requires a matching original-PDF review")
@@ -249,16 +257,23 @@ class ReviewStore:
                 raise ValueError("Insufficient requires at least one reviewed source")
             if status == "supported" and stances & {"qualifies", "contradicts"}:
                 raise ValueError("Resolve conflicting evidence before calling the claim supported")
-            disposition_id = digest(claim_id, status, rationale, reviewer, proposed_edit)
+            review_ids = sorted(row[-1] for row in evidence)
+            decided_at = now()
+            disposition_id = digest(claim_id, status, rationale, reviewer, proposed_edit, decided_at, *review_ids)
             db.execute("INSERT OR IGNORE INTO dispositions VALUES (?,?,?,?,?,?,?)",
                        (disposition_id, claim_id, status, rationale.strip(), proposed_edit.strip(),
-                        reviewer.strip(), now()))
+                        reviewer.strip(), decided_at))
+            db.executemany("INSERT OR IGNORE INTO disposition_evidence VALUES (?,?)",
+                           ((disposition_id, rid) for rid in review_ids))
             db.execute("UPDATE claims SET status=? WHERE claim_id=?", (status, claim_id))
             return disposition_id
 
     def current_evidence(self, source_db, db, claim_id):
+        return [row[:-1] for row in self._current_reviews(source_db, db, claim_id)]
+
+    def _current_reviews(self, source_db, db, claim_id):
         rows = db.execute("""SELECT r.stance,k.zotero_item_key,k.local_page,k.element_id,
-            k.extraction_id,k.document_id,k.source_id FROM reviews r
+            k.extraction_id,k.document_id,k.source_id,r.review_id FROM reviews r
             JOIN candidates k ON k.candidate_id=r.candidate_id WHERE r.claim_id=?""", (claim_id,))
         with closing(read_only(source_db)) as src:
             return [row for row in rows if src.execute("""SELECT 1 FROM elements e
@@ -272,9 +287,15 @@ class ReviewStore:
     def effective_status(self, source_db, db, claim_id, status):
         if status == "unreviewed":
             return status
-        evidence = self.current_evidence(source_db, db, claim_id)
-        recorded = db.execute("SELECT COUNT(*) FROM reviews WHERE claim_id=?", (claim_id,)).fetchone()[0]
-        if len(evidence) != recorded:
+        evidence = self._current_reviews(source_db, db, claim_id)
+        decision = db.execute("""SELECT disposition_id FROM dispositions WHERE claim_id=?
+            ORDER BY decided_at DESC,rowid DESC LIMIT 1""", (claim_id,)).fetchone()
+        recorded = {row[0] for row in db.execute(
+            "SELECT review_id FROM disposition_evidence WHERE disposition_id=?", decision or (None,))}
+        if not recorded:
+            recorded = {row[0] for row in db.execute(
+                "SELECT review_id FROM reviews WHERE claim_id=?", (claim_id,))}
+        if not recorded or not recorded.issubset({row[-1] for row in evidence}):
             return "stale"
         if status == "supported" and any(row[0] in {"qualifies", "contradicts"} for row in evidence):
             return "contested"

@@ -1,10 +1,17 @@
 import hashlib
 from contextlib import closing
+from http.client import HTTPConnection
+from http.server import HTTPServer
+import json
 from pathlib import Path
+import re
 import sqlite3
 import tempfile
+import threading
 import unittest
+from urllib.parse import urlencode
 
+from anki_evidence.queue import ReviewQueue, make_handler
 from anki_evidence.workbench import ReviewStore
 
 
@@ -30,14 +37,14 @@ class EvidenceTests(unittest.TestCase):
             """)
         with closing(sqlite3.connect(self.source)) as db, db:
             db.executescript("""
-                CREATE TABLE sources(source_id TEXT,zotero_item_key TEXT);
-                CREATE TABLE source_documents(source_id TEXT,document_id TEXT);
+                CREATE TABLE sources(source_id TEXT,zotero_item_key TEXT,zotero_library_id INTEGER,title TEXT);
+                CREATE TABLE source_documents(source_id TEXT,document_id TEXT,zotero_attachment_key TEXT);
                 CREATE TABLE extractions(extraction_id TEXT,document_id TEXT,status TEXT);
                 CREATE TABLE elements(element_id TEXT,extraction_id TEXT,kind TEXT,local_page INTEGER,content TEXT);
-                INSERT INTO sources VALUES ('source','TESTKEY');
+                INSERT INTO sources VALUES ('source','TESTKEY',1,'Synthetic source');
                 INSERT INTO elements VALUES ('element','v1','text',1,'A test concept appears here.');
             """)
-            db.execute("INSERT INTO source_documents VALUES ('source',?)", (digest,))
+            db.execute("INSERT INTO source_documents VALUES ('source',?,'TESTPDF')", (digest,))
             db.execute("INSERT INTO extractions VALUES ('v1',?,'complete')", (digest,))
         self.store = ReviewStore(root / "review.sqlite")
         self.store.inventory(self.anki, "Deck")
@@ -77,3 +84,46 @@ class EvidenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.store.search(self.source, self.claim, ["concept"])
         self.assertNotEqual(self.store.add_claim(3, "A test concept appears.", "paraphrase"), self.claim)
+
+    def test_queue_opens_original_and_records_separate_review_and_outcome(self):
+        manifest = self.pdf.parent / "manifest.json"
+        manifest.write_text(json.dumps({"sources": [{
+            "zotero_library_id": 1, "zotero_item_key": "TESTKEY",
+            "zotero_attachment_key": "TESTPDF", "source_pdf": str(self.pdf),
+            "source_sha256": hashlib.sha256(self.pdf.read_bytes()).hexdigest(),
+        }]}), encoding="utf-8")
+        queue = ReviewQueue(self.store, self.source, [manifest])
+        with HTTPServer(("127.0.0.1", 0), None) as server:
+            port = server.server_port
+            server.RequestHandlerClass = make_handler(queue, port)
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                base = f"/claim/{self.claim}"
+                origin = f"http://127.0.0.1:{port}"
+
+                def request(method, path, **fields):
+                    with closing(HTTPConnection("127.0.0.1", port, timeout=3)) as conn:
+                        conn.request(method, path, urlencode(fields) if fields else None,
+                                     {"Origin": origin})
+                        response = conn.getresponse()
+                        return response.status, response.read()
+
+                self.assertIn(b"1 pending", request("GET", "/")[1])
+                token = re.search(rb'name="token" value="([^"]+)"', request("GET", base)[1])[1].decode()
+                self.assertEqual(request("POST", base, action="search", token="wrong", terms="concept")[0], 403)
+                self.assertEqual(request("POST", base, action="search", token=token, terms="concept")[0], 303)
+                candidate = queue.candidates(self.claim)[0][0]
+                page = f"{base}/candidate/{candidate}"
+                self.assertIn(b"#page=1", request("GET", page)[1])
+                self.assertEqual(request("GET", f"{base}/pdf/{candidate}"), (200, self.pdf.read_bytes()))
+                fields = {"token": token, "reviewer": "Tester", "rationale": "Synthetic check"}
+                self.assertEqual(request("POST", base, action="decide", status="supported", **fields)[0], 400)
+                self.assertEqual(request("POST", page, action="review", stance="supports", **fields)[0], 400)
+                self.assertEqual(request("POST", page, action="review", stance="supports", checked="yes", **fields)[0], 303)
+                self.assertIn(b"1 pending", request("GET", "/")[1])
+                self.assertEqual(request("POST", base, action="decide", status="supported", **fields)[0], 303)
+                self.assertIn(b"0 pending", request("GET", "/")[1])
+            finally:
+                server.shutdown()
+                thread.join(timeout=3)

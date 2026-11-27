@@ -25,6 +25,12 @@ Run `python -m anki_evidence.source_check <source-db> <zotero-item-keys>` for a 
 
 After Zotero was reopened, a live intake run recognized one already indexed attachment and four existing PDFs awaiting extraction. The next review pass recorded five more page checks in the workbench, leaving eight claims without database dispositions. Direct original-PDF review outside the extraction database also produced draft wording for cultural capital, deficit thinking and schoolwide cultural competence. Those checks are noted separately in the private edit packet while the source group remains outside the approved ingestion set.
 
-The next automation improvement is a review queue that opens a chosen original page and prepopulates its attachment, page and evidence IDs, then collects the reviewer’s stance and rationale. The app can then assemble a batch edit preview grouped by card, highlight competing reviews, and surface missing sources by attachment rather than one claim at a time. Track active review time and the share of candidates reviewers select before tuning retrieval.
+## Review queue
+
+Start the queue using `python -m anki_evidence.queue --db <review-db> --source-db <docling-db> --manifest <private-manifest>`. Repeat `--manifest` to include original attachment paths from more batches. Open `http://127.0.0.1:8767/` in a browser. Keep the process running during the review.
+
+Choose a pending claim and a candidate, or enter one search phrase per line (and optionally a Zotero item key). The candidate screen shows the source title, local PDF page, and Docling excerpt. Open the original using the page link, then attest to the page check and record a stance and rationale. Back on the claim screen, review the recorded evidence and separately save the claim outcome and proposed wording. The original PDF link is available when attachment identity, extraction locator, and bytes match the manifest. A completed claim drops off the queue.
+
+The local server uses a loopback address and validates the request host and form submissions. Keep the queue server and private manifests on the review machine. For the Frameworks deck, the two priority sources were indexed under D-021, and all eight pending claims have a checked original locator ready for the reviewer.
 
 The private review database and the report carry the claim-level details. Source invalidation is checked against the current extraction database and card invalidation against the latest imported snapshot. Revalidate the original PDF before publishing if its bytes may have changed since the review.

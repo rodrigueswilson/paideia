@@ -21,6 +21,7 @@
 | D-018 | Confirmed | Start a bounded local concept-to-evidence graph proof on the approved source group; external matches and posts remain review-gated |
 | D-019 | Confirmed | Build a bounded read-only scholarly metadata discovery pilot using available API credentials without copying secrets or importing full text |
 | D-020 | Confirmed | Allow reviewed Zotero paper references and local attachments for owner-selected sources; add the supplied funds-of-identity article and ingest it under the local-only policy |
+| D-021 | Confirmed | Discover and ingest sources as needed for Paideia and build the evidence review queue |
 
 For future decisions record ID, status, date, approver, context, alternatives, evidence, consequence, affected requirements and superseded decision. Do not rewrite history.
 
@@ -68,6 +69,14 @@ For future decisions record ID, status, date, approver, context, alternatives, e
 - Consequence: Commit and publish only reviewed nonprivate files. Keep local setup notes, credentials, databases and private source/learner material ignored. A public repository does not resolve the open source license decision.
 - Affected requirements: REQ-10/11/18 and governance of all public project files.
 - Superseded decision: None.
+
+## D-021 — source discovery and local ingestion
+
+- Status/date/approver: Confirmed, 2026-11-27, owner.
+- Scope: Discover and ingest sources needed to support Paideia. Use the existing local ingestion policy for PDFs and retain bibliographic and attachment provenance. Build the private evidence review queue.
+- Evidence: The owner confirmed authorization after reviewing the first group and the two staged priority attachments.
+- Consequence: Local ingestion is no longer limited to the first D-017 source group. The local data handling policy, Zotero production write boundary under D-020, and Anki authority under D-012 continue to apply.
+- Affected requirements: REQ-03/04/05/06/10/13.
 
 ## D-020 — reviewed paper additions to Zotero
 - Status/date/approver: Confirmed, 2026-11-26, owner (explicitly approved adding the supplied paper and local PDF to Zotero and ingesting it; subsequently authorized updating AGENTS.md to allow paper additions).
