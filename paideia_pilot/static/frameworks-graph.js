@@ -77,8 +77,10 @@ function cardItem(node) {
     row.append(note);
   }
   const details = el("details");
-  details.append(el("summary", "Show card answer and ID"), el("p", node.answer),
-    el("small", `Card ${node.card_id} · Note ${node.note_id}`));
+  const proposed = node.kind === "anki_proposal";
+  if (proposed) row.append(el("small", "Anki proposal · rehearsed on a copy"));
+  details.append(el("summary", proposed ? "Show proposed answer" : "Show card answer and ID"), el("p", node.answer));
+  if (!proposed) details.append(el("small", `Card ${node.card_id} · Note ${node.note_id}`));
   row.append(details);
   return row;
 }
@@ -117,7 +119,7 @@ function showClaim(id, focus = false) {
     row.append(link(post.label, `/frameworks?post=${encodeURIComponent(post.revision)}`));
     return row;
   });
-  branch("anki-list", "PRACTICED_BY", "No current card.", cardItem);
+  branch("anki-list", ["PRACTICED_BY", "PROPOSED_PRACTICE"], "No current card.", cardItem);
   if (focus) byId("selected-claim").focus();
 }
 
@@ -365,6 +367,7 @@ async function loadGraph() {
     const { concept, claim, pdf, post, anki } = graph.counts;
     byId("graph-status").textContent = available
       ? `${concept} concepts · ${claim} reviewed claims · ${pdf} PDF pages · ${post} study posts · ${anki} Anki cards`
+        + (graph.proposed_anki ? ` · ${graph.proposed_anki} Anki proposals` : "")
       : "No current supported claims are available.";
   } catch {
     byId("graph-status").textContent = "Could not load the Frameworks graph. Select Reload graph to try again.";

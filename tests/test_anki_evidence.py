@@ -192,6 +192,14 @@ class EvidenceTests(unittest.TestCase):
         card = next(node for node in graph["nodes"] if node["kind"] == "anki")
         self.assertEqual((card["label"], card["qualifications"]), ("Current question", ["Current review"]))
         self.assertIn({"from": claim["id"], "relation": "RELATED_POST", "to": f"post:{old_post}"}, graph["edges"])
+        feed.proposed_notes = frozenset({3})
+        preview, _ = project_graph(feed)
+        self.assertEqual((preview["counts"]["anki"], preview["proposed_anki"]), (0, 1))
+        proposal = next(node for node in preview["nodes"] if node["kind"] == "anki_proposal")
+        self.assertEqual(proposal["label"], "Current question")
+        self.assertNotIn("card_id", proposal)
+        self.assertNotIn("note_id", proposal)
+        self.assertIn({"from": claim["id"], "relation": "PROPOSED_PRACTICE", "to": proposal["id"]}, preview["edges"])
 
     def test_study_post_feed_requires_current_evidence_and_exact_approval(self):
         manifest = self.pdf.parent / "manifest.json"

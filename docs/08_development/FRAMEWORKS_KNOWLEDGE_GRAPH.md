@@ -54,4 +54,4 @@ New or revised supported claims are visible under **Awaiting concept assignment*
 
 An optional `profiles` object maps each concept ID to `definition`, `definition_sources`, `example`, and `practice`. A source reference specifies `claim_id`, Zotero `item`, and original PDF `page`. A sourced example has `kind: "source"` and `sources`. An illustrative example has `kind: "illustrative"` and no source assertions. The app resolves these references through the associated current reviewed claims. A definition whose evidence can no longer be resolved awaits review.
 
-The Frameworks deployment has 16 concept profiles, 38 supported claims, 23 original PDF pages, eight approved posts and links to all 28 current Anki cards. The previous qualifications for the intersectionality and confianza wording are preserved in review history.
+The Frameworks deployment has 22 concept profiles, 50 supported claims, 11 approved posts, 28 live Anki card links, and six Anki proposals rehearsed on a copy. The proposals appear beside the relevant claims without copy-only card identifiers. See [source-first study expansion](SOURCE_STUDY_EXPANSION.md) for the workflow.

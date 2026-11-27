@@ -11,12 +11,30 @@ from anki_evidence.workbench import ReviewStore
 
 
 class PrivateFeed:
-    def __init__(self, queue, bibliography, topics=None, *, graph_queue=None, graph_topics=None):
+    def __init__(self, queue, bibliography, topics=None, *, graph_queue=None, graph_topics=None,
+                 include_graph_posts=False, proposed_notes=()):
         self.queue = queue
         self.bibliography = bibliography
         self.topics = topics
         self.graph_queue = graph_queue or queue
         self.graph_topics = graph_topics or topics
+        self.include_graph_posts = include_graph_posts
+        self.proposed_notes = frozenset(proposed_notes)
+
+    def study_posts(self):
+        posts = self.queue.feed()
+        if not self.include_graph_posts or self.graph_queue is self.queue:
+            return posts
+        by_revision = {post["revision"]: post for post in posts + self.graph_queue.feed()}
+        superseded = {revision for post in by_revision.values() for revision in self.previous_revisions(post)}
+        return [post for revision, post in by_revision.items() if revision not in superseded]
+
+    def previous_revisions(self, post):
+        revisions = []
+        while previous := post.get("supersedes"):
+            revisions.append(previous)
+            post, *_ = self.queue.get(previous)
+        return revisions
 
 
 def load_bibliography(path):
@@ -66,24 +84,23 @@ def open_private_feed(config_path: Path) -> PrivateFeed:
     editorial_db = file(config.get("editorial_db"))
     queue = PostQueue(editorial_db, evidence, readonly=True, topics=topics)
     graph_queue = graph_topics = None
+    include_graph_posts = config.get("include_graph_posts", False)
+    proposed_notes = config.get("proposed_anki_notes", [])
+    if (type(include_graph_posts) is not bool or not isinstance(proposed_notes, list)
+            or any(type(note) is not int or note <= 0 for note in proposed_notes)):
+        raise ValueError("Invalid private graph publication settings")
     if "graph_review_db" in config or "graph_claim_topics" in config:
         graph_topics = load_topics(file(config.get("graph_claim_topics")))
         graph_evidence = ReviewQueue(ReviewStore(file(config.get("graph_review_db")), readonly=True),
                                      evidence.source_db, manifests)
         graph_queue = PostQueue(editorial_db, graph_evidence, readonly=True, topics=graph_topics)
     return PrivateFeed(queue, load_bibliography(file(config.get("bibliography"))), topics,
-                       graph_queue=graph_queue, graph_topics=graph_topics)
+                       graph_queue=graph_queue, graph_topics=graph_topics, include_graph_posts=include_graph_posts,
+                       proposed_notes=proposed_notes)
 
 
 def reader_posts(feed):
     """Project the approved handoff into text and citations consumed by the reader."""
-    def previous_revisions(post):
-        revisions = []
-        while previous := post.get("supersedes"):
-            revisions.append(previous)
-            post, *_ = feed.queue.get(previous)
-        return revisions
-
     def group_citations(citations):
         groups = {}
         for cite in citations:
@@ -98,7 +115,7 @@ def reader_posts(feed):
 
     return [{
         "id": post["revision"], "title": post["title"], "objective": post["objective"],
-        "prompt": post["prompt"], "supersedes": post.get("supersedes"), "previous_revisions": previous_revisions(post),
+        "prompt": post["prompt"], "supersedes": post.get("supersedes"), "previous_revisions": feed.previous_revisions(post),
         "concepts": [{**concept, "citations": group_citations(concept["citations"]),
                       "example": {**concept["example"],
                                   "citations": group_citations(concept["example"]["citations"])}}
@@ -106,4 +123,4 @@ def reader_posts(feed):
         "claims": [{
             "text": claim["text"], "citations": group_citations(claim["citations"]),
         } for claim in post["claims"]],
-    } for post in feed.queue.feed()]
+    } for post in feed.study_posts()]

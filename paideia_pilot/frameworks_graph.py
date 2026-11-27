@@ -37,7 +37,7 @@ def project_graph(feed, *, include_evidence=True):
     """Return the public-to-local-browser projection plus server-only PDF locators."""
     concepts, assignments, profiles = feed.graph_topics
     graph = feed.graph_queue
-    posts = feed.queue.feed()
+    posts = feed.study_posts()
     nodes, edges, originals = {}, set(), {}
     post_claims, post_topics, page_ids = {}, {}, {}
     cited_evidence = []
@@ -93,9 +93,13 @@ def project_graph(feed, *, include_evidence=True):
         for tag in tags:
             concept = add("concept", tag, label=concepts[tag])
             edges.add((target, "ABOUT", concept))
-        card = add("anki", card_id, label=question, answer=answer, note_id=str(note_id), card_id=str(card_id),
-                   qualifications=qualifications.get(note_id, []))
-        edges.add((target, "PRACTICED_BY", card))
+        if note_id in feed.proposed_notes:
+            card = add("anki_proposal", sha256(str(note_id).encode()).hexdigest(), label=question, answer=answer)
+            edges.add((target, "PROPOSED_PRACTICE", card))
+        else:
+            card = add("anki", card_id, label=question, answer=answer, note_id=str(note_id), card_id=str(card_id),
+                       qualifications=qualifications.get(note_id, []))
+            edges.add((target, "PRACTICED_BY", card))
         direct_posts = post_claims.get(claim_id)
         related_posts = post_topics.get(tags[0], ()) if tags and not direct_posts else ()
         for post in direct_posts or related_posts:
@@ -142,7 +146,8 @@ def project_graph(feed, *, include_evidence=True):
     return {"nodes": list(nodes.values()),
             "edges": [{"from": start, "relation": predicate, "to": end}
                       for start, predicate, end in sorted(edges)],
-            "counts": counts, "unassigned": unassigned}, originals
+            "counts": counts, "unassigned": unassigned,
+            "proposed_anki": sum(node["kind"] == "anki_proposal" for node in nodes.values())}, originals
 
 
 def original_pdf(feed, key):
