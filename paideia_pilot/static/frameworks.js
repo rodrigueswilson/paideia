@@ -15,11 +15,12 @@ function element(tag, text, className) {
 function citationItem(cite) {
   const item = element("li");
   const details = element("dl", undefined, "citation-details");
+  const multiplePages = cite.pages.length > 1;
   const fields = [
     [cite.authors.length === 1 ? "Author" : "Authors", authorList.format(cite.authors), "citation-authors"],
     ["Publication year", String(cite.year)],
     ["Title", cite.title],
-    ["Page", `original PDF p. ${cite.page}`],
+    [multiplePages ? "Pages" : "Page", `original PDF ${multiplePages ? "pp." : "p."} ${cite.pages.join(", ")}`],
   ];
   for (const [label, value, className] of fields) {
     details.append(element("dt", label, "citation-label"), element("dd", value, className));

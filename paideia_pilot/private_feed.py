@@ -63,16 +63,21 @@ def open_private_feed(config_path: Path) -> PrivateFeed:
 
 def reader_posts(feed):
     """Project the approved handoff into text and citations consumed by the reader."""
-    def citation(cite):
-        key = cite["zotero_item_key"], cite["document_sha256"]
-        metadata = feed.bibliography.get(key)
-        if metadata is None:
-            raise ValueError("Missing verified authors and year for a cited PDF")
-        return {**metadata, "title": cite["title"], "page": cite["pdf_page"]}
+    def group_citations(citations):
+        groups = {}
+        for cite in citations:
+            key = cite["zotero_item_key"], cite["document_sha256"]
+            if key not in groups:
+                metadata = feed.bibliography.get(key)
+                if metadata is None:
+                    raise ValueError("Missing verified authors and year for a cited PDF")
+                groups[key] = {**metadata, "title": cite["title"], "pages": set()}
+            groups[key]["pages"].add(cite["pdf_page"])
+        return [{**cite, "pages": sorted(cite["pages"])} for cite in groups.values()]
 
     return [{
         "id": post["revision"], "title": post["title"], "objective": post["objective"],
         "prompt": post["prompt"], "claims": [{
-            "text": claim["text"], "citations": [citation(cite) for cite in claim["citations"]],
+            "text": claim["text"], "citations": group_citations(claim["citations"]),
         } for claim in post["claims"]],
     } for post in feed.queue.feed()]

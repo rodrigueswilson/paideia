@@ -4,6 +4,8 @@ Open `http://127.0.0.1:8766/frameworks` in the locally configured Paideia app. C
 
 References in both modes place the full author list, publication year, title, and original PDF page on separate lines. Long names and titles wrap naturally. Each reference has semantic field labels for screen readers.
 
+For a given claim, multiple citations to the same source record and PDF are displayed as one reference with its pages in ascending order. For example, the page line can read `original PDF pp. 1, 3`.
+
 Answers live in the current tab's memory. Refreshing or closing the tab clears them. The reader fetches approved posts on entry and when you select Reload posts.
 
 ## Local setup

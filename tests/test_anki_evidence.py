@@ -202,8 +202,10 @@ class EvidenceTests(unittest.TestCase):
             "zotero_attachment_key": "TESTPDF", "source_pdf": str(self.pdf),
             "source_sha256": hashlib.sha256(self.pdf.read_bytes()).hexdigest(),
         }]}), encoding="utf-8")
-        candidate = self.store.search(self.source, self.claim, ["test concept"])[0]["candidate_id"]
-        self.review(candidate)
+        with closing(sqlite3.connect(self.source)) as db, db:
+            db.execute("INSERT INTO elements VALUES ('another-element','v1','text',3,'A test concept also appears here.')")
+        for candidate in self.store.search(self.source, self.claim, ["test concept"]):
+            self.review(candidate["candidate_id"], page=candidate["local_page"])
         self.store.decide(self.source, self.claim, "supported", "Original checked", "Reviewer")
         posts = PostQueue(root / "posts.sqlite", ReviewQueue(self.store, self.source, [manifest]))
         approved = posts.enqueue("Approved post", "Recall the concept", "Can you recall it?", [self.claim])
@@ -242,7 +244,7 @@ class EvidenceTests(unittest.TestCase):
                     self.assertEqual(post["prompt"], "Can you recall it?")
                     self.assertEqual(post["claims"][0]["citations"], [{
                         "authors": ["First Author", "Second Author"], "year": 2014,
-                        "title": "Synthetic source", "page": 1,
+                        "title": "Synthetic source", "pages": [1, 3],
                     }])
                     self.assertNotIn(str(root), repr(post))
                     identity, info = feed.bibliography.popitem()
