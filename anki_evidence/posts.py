@@ -9,6 +9,7 @@ import re
 import sqlite3
 
 from .queue import ReviewQueue
+from .post_packet import write_packet
 from .workbench import ReviewStore, now
 
 
@@ -38,7 +39,7 @@ class PostQueue:
         db.execute("PRAGMA foreign_keys=ON")
         return db
 
-    def material(self, claim_ids):
+    def material(self, claim_ids, originals=None):
         result = []
         store = self.evidence.store
         with closing(store.connect()) as db:
@@ -60,9 +61,11 @@ class PostQueue:
                     candidate = db.execute("""
                         SELECT candidate_id FROM candidates WHERE claim_id=? AND source_id=? AND element_id=?
                     """, (claim_id, source, element)).fetchone()[0]
-                    _, checked_page, checked_item, title, _ = self.evidence.original(claim_id, candidate)
+                    pdf, checked_page, checked_item, title, _ = self.evidence.original(claim_id, candidate)
                     if (item, page) != (checked_item, checked_page):
                         raise ValueError("A source locator changed during the post check")
+                    if originals is not None:
+                        originals.setdefault((document, page), pdf)
                     stored = citations.setdefault((item, document, page), {
                         "zotero_item_key": item, "title": title, "pdf_page": page,
                         "document_sha256": document, "locators": [],
@@ -111,8 +114,8 @@ class PostQueue:
             raise ValueError("Post revision is missing or its content changed")
         return json.loads(row[0]), row[1], row[2], row[3]
 
-    def check_current(self, payload):
-        if self.material([row["claim_id"] for row in payload["claims"]]) != payload["claims"]:
+    def check_current(self, payload, originals=None):
+        if self.material([row["claim_id"] for row in payload["claims"]], originals) != payload["claims"]:
             raise ValueError("Post wording or original PDF evidence changed")
 
     def decide(self, revision, outcome, editor, rationale):
@@ -126,6 +129,8 @@ class PostQueue:
         with closing(self.connect()) as db, db:
             db.execute("INSERT INTO editorial_decisions VALUES (?,?,?,?,?)",
                        (revision, outcome, editor.strip(), rationale.strip(), now()))
+        if outcome == "approved":
+            return self.verify_feed(revision)
 
     def feed(self):
         ready = []
@@ -140,6 +145,17 @@ class PostQueue:
                 continue
             ready.append({"revision": revision, **payload})
         return ready
+
+    def verify_feed(self, revision):
+        payload, status, *_ = self.get(revision)
+        if status != "approved":
+            raise ValueError("Feed verification requires a manually approved revision")
+        matches = [row for row in self.feed() if row["revision"] == revision]
+        if matches != [{"revision": revision, **payload}]:
+            raise ValueError("Approval is recorded but the exact revision and citations are not in the feed. "
+                             "Check source and claim currency before retrying verify-feed.")
+        return {"revision": revision, "feed_verified": True, "claims": len(payload["claims"]),
+                "citations": sum(len(claim["citations"]) for claim in payload["claims"])}
 
 
 def markdown(payload, revision, status):
@@ -172,6 +188,9 @@ def main():
     show = commands.add_parser("show")
     show.add_argument("revision")
     show.add_argument("--output", type=Path)
+    packet = commands.add_parser("packet")
+    packet.add_argument("revision")
+    packet.add_argument("--output", required=True, type=Path)
     decide = commands.add_parser("decide")
     decide.add_argument("revision")
     decide.add_argument("outcome", choices=["approved", "changes_requested"])
@@ -179,6 +198,8 @@ def main():
     decide.add_argument("--rationale", required=True)
     commands.add_parser("list")
     commands.add_parser("feed")
+    verify = commands.add_parser("verify-feed")
+    verify.add_argument("revision")
     args = parser.parse_args()
     if args.db.resolve() in {args.review_db.resolve(), args.source_db.resolve()}:
         parser.error("Use a separate database for the editorial queue")
@@ -196,8 +217,14 @@ def main():
                 print(text, end="")
             return
         elif args.command == "decide":
-            queue.decide(args.revision, args.outcome, args.editor, args.rationale)
+            proof = queue.decide(args.revision, args.outcome, args.editor, args.rationale)
             output = {"revision": args.revision, "status": args.outcome}
+            if proof:
+                output.update(proof)
+        elif args.command == "packet":
+            output = write_packet(queue, args.revision, args.output)
+        elif args.command == "verify-feed":
+            output = queue.verify_feed(args.revision)
         elif args.command == "list":
             output = queue.list_items()
         else:

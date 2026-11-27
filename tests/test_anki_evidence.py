@@ -10,7 +10,9 @@ import tempfile
 import threading
 import unittest
 from urllib.parse import urlencode
+from unittest.mock import patch
 
+from anki_evidence.post_packet import write_packet
 from anki_evidence.posts import PostQueue, markdown
 from anki_evidence.queue import ReviewQueue, make_handler
 from anki_evidence.workbench import ReviewStore
@@ -148,8 +150,43 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(status, "pending")
         self.assertIn("original PDF p. 1", markdown(payload, first, status))
         self.assertEqual(posts.feed(), [])
-        posts.decide(first, "approved", "Editor", "Checked wording and page")
+        with self.assertRaisesRegex(ValueError, "manually approved"):
+            posts.verify_feed(first)
+        proof = posts.decide(first, "approved", "Editor", "Checked wording and page")
+        self.assertEqual(proof, {"revision": first, "feed_verified": True, "claims": 1, "citations": 1})
         posts.decide(second, "changes_requested", "Editor", "The title needs work")
         self.assertEqual([row["revision"] for row in posts.feed()], [first])
         self.pdf.write_bytes(b"changed source bytes")
         self.assertEqual(posts.feed(), [])
+        with self.assertRaisesRegex(ValueError, "Approval is recorded"):
+            posts.verify_feed(first)
+
+    def test_editorial_packet_groups_claims_and_does_not_record_approval(self):
+        manifest = self.pdf.parent / "manifest.json"
+        manifest.write_text(json.dumps({"sources": [{
+            "zotero_library_id": 1, "zotero_item_key": "TESTKEY",
+            "zotero_attachment_key": "TESTPDF", "source_pdf": str(self.pdf),
+            "source_sha256": hashlib.sha256(self.pdf.read_bytes()).hexdigest(),
+        }]}), encoding="utf-8")
+        second = self.store.add_claim(3, "A <second> claim.", "paraphrase")
+        for claim in (self.claim, second):
+            candidate = self.store.search(self.source, claim, ["test concept"])[0]["candidate_id"]
+            self.store.review(self.source, claim, candidate, self.pdf, "supports",
+                              "Original checked", "Reviewer", checked_page=1)
+            self.store.decide(self.source, claim, "supported", "Original checked", "Reviewer")
+        posts = PostQueue(self.pdf.parent / "posts.sqlite", ReviewQueue(self.store, self.source, [manifest]))
+        revision = posts.enqueue("Test post", "Recall the concept", "Can you recall it?", [self.claim, second])
+        packet = self.pdf.parent / "packet.html"
+        with (patch("anki_evidence.post_packet.shutil.which", return_value="pdftoppm"),
+              patch("anki_evidence.post_packet.render_page", return_value=b"image bytes") as render):
+            result = write_packet(posts, revision, packet)
+        render.assert_called_once()
+        self.assertEqual((result["pages"], result["verified_documents"], result["claims"]), (1, 1, 2))
+        html = packet.read_text(encoding="utf-8")
+        self.assertIn("Verified PDF SHA-256", html)
+        self.assertIn("A &lt;second&gt; claim.", html)
+        self.assertEqual(posts.get(revision)[1], "pending")
+        self.assertEqual(posts.feed(), [])
+        self.pdf.write_bytes(b"changed source bytes")
+        with self.assertRaisesRegex(ValueError, "PDF missing or changed"):
+            write_packet(posts, revision, self.pdf.parent / "stale.html")
