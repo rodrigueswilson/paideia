@@ -12,12 +12,14 @@ import unittest
 from urllib.parse import urlencode
 from unittest.mock import patch
 
+from anki_evidence.edit_workflow import backup
 from anki_evidence.post_packet import write_packet
 from anki_evidence.posts import PostQueue, markdown
 from anki_evidence.queue import ReviewQueue, make_handler
-from anki_evidence.workbench import ReviewStore
+from anki_evidence.workbench import ReviewStore, digest
 from paideia_pilot.core import Store
-from paideia_pilot.private_feed import open_private_feed
+from paideia_pilot.frameworks_graph import project_graph
+from paideia_pilot.private_feed import open_private_feed, reader_posts
 from paideia_pilot.server import handler_for
 
 
@@ -133,6 +135,63 @@ class EvidenceTests(unittest.TestCase):
             finally:
                 server.shutdown()
                 thread.join(timeout=3)
+
+    def test_graph_uses_current_card_review_without_replacing_approved_post(self):
+        root = self.pdf.parent
+        manifest = root / "manifest.json"
+        document = hashlib.sha256(self.pdf.read_bytes()).hexdigest()
+        manifest.write_text(json.dumps({"sources": [{
+            "zotero_library_id": 1, "zotero_item_key": "TESTKEY",
+            "zotero_attachment_key": "TESTPDF", "source_pdf": str(self.pdf), "source_sha256": document,
+        }]}), encoding="utf-8")
+        candidate = self.store.search(self.source, self.claim, ["test concept"])[0]
+        self.review(candidate["candidate_id"])
+        self.store.decide(self.source, self.claim, "supported", "Old review", "Reviewer")
+        profile = {"definition": "Test definition", "definition_sources": [
+            {"claim_id": self.claim, "item": "TESTKEY", "page": 1}],
+            "example": {"kind": "illustrative", "text": "Test example"}, "practice": "Test practice"}
+        assignments = {self.claim: ["test"]}
+        topics = ({"test": "Test"}, assignments, {"test": profile})
+        editorial = root / "posts.sqlite"
+        posts = PostQueue(editorial, ReviewQueue(self.store, self.source, [manifest]), topics=topics)
+        old_post = posts.enqueue("Test post", "Recall", "What happened?", [self.claim], concepts=["test"])
+        posts.decide(old_post, "approved", "Editor", "Approved wording")
+
+        current_db = root / "current.sqlite"
+        backup(self.store.path, current_db)
+        current = ReviewStore(current_db)
+        supported, qualified = current.enqueue_revisions("Deck", [{
+            "note_id": 3, "card_id": 2, "before_fingerprint": digest("Question\x1fAnswer"),
+            "fields": ["Current question", "Current answer"],
+            "revised_claims": ["A narrower claim", "A claim with an uncertain detail"],
+        }])
+        for cid, stance, status in [(supported, "supports", "supported"), (qualified, "qualifies", "qualified")]:
+            match = current.search(self.source, cid, ["test concept"])[0]
+            current.review(self.source, cid, match["candidate_id"], self.pdf, stance, "Source note", "Reviewer",
+                           checked_page=1)
+            current.decide(self.source, cid, status, "Current review", "Reviewer")
+
+        config = root / "feed.json"
+        for name, data in {
+            "feed.json": {"editorial_db": editorial.name, "review_db": self.store.path.name,
+                          "source_db": self.source.name, "manifests": [manifest.name], "bibliography": "bib.json",
+                          "graph_topics": "topics.json", "graph_review_db": current_db.name,
+                          "graph_claim_topics": "current-topics.json"},
+            "bib.json": [{"zotero_item_key": "TESTKEY", "document_sha256": document,
+                          "authors": ["Test Author"], "year": 2016}],
+            "topics.json": {"concepts": topics[0], "claims": assignments, "profiles": topics[2]},
+            "current-topics.json": {"concepts": topics[0], "claims": {supported: ["test"]}},
+        }.items():
+            (root / name).write_text(json.dumps(data), encoding="utf-8")
+        feed = open_private_feed(config)
+        graph, _ = project_graph(feed)
+        self.assertEqual([post["id"] for post in reader_posts(feed)], [old_post])
+        [claim] = [node for node in graph["nodes"] if node["kind"] == "claim"]
+        self.assertEqual(claim["id"], f"claim:{supported}")
+        self.assertTrue(claim["evidence"])
+        card = next(node for node in graph["nodes"] if node["kind"] == "anki")
+        self.assertEqual((card["label"], card["qualifications"]), ("Current question", ["Current review"]))
+        self.assertIn({"from": claim["id"], "relation": "RELATED_POST", "to": f"post:{old_post}"}, graph["edges"])
 
     def test_study_post_feed_requires_current_evidence_and_exact_approval(self):
         manifest = self.pdf.parent / "manifest.json"

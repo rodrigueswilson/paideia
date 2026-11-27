@@ -155,6 +155,14 @@
 .graph-node details p { margin: 5px 0; }
 .source-evidence, .source-passage { margin-top: 8px; }
 .source-passage summary { color: var(--forest); font-weight: 650; }
+.card-qualification {
+  margin: 7px 0;
+  padding: 6px 8px;
+  border-left: 2px solid #8c641d;
+  background: #f7f0df;
+  color: #59400e;
+}
+.card-qualification summary { font-weight: 650; }
 .source-passage blockquote {
   margin: 6px 0 10px;
   padding: 6px 10px;

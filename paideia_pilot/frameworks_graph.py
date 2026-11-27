@@ -35,10 +35,11 @@ def evidence_content(reviews, source, claim_id, citation):
 
 def project_graph(feed, *, include_evidence=True):
     """Return the public-to-local-browser projection plus server-only PDF locators."""
-    concepts, assignments, profiles = feed.topics
+    concepts, assignments, profiles = feed.graph_topics
+    graph = feed.graph_queue
     posts = feed.queue.feed()
     nodes, edges, originals = {}, set(), {}
-    post_claims, page_ids = {}, {}
+    post_claims, post_topics, page_ids = {}, {}, {}
     cited_evidence = []
 
     def add(kind, key, **fields):
@@ -46,7 +47,7 @@ def project_graph(feed, *, include_evidence=True):
         nodes.setdefault(identifier, {"id": identifier, "kind": kind, **fields})
         return identifier
 
-    store = feed.queue.evidence.store
+    store = graph.evidence.store
     with closing(store.connect()) as db:
         active = {row[0]: row[1:] for row in db.execute("""
             SELECT a.claim_id,c.fingerprint,c.note_id,c.card_id,c.question,c.answer,
@@ -56,18 +57,31 @@ def project_graph(feed, *, include_evidence=True):
             WHERE a.atomic=1 AND a.status='supported'
             ORDER BY c.note_id,a.rowid
         """)}
+        qualifications = {}
+        for claim_id, note_id, rationale in db.execute("""
+            SELECT a.claim_id,a.note_id,d.rationale
+            FROM claims a JOIN cards c ON c.note_id=a.note_id AND c.fingerprint=a.card_fingerprint
+            JOIN dispositions d ON d.disposition_id=(SELECT latest.disposition_id FROM dispositions latest
+                WHERE latest.claim_id=a.claim_id ORDER BY latest.decided_at DESC,latest.rowid DESC LIMIT 1)
+            WHERE a.atomic=1 AND a.status='qualified' AND d.status='qualified'
+            ORDER BY a.note_id,a.rowid
+        """):
+            if store.effective_status(graph.evidence.source_db, db, claim_id, "qualified") == "qualified":
+                qualifications.setdefault(note_id, []).append(rationale)
     by_claim = {}
     for post in posts:
+        for profile in post.get("concepts", ()):
+            post_topics.setdefault(profile["id"], []).append(post)
         for claim in post["claims"]:
             by_claim[claim["claim_id"]] = claim
             post_claims.setdefault(claim["claim_id"], []).append(post)
 
     unassigned = 0
     for claim_id, (fingerprint, note_id, card_id, question, answer, rationale) in active.items():
-        claim = by_claim.get(claim_id)
+        claim = by_claim.get(claim_id) if graph is feed.queue else None
         if claim is None:
             try:
-                [claim] = feed.queue.material([claim_id])
+                [claim] = graph.material([claim_id])
             except (ValueError, OSError):
                 continue
         if claim["card_fingerprint"] != fingerprint:
@@ -79,12 +93,15 @@ def project_graph(feed, *, include_evidence=True):
         for tag in tags:
             concept = add("concept", tag, label=concepts[tag])
             edges.add((target, "ABOUT", concept))
-        card = add("anki", card_id, label=question, answer=answer, note_id=str(note_id), card_id=str(card_id))
+        card = add("anki", card_id, label=question, answer=answer, note_id=str(note_id), card_id=str(card_id),
+                   qualifications=qualifications.get(note_id, []))
         edges.add((target, "PRACTICED_BY", card))
-        for post in post_claims.get(claim_id, ()):
+        direct_posts = post_claims.get(claim_id)
+        related_posts = post_topics.get(tags[0], ()) if tags and not direct_posts else ()
+        for post in direct_posts or related_posts:
             revision = post["revision"]
             article = add("post", revision, label=post["title"], revision=revision)
-            edges.add((target, "TAUGHT_IN", article))
+            edges.add((target, "TAUGHT_IN" if direct_posts else "RELATED_POST", article))
         for cite in claim["citations"]:
             item, document, page = cite["zotero_item_key"], cite["document_sha256"], cite["pdf_page"]
             key = sha256(f"{item}:{document}:{page}".encode()).hexdigest()
@@ -97,7 +114,7 @@ def project_graph(feed, *, include_evidence=True):
                 cited_evidence.append((target, source, claim_id, cite))
 
     if cited_evidence:
-        with closing(store.connect()) as reviews, closing(read_only(feed.queue.evidence.source_db)) as source_db:
+        with closing(store.connect()) as reviews, closing(read_only(graph.evidence.source_db)) as source_db:
             for target, source, claim_id, cite in cited_evidence:
                 nodes[target].setdefault("evidence", {})[source] = evidence_content(reviews, source_db, claim_id, cite)
 
@@ -136,7 +153,7 @@ def original_pdf(feed, key):
     if row is None:
         return None
     claim, cite = row
-    evidence = feed.queue.evidence
+    evidence = feed.graph_queue.evidence
     locator = cite["locators"][0]
     with closing(evidence.store.connect()) as db:
         candidate = db.execute("""

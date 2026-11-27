@@ -35,7 +35,7 @@ GRAPH_FILES = {
 
 
 def handler_for(store: Store, private_feed=None):
-    graph_enabled = private_feed is not None and private_feed.topics is not None
+    graph_enabled = private_feed is not None and private_feed.graph_topics is not None
 
     class Handler(BaseHTTPRequestHandler):
         server_version = "PaideiaPilot/0.1"

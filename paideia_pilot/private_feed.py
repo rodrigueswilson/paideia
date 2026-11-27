@@ -11,10 +11,12 @@ from anki_evidence.workbench import ReviewStore
 
 
 class PrivateFeed:
-    def __init__(self, queue, bibliography, topics=None):
+    def __init__(self, queue, bibliography, topics=None, *, graph_queue=None, graph_topics=None):
         self.queue = queue
         self.bibliography = bibliography
         self.topics = topics
+        self.graph_queue = graph_queue or queue
+        self.graph_topics = graph_topics or topics
 
 
 def load_bibliography(path):
@@ -55,13 +57,22 @@ def open_private_feed(config_path: Path) -> PrivateFeed:
     manifests = config.get("manifests")
     if not isinstance(manifests, list) or not manifests:
         raise ValueError("Provide at least one private source manifest")
+    manifests = [file(path) for path in manifests]
     evidence = ReviewQueue(
         ReviewStore(file(config.get("review_db")), readonly=True),
-        file(config.get("source_db")), [file(path) for path in manifests],
+        file(config.get("source_db")), manifests,
     )
     topics = load_topics(file(config["graph_topics"])) if "graph_topics" in config else None
-    queue = PostQueue(file(config.get("editorial_db")), evidence, readonly=True, topics=topics)
-    return PrivateFeed(queue, load_bibliography(file(config.get("bibliography"))), topics)
+    editorial_db = file(config.get("editorial_db"))
+    queue = PostQueue(editorial_db, evidence, readonly=True, topics=topics)
+    graph_queue = graph_topics = None
+    if "graph_review_db" in config or "graph_claim_topics" in config:
+        graph_topics = load_topics(file(config.get("graph_claim_topics")))
+        graph_evidence = ReviewQueue(ReviewStore(file(config.get("graph_review_db")), readonly=True),
+                                     evidence.source_db, manifests)
+        graph_queue = PostQueue(editorial_db, graph_evidence, readonly=True, topics=graph_topics)
+    return PrivateFeed(queue, load_bibliography(file(config.get("bibliography"))), topics,
+                       graph_queue=graph_queue, graph_topics=graph_topics)
 
 
 def reader_posts(feed):

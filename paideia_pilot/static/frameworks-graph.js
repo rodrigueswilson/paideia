@@ -22,7 +22,8 @@ function link(text, href) {
 }
 
 function branch(listId, relation, empty, render) {
-  const values = targets.get(selected)?.get(relation) ?? [];
+  const related = targets.get(selected);
+  const values = [].concat(relation).flatMap((name) => related?.get(name) ?? []);
   const list = byId(listId);
   list.replaceChildren();
   for (const node of values) list.append(render(node));
@@ -66,6 +67,13 @@ function evidenceItem(node, evidence) {
 function cardItem(node) {
   const row = el("li");
   row.append(el("p", node.label));
+  for (const reason of node.qualifications ?? []) {
+    const note = el("details");
+    note.className = "card-qualification";
+    note.open = true;
+    note.append(el("summary", "Evidence qualification"), el("p", reason));
+    row.append(note);
+  }
   const details = el("details");
   details.append(el("summary", "Show card answer and ID"), el("p", node.answer),
     el("small", `Card ${node.card_id} · Note ${node.note_id}`));
@@ -102,7 +110,7 @@ function showClaim(id, focus = false) {
   }
   branch("evidence-list", "SUPPORTED_BY", "No current source pages.",
     (source) => evidenceItem(source, claim.evidence?.[source.id]));
-  branch("study-post-list", "TAUGHT_IN", "No approved post for this claim yet.", (post) => {
+  branch("study-post-list", ["TAUGHT_IN", "RELATED_POST"], "No approved post for this claim yet.", (post) => {
     const row = el("li");
     row.append(link(post.label, `/frameworks?post=${encodeURIComponent(post.revision)}`));
     return row;

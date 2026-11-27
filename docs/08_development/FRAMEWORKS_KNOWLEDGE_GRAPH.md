@@ -12,7 +12,7 @@ The detail view adapts the [McNeill and Krajcik Claim, Evidence, and Reasoning f
 - **Evidence** shows the source review notes and the extracted supporting passages for each cited page. The passage panel can be collapsed, and the original PDF page link stays available for checking the extraction in context.
 - **Reasoning** shows the recorded rationale from the evidence review, when available. It documents how reviewers connected those pages to the claim.
 
-Approved posts and Anki cards remain separate study links below the evidence and reasoning.
+Approved posts and Anki cards remain separate study links below the evidence and reasoning. Current Anki cards with a partially supported statement show a visible **Evidence qualification**. The claim map includes fully supported claims.
 
 ## Concept profiles
 
@@ -31,6 +31,8 @@ The loopback app projects the current graph on request. The reviewed claim ID is
 | Claim → study post | Approved revision returned by the current private feed |
 | Claim → Anki card | Card ID, note ID and wording from the current reviewed snapshot |
 
+When a new reviewed claim has no approved post containing its exact claim ID, the graph can link to an approved post with its primary concept profile as related reading.
+
 Evidence content follows each claim's reviewed extraction locators. Other text on the same page stays available through the original PDF. The page review notes describe what the reviewer identified there, and Reasoning shows the claim-level judgment.
 
 The original PDF endpoint resolves only a current graph page and verifies the original file before serving it. Concept assignments are topic labels. The earlier phrase-match graph remains useful for discovery. Its candidate mentions do not establish claim support or semantic relations between concepts.
@@ -38,6 +40,8 @@ The original PDF endpoint resolves only a current graph page and verifies the or
 ## Configuration
 
 Add `"graph_topics": "frameworks-graph-topics.json"` to the ignored local reader config. The topic file uses two objects. The first gives concept IDs and display labels. The second maps current claim IDs to one or more concept IDs.
+
+When the latest card-review database differs from the editorial evidence snapshot, set `graph_review_db` and `graph_claim_topics` together. The graph resolves current card fingerprints and evidence from that database and maps those claim IDs using the supplied topics file. The reader continues to resolve the exact approved post revisions through its editorial evidence snapshot.
 
 ```json
 {
@@ -50,4 +54,4 @@ New or revised supported claims are visible under **Awaiting concept assignment*
 
 An optional `profiles` object maps each concept ID to `definition`, `definition_sources`, `example`, and `practice`. A source reference specifies `claim_id`, Zotero `item`, and original PDF `page`. A sourced example has `kind: "source"` and `sources`. An illustrative example has `kind: "illustrative"` and no source assertions. The app resolves these references through the associated current reviewed claims. A definition whose evidence can no longer be resolved awaits review.
 
-The Frameworks deployment has 16 concept profiles, 25 reviewed claims, 41 concept-to-claim connections, 23 original PDF pages, eight approved posts and 24 current Anki card records. Each of its 25 claims has all four link types.
+The Frameworks deployment has 16 concept profiles, 38 supported claims, 23 original PDF pages, eight approved posts and links to all 28 current Anki cards. Two cards display evidence qualifications alongside their narrower supported claims.
