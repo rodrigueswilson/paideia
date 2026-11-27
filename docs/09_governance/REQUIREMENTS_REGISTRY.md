@@ -31,3 +31,7 @@ Traceability: REQ-01 charter; 02/12/14 architecture; 03/05 integrations; 04/06/0
 - D-013: The technical pilot uses synthetic data only. Real learner events or private source material require a later owner-approved data policy and scope. Relevant: REQ-03/04/08/12/13.
 
 These constraints do not change C/P/R classifications or count as acceptance evidence. Proposed milestone coverage remains in `docs/08_development/PHASE0_PILOT_CONTRACTS_DRAFT.md` for later owner review.
+
+## Bounded book-chapter tool authorization, 2026-11-26
+
+D-016 permits a review-gated local chapter planner and Zotero reference/attachment tool for REQ-03/04, using existing pinned PDF code for REQ-10 and explicit provenance/review checks for proposed REQ-13. Synthetic tests and read-only book checks do not satisfy the broader acceptance evidence for these requirements. D-013's Paideia real-source ingestion boundary remains in force.

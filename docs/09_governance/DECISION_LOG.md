@@ -16,6 +16,7 @@
 | D-013 | Confirmed | Technical pilot uses synthetic data only until a real learner-data policy is approved |
 | D-014 | Confirmed | Approve bounded implementation of the synthetic PDF-to-question-to-answer technical pilot |
 | D-015 | Confirmed | Use local Git and publish a sanitized public GitHub repository |
+| D-016 | Confirmed | Build a bounded, review-gated local book chapter splitting and Zotero reference tool; synthetic validation before any new production book write |
 
 For future decisions record ID, status, date, approver, context, alternatives, evidence, consequence, affected requirements and superseded decision. Do not rewrite history.
 
@@ -63,3 +64,12 @@ For future decisions record ID, status, date, approver, context, alternatives, e
 - Consequence: Commit and publish only reviewed nonprivate files. Keep local setup notes, credentials, databases and private source/learner material ignored. A public repository does not resolve the open source license decision.
 - Affected requirements: REQ-10/11/18 and governance of all public project files.
 - Superseded decision: None.
+
+## D-016 — reusable book chapter tool
+- Status/date/approver: Confirmed, 2026-11-26, owner ("proceed" after the assistant explained that no reusable pipeline existed).
+- Context: A one-off *Funds of Knowledge* split worked but did not handle arbitrary new books.
+- Alternatives considered: Continue one-off scripts; create an automatically writing importer; or build a reusable local planner with human-reviewed manifest and explicit Zotero apply step. The owner approved proceeding with the pipeline; the bounded review-gated scope is the implementation choice.
+- Evidence: Earlier owner-authorized Zotero chapter creation and read-only chapter discovery pilot. Synthetic tests and read-only checks are reported in the new pipeline handoff, not treated as evidence available at approval time.
+- Consequence: Implement a local chapter planning/splitting and Zotero write tool using pinned `pypdf` and the documented local API. No automatic production Zotero writes during development. This does not approve Paideia database ingestion of private sources, change D-013, or settle real-source retention and external-processing policy.
+- Affected requirements: REQ-03/04/10/13.
+- Superseded decision: None; this is a bounded scope addition beyond D-014.
