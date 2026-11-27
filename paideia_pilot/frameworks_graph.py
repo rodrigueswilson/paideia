@@ -38,7 +38,9 @@ def project_graph(feed):
     store = feed.queue.evidence.store
     with closing(store.connect()) as db:
         active = {row[0]: row[1:] for row in db.execute("""
-            SELECT a.claim_id,c.fingerprint,c.note_id,c.card_id,c.question,c.answer
+            SELECT a.claim_id,c.fingerprint,c.note_id,c.card_id,c.question,c.answer,
+                   (SELECT d.rationale FROM dispositions d WHERE d.claim_id=a.claim_id
+                    ORDER BY d.decided_at DESC,d.rowid DESC LIMIT 1)
             FROM claims a JOIN cards c ON c.note_id=a.note_id AND c.fingerprint=a.card_fingerprint
             WHERE a.atomic=1 AND a.status='supported'
             ORDER BY c.note_id,a.rowid
@@ -50,7 +52,7 @@ def project_graph(feed):
             post_claims.setdefault(claim["claim_id"], []).append(post)
 
     unassigned = 0
-    for claim_id, (fingerprint, note_id, card_id, question, answer) in active.items():
+    for claim_id, (fingerprint, note_id, card_id, question, answer, rationale) in active.items():
         claim = by_claim.get(claim_id)
         if claim is None:
             try:
@@ -62,7 +64,7 @@ def project_graph(feed):
         tags = assignments.get(claim_id, [])
         if not tags:
             unassigned += 1
-        target = add("claim", claim_id, label=claim["text"], status="supported")
+        target = add("claim", claim_id, label=claim["text"], status="supported", reasoning=rationale)
         for tag in tags:
             concept = add("concept", tag, label=concepts[tag])
             edges.add((target, "ABOUT", concept))

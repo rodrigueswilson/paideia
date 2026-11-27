@@ -1,3 +1,46 @@
+.overview {
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  padding: clamp(14px, 3vw, 30px);
+}
+.overview h2 { margin: 0 0 15px; font: 400 clamp(1.5rem, 3vw, 2.2rem)/1.2 var(--serif); }
+.overview-concepts { display: flex; flex-wrap: wrap; gap: 6px; }
+.overview-concepts button {
+  border: 1px solid #a4b6a6;
+  border-radius: 5px;
+  background: #f1f4ed;
+  color: var(--forest);
+  padding: 5px 9px;
+  cursor: pointer;
+  text-align: left;
+}
+.overview-concepts button[aria-pressed="true"] { background: var(--forest); color: white; border-color: var(--forest); }
+.overview-claims {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 285px), 1fr));
+  gap: 9px;
+}
+.overview-claim {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  background: #fffefa;
+  border: 1px solid #a8beae;
+  border-radius: 7px;
+  padding: 11px 12px;
+  text-align: left;
+  line-height: 1.45;
+  cursor: pointer;
+}
+.overview-claim:hover { background: #edf2e9; border-color: #688a76; }
+.overview-tags { color: var(--forest); font-size: .79rem; font-weight: 650; }
+.back-to-overview { margin: 0 0 12px; }
 .graph-layout {
   display: grid;
   grid-template-columns: minmax(170px, 240px) minmax(0, 1fr);
@@ -46,8 +89,11 @@
 .claim-node h2 { font: 400 clamp(1.25rem, 2.5vw, 1.85rem)/1.4 var(--serif); }
 .claim-identity { margin-top: 8px; color: var(--muted); font-size: .83rem; }
 .claim-identity code { overflow-wrap: anywhere; }
-.graph-branches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.cer-branches, .graph-branches { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.cer-branches { margin-top: 10px; }
 .graph-node { border: 1px solid var(--rule); border-radius: 7px; padding: 10px; height: calc(100% - 30px); }
+.cer-branches .graph-node { height: 100%; background: #f0f4ec; }
+.graph-node .review-reasoning { max-width: 60ch; font-size: .93rem; }
 .graph-node h3 { margin: 0 0 8px; font-size: .95rem; }
 .graph-node ul { padding: 0; margin: 0; list-style: none; }
 .graph-node li { font-size: .85rem; overflow-wrap: anywhere; }
@@ -58,7 +104,7 @@
 summary { cursor: pointer; }
 
 @media (max-width: 920px) {
-  .graph-branches { grid-template-columns: minmax(0, 1fr); }
+  .cer-branches, .graph-branches { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 650px) {
   .graph-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }

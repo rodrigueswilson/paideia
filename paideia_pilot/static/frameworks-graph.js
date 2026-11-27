@@ -4,6 +4,8 @@ let nodes = new Map();
 let targets = new Map();
 let concepts = new Map();
 let selected;
+let overviewFilter = "";
+let detailOpen = false;
 
 function el(tag, text) {
   const node = document.createElement(tag);
@@ -52,6 +54,8 @@ function showClaim(id, focus = false) {
   const claim = nodes.get(id);
   byId("selected-claim").textContent = claim.label;
   byId("claim-id").textContent = claim.id.slice(6);
+  byId("reasoning").textContent = claim.reasoning || "Reasoning has not been recorded for this claim.";
+  byId("reasoning-origin").hidden = !claim.reasoning;
   const related = targets.get(id)?.get("ABOUT") ?? [];
   byId("concept-label").textContent = related.length === 1 ? "Concept" : "Concepts";
   byId("about").hidden = !related.length;
@@ -95,6 +99,58 @@ function pickConcept(id, focus = false, preferred = selected) {
   if (available.length) showClaim(available.includes(preferred) ? preferred : available[0], focus);
 }
 
+function conceptLabel(id) {
+  return nodes.get(id)?.label ?? "Awaiting concept assignment";
+}
+
+function renderOverview() {
+  const grid = byId("overview-claims");
+  const visible = overviewFilter
+    ? concepts.get(overviewFilter) ?? []
+    : [...nodes.values()].filter((node) => node.kind === "claim").map((node) => node.id);
+  grid.replaceChildren();
+  for (const id of visible) {
+    const row = el("li");
+    const button = el("button");
+    button.type = "button";
+    button.dataset.claim = id;
+    button.className = "overview-claim";
+    const tags = el("span", (targets.get(id)?.get("ABOUT") ?? []).map((node) => node.label).join(" · ")
+      || "Awaiting concept assignment");
+    tags.className = "overview-tags";
+    button.append(tags, el("span", nodes.get(id).label));
+    button.addEventListener("click", () => openClaim(id));
+    row.append(button);
+    grid.append(row);
+  }
+  for (const button of byId("overview-concepts").querySelectorAll("button")) {
+    button.setAttribute("aria-pressed", String(button.dataset.concept === overviewFilter));
+  }
+  const label = overviewFilter ? ` · ${conceptLabel(overviewFilter)}` : "";
+  byId("overview-count").textContent = `${visible.length} reviewed ${visible.length === 1 ? "claim" : "claims"}${label}`;
+}
+
+function openClaim(id, focus = true) {
+  const related = targets.get(id)?.get("ABOUT") ?? [];
+  const concept = concepts.get(overviewFilter)?.includes(id)
+    ? overviewFilter : related[0]?.id ?? "unassigned";
+  detailOpen = true;
+  byId("graph-overview").hidden = true;
+  byId("graph-view").hidden = false;
+  pickConcept(concept, focus, id);
+}
+
+function showOverview(focus = false) {
+  detailOpen = false;
+  byId("graph-view").hidden = true;
+  byId("graph-overview").hidden = false;
+  renderOverview();
+  if (focus) {
+    const button = [...byId("overview-claims").querySelectorAll("button")].find((node) => node.dataset.claim === selected);
+    (button ?? byId("overview-title")).focus();
+  }
+}
+
 function connect(graph) {
   nodes = new Map(graph.nodes.map((node) => [node.id, node]));
   targets = new Map();
@@ -116,30 +172,46 @@ function connect(graph) {
     concepts.set("unassigned", graph.nodes.filter((node) => node.kind === "claim"
       && !targets.get(node.id)?.has("ABOUT")).map((node) => node.id));
   }
-  const label = (id) => nodes.get(id)?.label ?? "Awaiting concept assignment";
-  const entries = [...concepts].sort(([a], [b]) => label(a).localeCompare(label(b)));
+  const entries = [...concepts].sort(([a], [b]) => conceptLabel(a).localeCompare(conceptLabel(b)));
   const picker = byId("concept-select");
-  const previous = picker.value;
   picker.replaceChildren();
   for (const [id, claims] of entries) {
-    const option = el("option", `${label(id)} (${claims.length})`);
+    const option = el("option", `${conceptLabel(id)} (${claims.length})`);
     option.value = id;
     picker.append(option);
   }
-  if (entries.length) pickConcept(concepts.has(previous) ? previous : entries[0][0]);
+  const filters = byId("overview-concepts");
+  filters.replaceChildren();
+  for (const [id, label] of [["", "All concepts"], ...entries.map(([key, claims]) => [
+    key, `${conceptLabel(key)} (${claims.length})`,
+  ])]) {
+    const button = el("button", label);
+    button.type = "button";
+    button.dataset.concept = id;
+    button.addEventListener("click", () => {
+      overviewFilter = id;
+      renderOverview();
+    });
+    filters.append(button);
+  }
+  if (!concepts.has(overviewFilter)) overviewFilter = "";
   return entries.length > 0;
 }
 
 async function loadGraph() {
   byId("refresh-graph").disabled = true;
   byId("graph-view").hidden = true;
+  byId("graph-overview").hidden = true;
   byId("graph-status").textContent = "Loading reviewed links…";
   try {
     const response = await fetch("/api/frameworks/graph", { cache: "no-store" });
     if (!response.ok) throw new Error();
     const graph = await response.json();
     const available = connect(graph);
-    byId("graph-view").hidden = !available;
+    if (available) {
+      if (detailOpen && nodes.has(selected)) openClaim(selected, false);
+      else showOverview();
+    }
     const { concept, claim, pdf, post, anki } = graph.counts;
     byId("graph-status").textContent = available
       ? `${concept} concepts · ${claim} reviewed claims · ${pdf} PDF pages · ${post} study posts · ${anki} Anki cards`
@@ -153,4 +225,5 @@ async function loadGraph() {
 
 byId("concept-select").addEventListener("change", (event) => pickConcept(event.target.value));
 byId("refresh-graph").addEventListener("click", loadGraph);
+byId("back-to-overview").addEventListener("click", () => showOverview(true));
 loadGraph();

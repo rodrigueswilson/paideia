@@ -267,6 +267,8 @@ class EvidenceTests(unittest.TestCase):
                     self.assertEqual({edge["from"] for edge in graph["edges"]}, {f"claim:{self.claim}"})
                     self.assertEqual({edge["relation"] for edge in graph["edges"]},
                                      {"ABOUT", "SUPPORTED_BY", "TAUGHT_IN", "PRACTICED_BY"})
+                    claim = next(node for node in graph["nodes"] if node["kind"] == "claim")
+                    self.assertEqual(claim["reasoning"], "Original checked")
                     self.assertIn(f"post:{approved}", {node["id"] for node in graph["nodes"]})
                     self.assertNotIn(str(root), repr(graph))
                     pdf = next(node for node in graph["nodes"] if node["kind"] == "pdf")

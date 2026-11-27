@@ -39,3 +39,5 @@ Frameworks study posts, 2026-11-27: Seven additional private posts cover the 22 
 Private reader, 2026-11-27: D-025 connects the approved feed to the [local Frameworks reader](PRIVATE_FRAMEWORKS_READER.md). Eight posts and 25 cited claims passed live readback. Recall questions, key point reveal, and browser-local practice were verified at desktop and phone widths.
 
 Unified Frameworks graph, 2026-11-27: D-026 connects all 25 current reviewed claims to 16 concepts, 23 original PDF pages, eight approved posts and 24 Anki card records in the [local knowledge graph](FRAMEWORKS_KNOWLEDGE_GRAPH.md). Desktop and phone checks verified its main browsing and navigation paths.
+
+Frameworks graph overview, 2026-11-27: The overview displays all reviewed claims with concept labels and filters. Claim details use Claim, Evidence, and Reasoning and show the recorded review rationale. All 25 current claims have a rationale. Desktop keyboard and phone layout checks covered the overview and the path to the source, post and card.
