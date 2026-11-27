@@ -9,7 +9,7 @@ The map arranges concepts and claims in two columns and draws their connections.
 The detail view adapts the [McNeill and Krajcik Claim, Evidence, and Reasoning framework](https://websites.umich.edu/~krajcik/McNeill%26Krajcik_mon.pdf) to source-based study.
 
 - **Claim** shows the exact reviewed assertion.
-- **Evidence** links to the supporting pages of the original PDFs.
+- **Evidence** shows the source review notes and the extracted supporting passages for each cited page. The passage panel can be collapsed, and the original PDF page link stays available for checking the extraction in context.
 - **Reasoning** shows the recorded rationale from the evidence review, when available. It documents how reviewers connected those pages to the claim.
 
 Approved posts and Anki cards remain separate study links below the evidence and reasoning.
@@ -30,6 +30,8 @@ The loopback app projects the current graph on request. The reviewed claim ID is
 | Claim → supporting PDF page | Current supporting evidence with a verified original attachment and page |
 | Claim → study post | Approved revision returned by the current private feed |
 | Claim → Anki card | Card ID, note ID and wording from the current reviewed snapshot |
+
+Evidence content follows each claim's reviewed extraction locators. Other text on the same page stays available through the original PDF. The page review notes describe what the reviewer identified there, and Reasoning shows the claim-level judgment.
 
 The original PDF endpoint resolves only a current graph page and verifies the original file before serving it. Concept assignments are topic labels. The earlier phrase-match graph remains useful for discovery. Its candidate mentions do not establish claim support or semantic relations between concepts.
 

@@ -142,7 +142,7 @@
 .claim-identity { margin-top: 8px; color: var(--muted); font-size: .83rem; }
 .claim-identity code { overflow-wrap: anywhere; }
 .cer-branches, .graph-branches { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.cer-branches { margin-top: 10px; }
+.cer-branches { margin-top: 10px; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
 .graph-node { border: 1px solid var(--rule); border-radius: 7px; padding: 10px; height: calc(100% - 30px); }
 .cer-branches .graph-node { height: 100%; background: #f0f4ec; }
 .graph-node .review-reasoning { max-width: 60ch; font-size: .93rem; }
@@ -153,6 +153,15 @@
 .graph-node small { display: block; color: var(--muted); margin-bottom: 2px; }
 .graph-node p { margin: 0 0 5px; }
 .graph-node details p { margin: 5px 0; }
+.source-evidence, .source-passage { margin-top: 8px; }
+.source-passage summary { color: var(--forest); font-weight: 650; }
+.source-passage blockquote {
+  margin: 6px 0 10px;
+  padding: 6px 10px;
+  border-left: 2px solid #8da897;
+  background: var(--paper);
+  line-height: 1.55;
+}
 summary { cursor: pointer; }
 
 @media (max-width: 920px) {

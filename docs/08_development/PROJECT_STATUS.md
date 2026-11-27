@@ -42,6 +42,8 @@ Unified Frameworks graph, 2026-11-27: D-026 connects all 25 current reviewed cla
 
 Frameworks concept study material, 2026-11-27: Eight approved replacement posts include all 16 profiles alongside the 25 reviewed claims. The profiles include nine examples from the sources, seven illustrative examples, and bilingual classroom suggestions. The private Anki proposal specifies 12 card revisions and four additions for review.
 
+Frameworks concept card application, 2026-11-27: The owner approved the 16 edits. After rehearsal, 12 existing cards were updated and four added. Live readback preserved existing card scheduling and review history. The scoped queue has 25 revised claims. The intersectionality example was expanded in Anki and the private post. Graph claim details show the reviewed passages beside their source citations.
+
 Frameworks graph overview, 2026-11-27: The overview displays all reviewed claims with concept labels and filters. Claim details use Claim, Evidence, and Reasoning and show the recorded review rationale. All 25 current claims have a rationale. Desktop keyboard and phone layout checks covered the overview and the path to the source, post and card.
 
 Connected map and concept profiles, 2026-11-27: The Frameworks map draws 41 concept-to-claim connections and opens the existing CER view from a claim. All 16 concepts have a source-linked definition and a bilingual classroom suggestion. Nine examples are sourced and seven are labeled illustrative.

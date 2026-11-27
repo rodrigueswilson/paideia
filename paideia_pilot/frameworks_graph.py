@@ -4,13 +4,42 @@ from contextlib import closing
 from hashlib import sha256
 import re
 
+from anki_evidence.workbench import read_only
 
-def project_graph(feed):
+
+def evidence_content(reviews, source, claim_id, citation):
+    notes, passages = [], []
+    for locator in citation["locators"]:
+        extraction, element = locator["extraction_id"], locator["element_id"]
+        matching = reviews.execute("""
+            SELECT r.rationale FROM reviews r JOIN candidates k USING(candidate_id)
+            WHERE r.claim_id=? AND r.stance='supports' AND k.zotero_item_key=?
+              AND k.document_id=? AND k.local_page=? AND k.extraction_id=? AND k.element_id=?
+            ORDER BY r.reviewed_at,r.review_id
+        """, (claim_id, citation["zotero_item_key"], citation["document_sha256"],
+              citation["pdf_page"], extraction, element)).fetchall()
+        if not matching:
+            continue
+        for (note,) in matching:
+            note = " ".join(note.split())
+            if note and note not in notes:
+                notes.append(note)
+        row = source.execute("""
+            SELECT content FROM elements WHERE extraction_id=? AND element_id=? AND local_page=? AND kind='text'
+        """, (extraction, element, citation["pdf_page"])).fetchone()
+        passage = " ".join(row[0].split()) if row and row[0] else ""
+        if passage and passage not in passages:
+            passages.append(passage)
+    return {"page_notes": notes, "passages": passages}
+
+
+def project_graph(feed, *, include_evidence=True):
     """Return the public-to-local-browser projection plus server-only PDF locators."""
     concepts, assignments, profiles = feed.topics
     posts = feed.queue.feed()
     nodes, edges, originals = {}, set(), {}
     post_claims, page_ids = {}, {}
+    cited_evidence = []
 
     def add(kind, key, **fields):
         identifier = f"{kind}:{key}"
@@ -64,6 +93,13 @@ def project_graph(feed):
             edges.add((target, "SUPPORTED_BY", source))
             page_ids[claim_id, item, page] = source
             originals.setdefault(key, (claim_id, cite))
+            if include_evidence:
+                cited_evidence.append((target, source, claim_id, cite))
+
+    if cited_evidence:
+        with closing(store.connect()) as reviews, closing(read_only(feed.queue.evidence.source_db)) as source_db:
+            for target, source, claim_id, cite in cited_evidence:
+                nodes[target].setdefault("evidence", {})[source] = evidence_content(reviews, source_db, claim_id, cite)
 
     def resolve(refs):
         ids = [page_ids.get((ref["claim_id"], ref["item"], ref["page"])) for ref in refs]
@@ -95,7 +131,7 @@ def original_pdf(feed, key):
     """Resolve a current graph page to the verified local attachment."""
     if not re.fullmatch(r"[a-f0-9]{64}", key):
         return None
-    _, originals = project_graph(feed)
+    _, originals = project_graph(feed, include_evidence=False)
     row = originals.get(key)
     if row is None:
         return None

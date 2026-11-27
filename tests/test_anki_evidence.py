@@ -232,6 +232,8 @@ class EvidenceTests(unittest.TestCase):
         for candidate in self.store.search(self.source, self.claim, ["test concept"]):
             self.review(candidate["candidate_id"], page=candidate["local_page"])
         self.store.decide(self.source, self.claim, "supported", "Original checked", "Reviewer")
+        with closing(sqlite3.connect(self.source)) as db, db:
+            db.execute("INSERT INTO elements VALUES ('unreviewed','v1','text',1,'Unreviewed same-page text.')")
         posts = PostQueue(root / "posts.sqlite", ReviewQueue(self.store, self.source, [manifest]))
         approved = posts.enqueue("Approved post", "Recall the concept", "Can you recall it?", [self.claim])
         posts.enqueue("Pending post", "Recall the concept", "Can you recall it?", [self.claim])
@@ -306,6 +308,11 @@ class EvidenceTests(unittest.TestCase):
                     profile = next(node["profile"] for node in graph["nodes"] if node["kind"] == "concept")
                     self.assertEqual(profile["definition"], "A reviewed definition.")
                     page_one = next(node["id"] for node in graph["nodes"] if node["kind"] == "pdf" and node["page"] == 1)
+                    page_three = next(node["id"] for node in graph["nodes"] if node["kind"] == "pdf" and node["page"] == 3)
+                    self.assertEqual(claim["evidence"], {
+                        page_one: {"page_notes": ["Synthetic attestation"], "passages": ["A test concept appears here."]},
+                        page_three: {"page_notes": ["Synthetic attestation"], "passages": ["A test concept also appears here."]},
+                    })
                     self.assertEqual(profile["sources"], [page_one])
                     self.assertEqual(profile["example"]["sources"], [page_one])
                     path = f"/api/frameworks/graph/pdf/{pdf['id'][4:]}"

@@ -41,6 +41,28 @@ function pdfItem(node) {
   return row;
 }
 
+function evidenceItem(node, evidence) {
+  const row = pdfItem(node);
+  if (!evidence) return row;
+  const {passages, page_notes: notes} = evidence;
+  if (notes.length) {
+    const summary = el("div");
+    summary.className = "source-evidence";
+    summary.append(el("small", "Source review note"));
+    for (const note of notes) summary.append(el("p", note));
+    row.append(summary);
+  }
+  if (passages.length) {
+    const details = el("details");
+    details.className = "source-passage";
+    details.open = true;
+    details.append(el("summary", passages.length === 1 ? "Extracted source passage" : "Extracted source passages"));
+    for (const passage of passages) details.append(el("blockquote", passage));
+    row.append(details);
+  }
+  return row;
+}
+
 function cardItem(node) {
   const row = el("li");
   row.append(el("p", node.label));
@@ -78,7 +100,8 @@ function showClaim(id, focus = false) {
     if (button.dataset.claim === id) button.setAttribute("aria-current", "true");
     else button.removeAttribute("aria-current");
   }
-  branch("evidence-list", "SUPPORTED_BY", "No current source pages.", pdfItem);
+  branch("evidence-list", "SUPPORTED_BY", "No current source pages.",
+    (source) => evidenceItem(source, claim.evidence?.[source.id]));
   branch("study-post-list", "TAUGHT_IN", "No approved post for this claim yet.", (post) => {
     const row = el("li");
     row.append(link(post.label, `/frameworks?post=${encodeURIComponent(post.revision)}`));
