@@ -206,6 +206,23 @@ Tests: 84 in the project venv, OK (5 skipped); with `PAIDEIA_DOCLING_CONVERT=1`,
 
 Adoption itself is the separate change in plan section 9 and needs owner approval.
 
+## Repeatable procedure
+
+The steps of this trial are now one command, `python -m corpus upgrade-trial`, and a runbook, `DOCLING_UPGRADE_RUNBOOK.md`. The command:
+- builds both arms;
+- times them;
+- writes the candidate's constraints file (`check-dependencies --write`);
+- compares structure, sentence text, pages and claim quotes;
+- draws the manual-check sample.
+
+Its report is aggregate only. The manual check and the decision stay with a reviewer and the owner. Run against 2.150.1 on the same six sources, the command reproduced this report's after-improvement results:
+- 0 network attempts;
+- the same 831 pinned sentences without an exact match, in the same spacing and quote categories;
+- identical pages for all 4,246 sentences it matched one-to-one;
+- 24 of 24 claim quotes aligned in both arms, on the same pages.
+
+Timing in that run favoured the candidate (last timed runs 61.7 s against 83.3 s, ratio 0.74), against 1.02 in the trial. Single runs on one machine therefore vary by about a quarter, and the speed criterion should be read with that margin. Of the 20 sampled differences, the PDF text layer alone settled 6 (3 for each arm), so the manual check remains necessary.
+
 ## What is needed to continue
 
 1. The phase 0 reference set, for the held-out scoring criterion (5).

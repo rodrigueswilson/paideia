@@ -1,4 +1,4 @@
-"""Command line: ``python -m corpus {build,import-ingest,restructure,query,align,score,runs,summary,compare-extractions,time-conversion,check-dependencies}``."""
+"""Command line: ``python -m corpus {build,import-ingest,restructure,query,align,score,runs,summary,compare-extractions,time-conversion,check-dependencies,upgrade-trial,upgrade-trial-tally}``."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import sys
 from . import build as builder
 from . import scorer, search
 from .runner import history
-from .store import connect, summary
+from .store import connect, now, summary
 
 
 def _print(value):
@@ -96,6 +96,22 @@ def parser() -> argparse.ArgumentParser:
     deps = sub.add_parser("check-dependencies",
                           help="Compare installed Docling dependencies with constraints-docling.txt")
     deps.add_argument("--constraints", type=Path, help="Constraints file (default: the repository's)")
+    deps.add_argument("--write", type=Path,
+                      help="Also write the installed closure as a new constraints file (never overwrites)")
+
+    trial = sub.add_parser("upgrade-trial", help="Run a Docling upgrade trial (see DOCLING_UPGRADE_RUNBOOK.md)")
+    trial.add_argument("--sources", type=Path, required=True, help="Private source list (trial-sources schema)")
+    trial.add_argument("--out", type=Path, required=True, help="New output folder under the Git-ignored data/")
+    trial.add_argument("--candidate-python", required=True, help="Python of the candidate venv")
+    trial.add_argument("--candidate-version", required=True, help="Docling version installed in that venv")
+    trial.add_argument("--pinned-python", help="Python with the pinned Docling (default: this one)")
+    trial.add_argument("--runs", type=int, default=2, help="Timed conversions per source and arm")
+    trial.add_argument("--sample", type=int, default=20, help="Differences sampled for the manual check")
+    trial.add_argument("--seed", type=int, default=20261129)
+    trial.add_argument("--skip-timing", action="store_true")
+
+    marks = sub.add_parser("upgrade-trial-tally", help="Count the decisions in a filled-in manual-check file")
+    marks.add_argument("--manual-check", type=Path, required=True)
 
     info = sub.add_parser("summary", help="Row counts per table")
     info.add_argument("--db", type=Path, required=True)
@@ -121,11 +137,30 @@ def main(argv=None):
     if args.command == "check-dependencies":
         from . import convert
         installed = convert.dependency_versions()
+        if args.write:
+            try:
+                convert.write_constraints(args.write, installed, captured=now()[:10])
+            except FileExistsError:
+                raise SystemExit("The --write file already exists; choose a new path")
         drift = convert.dependency_drift(installed, convert.pinned_dependencies(args.constraints or convert.CONSTRAINTS))
-        _print({"installed": len(installed), "matches": not drift,
-                "drift": {name: {"installed": found, "pinned": pinned} for name, (found, pinned) in drift.items()}})
-        if drift:
+        _print({"installed": len(installed), "docling": installed.get("docling"), "matches": not drift,
+                "drift": {name: {"installed": found, "pinned": pinned} for name, (found, pinned) in drift.items()},
+                **({"written": str(args.write)} if args.write else {})})
+        if drift and not args.write:
             raise SystemExit(1)
+        return
+    if args.command == "upgrade-trial":
+        from . import trial as upgrade
+        report = upgrade.run(args.sources, args.out, candidate_python=args.candidate_python,
+                             candidate_version=args.candidate_version, pinned_python=args.pinned_python,
+                             runs=args.runs, sample=args.sample, seed=args.seed, skip_timing=args.skip_timing,
+                             log=lambda line: print(line, file=sys.stderr))
+        _print({"report": str(args.out / "report.json"), "totals": report["totals"],
+                "manual_check": report["manual_check"]})
+        return
+    if args.command == "upgrade-trial-tally":
+        from . import trial as upgrade
+        _print(upgrade.tally(args.manual_check))
         return
     if args.command == "time-conversion":
         from .convert import time_conversions

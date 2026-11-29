@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from corpus import compare, convert
+from corpus import compare, convert, trial
 from corpus.offline import NetworkBlocked, no_network, peak_memory_bytes
 from corpus.store import connect
 from fixtures.corpus_synthetic import synthetic_book_pdf
@@ -99,6 +99,84 @@ class CompareTest(unittest.TestCase):
             self.assertEqual(report["a"]["sentences_rejoined_across_nodes"], 1)
             self.assertNotIn("Retrieval practice", json.dumps(report))  # report carries no source text
             self.assertEqual(json.loads((root / "details.json").read_text(encoding="utf-8"))["only_in_a"], [])
+
+
+
+class ConstraintsWriteTest(unittest.TestCase):
+    def test_written_constraints_round_trip_and_are_never_overwritten(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "constraints.txt"
+            convert.write_constraints(path, {"docling": "9.9", "docling-core": "1.0"}, captured="2026-01-01")
+            self.assertEqual(convert.pinned_dependencies(path), {"docling": "9.9", "docling-core": "1.0"})
+            self.assertIn("Docling 9.9", path.read_text(encoding="utf-8").splitlines()[0])
+            with self.assertRaises(FileExistsError):
+                convert.write_constraints(path, {"docling": "1"}, captured="2026-01-02")
+
+
+class TrialAnalysisTest(unittest.TestCase):
+    def test_difference_categories(self):
+        only_a = ["A term , then more.", "He said 'yes' then.", "Y et it moved.", "Gone entirely."]
+        only_b = ["A term, then more.", 'He said "yes" then.', "Yet it moved."]
+        self.assertEqual(trial.difference_categories(only_a, only_b),
+                         {"punctuation_spacing": 1, "quote_marks": 1, "spacing_and_quotes": 0,
+                          "other_whitespace": 1, "other": 1})
+
+    def test_identical_stores_agree_on_pages_and_quotes(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "a").mkdir()
+            (root / "b").mkdir()
+            first, second = connect(synthetic_store(root / "a")[0]), connect(synthetic_store(root / "b")[0])
+            try:
+                ea, eb = compare.only_extraction(first), compare.only_extraction(second)
+                agreement = trial.page_agreement(first, second, ea, eb)
+                self.assertEqual(agreement["matched"], agreement["same"])
+                self.assertGreater(agreement["matched"], 0)
+                quotes = trial.quote_check(first, second, ea, eb,
+                                           Path(__file__).parent / "fixtures" / "corpus_candidates_synthetic.json")
+                self.assertEqual(quotes["pinned"], quotes["candidate"])
+                self.assertEqual(quotes["same_pages"], quotes["pinned"]["aligned"])
+            finally:
+                first.close()
+                second.close()
+
+    def test_manual_sample_is_reproducible_and_covers_every_source(self):
+        pairs = {"S1": [{"pages": [1], "n": index} for index in range(10)],
+                 "S2": [{"pages": [2], "n": index} for index in range(10)], "S3": []}
+        first = trial.manual_sample(pairs, 5, 7)
+        self.assertEqual(first, trial.manual_sample(pairs, 5, 7))
+        self.assertEqual(len(first), 5)
+        self.assertEqual({row["source"] for row in first}, {"S1", "S2"})
+        self.assertTrue(all(row["decision"] is None for row in first))
+
+    def test_tally_counts_decisions_and_rejects_unknown_ones(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "manual.json"
+            path.write_text(json.dumps({"sample": [{"id": "M01", "decision": "candidate"},
+                                                   {"id": "M02", "decision": None}]}), encoding="utf-8")
+            self.assertEqual(trial.tally(path), {"sample": 2, "candidate": 1, "pinned": 0, "both": 0,
+                                                 "neither": 0, "undecided": 1})
+            path.write_text(json.dumps({"sample": [{"id": "M01", "decision": "maybe"}]}), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                trial.tally(path)
+
+    def test_source_list_validation(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "sources.json"
+            for bad in ({"schema": "other", "sources": []},
+                        {"schema": trial.SOURCES_SCHEMA, "sources": []},
+                        {"schema": trial.SOURCES_SCHEMA, "sources": [{"label": "bad label", "pdf": "x.pdf"}]},
+                        {"schema": trial.SOURCES_SCHEMA, "sources": [{"label": "S1"}]}):
+                path.write_text(json.dumps(bad), encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    trial.load_sources(path)
+            path.write_text(json.dumps({"schema": trial.SOURCES_SCHEMA, "sources": [
+                {"label": "S1", "pdf": "x.pdf", "folio_plans": ["p.json"]}]}), encoding="utf-8")
+            source = trial.load_sources(path)[0]
+            self.assertEqual(Path(source["pdf"]), (Path(folder) / "x.pdf").resolve())
+            arguments = trial.build_arguments(source, Path("db.sqlite"), "2.0")
+            self.assertIn("--folio-plan", arguments)
+            self.assertEqual(arguments[-2:], ["--docling-trial-version", "2.0"])
 
 
 if __name__ == "__main__":

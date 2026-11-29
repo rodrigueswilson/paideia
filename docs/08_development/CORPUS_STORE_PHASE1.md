@@ -42,12 +42,14 @@ python -m corpus align --db data/corpus.sqlite --candidates <candidates or legac
 python -m corpus score --reference <reference.json> --candidates <candidates.json> [--db data/corpus.sqlite] [--split held_out] [--record] [--metrics-only]
 python -m corpus runs --db data/corpus.sqlite
 python -m corpus summary --db data/corpus.sqlite
-python -m corpus check-dependencies
+python -m corpus check-dependencies [--write <new constraints file>]
+python -m corpus upgrade-trial --sources data/docling-trial/sources.json --out data/docling-trial/run-<version> --candidate-python <venv python> --candidate-version <version>
+python -m corpus upgrade-trial-tally --manual-check <run>/private/manual-check.json
 ```
 
 `import-ingest` opens the ingest store read-only and needs neither the PDF, Zotero nor Docling. It works for extractions ingested since `source_ingest` began saving exports (`docling_exports`, commit `33070eb`). It checks the export's hash and that the extraction ID follows the shared formula.
 
-`build` converts with `source_ingest.pipeline.docling_converter` and its `OPTIONS` (no OCR, no remote services, no external plugins; Hugging Face offline). It refuses any Docling version other than 2.82.0, and it refuses to convert when any installed package in Docling's dependency closure (extras included) differs from `constraints-docling.txt`, because the extraction ID names only the Docling version and settings. `python -m corpus check-dependencies` lists any drift. `requirements-docling.txt` applies the constraints file. It was captured on Windows with Python 3.12; another platform whose closure differs needs its own reviewed capture. With `--source-manifest`, the PDF must match the intake record's hash. An imported JSON is recorded as `imported_json` with no Docling version, because its settings cannot be verified.
+`build` converts with `source_ingest.pipeline.docling_converter` and its `OPTIONS` (no OCR, no remote services, no external plugins; Hugging Face offline). It refuses any Docling version other than 2.82.0, and it refuses to convert when any installed package in Docling's dependency closure (extras included) differs from `constraints-docling.txt`, because the extraction ID names only the Docling version and settings. `python -m corpus check-dependencies` lists any drift, and `--write` saves the installed set as a new constraints file (it never overwrites one). Upgrades follow `DOCLING_UPGRADE_RUNBOOK.md`; `upgrade-trial` runs its automated steps. `requirements-docling.txt` applies the constraints file. It was captured on Windows with Python 3.12; another platform whose closure differs needs its own reviewed capture. With `--source-manifest`, the PDF must match the intake record's hash. An imported JSON is recorded as `imported_json` with no Docling version, because its settings cannot be verified.
 
 Query text is never passed to FTS5 as syntax. Only word tokens are kept, each is quoted, and they are joined with AND (or OR with `--any`). Results are ordered by BM25 and include the heading path and pages.
 

@@ -75,6 +75,30 @@ def dependency_drift(installed: dict[str, str], pins: dict[str, str]) -> dict[st
     return {name: [version, pins.get(name)] for name, version in installed.items() if pins.get(name) != version}
 
 
+def constraints_text(installed: dict[str, str], *, captured: str) -> str:
+    """A constraints file for ``installed`` (from ``dependency_versions``), with a provenance header."""
+    import platform
+    import sys
+
+    header = [
+        f"# Resolved dependency set for extraction with Docling {installed.get('docling', 'unknown')}.",
+        "# Docling's own pin does not fix its dependencies, and other versions of them can change",
+        "# extraction structure (DOCLING_UPGRADE_TRIAL_REPORT_2026-11-29.md, Finding 2).",
+        "# Written by `python -m corpus check-dependencies --write`; review it before use.",
+        f"# Captured {captured} with Python {platform.python_version()} on {sys.platform}.",
+    ]
+    return "\n".join(header + [f"{name}=={version}" for name, version in sorted(installed.items())]) + "\n"
+
+
+def write_constraints(path: Path, installed: dict[str, str], *, captured: str) -> Path:
+    """Write a new constraints file; an existing file is never replaced."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("x", encoding="utf-8", newline="\n") as stream:
+        stream.write(constraints_text(installed, captured=captured))
+    return path
+
+
 def docling_version(trial_version: str | None = None) -> str:
     """Return the installed Docling version if it is the pinned one, or the named trial candidate.
 
