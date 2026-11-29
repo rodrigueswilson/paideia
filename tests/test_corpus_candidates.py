@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest import mock
 
-from corpus import candidates, checks, scorer, support
+from corpus import annotation, candidates, checks, scorer, support
 from corpus.cli import main
 from corpus.models import OllamaModel, SchemaError, ScriptedModel, validate
 from corpus.store import connect
@@ -245,6 +245,37 @@ class CliTest(StoreFixture):
         with self.assertRaises(SystemExit):
             self.run_cli("export-candidates", "--db", self.db_path, "--candidates-run", drafted["run_id"],
                          "--out", out)
+
+
+class AnnotationTest(StoreFixture):
+    def test_sample_template_merge_and_kind_filter(self):
+        reference = scorer.load_reference(Path(__file__).parent / "fixtures" / "corpus_reference_synthetic.json")
+        chosen = annotation.sample(self.db, reference, seed=7, targets={"held_out": None, "tuning": None},
+                                   random_counts={"held_out": 0, "tuning": 0}, min_sentences=1)
+        held = {row["node_id"] for row in chosen["paragraphs"]["held_out"]}
+        tuning = {row["node_id"] for row in chosen["paragraphs"]["tuning"]}
+        self.assertFalse(held & tuning)
+        self.assertEqual(len(held | tuning), 3)
+        again = annotation.sample(self.db, reference, seed=7, targets={"held_out": None, "tuning": None},
+                                  random_counts={"held_out": 0, "tuning": 0}, min_sentences=1)
+        self.assertEqual(chosen, again)
+        sheet = annotation.template(self.db, chosen)
+        feedback = next(p for p in sheet["paragraphs"] if p["sentences"][0]["text"].startswith("Feedback does"))
+        feedback["claims"] = [{"claim": "Feedback does not always help.",
+                               "spans": [{"n": 1, "quote": "Feedback does not always help."}]}]
+        merged = annotation.merge(reference, sheet)
+        items = [item for item in merged["items"] if item.get("kind") == annotation.KIND]
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]["spans"][0]["sentence_id"], feedback["sentences"][0]["sentence_id"])
+        feedback["claims"][0]["spans"][0]["quote"] = "not in the text"
+        with self.assertRaises(ValueError):
+            annotation.merge(reference, sheet)
+        index = scorer.SentenceIndex.from_store(self.db)
+        drafted = candidates.export(self.db, candidates.run(self.db, ScriptedModel(responder),
+                                                            self.extraction_id)["run_id"])
+        result = scorer.score(merged, drafted, index, split=items[0]["split"], kind=annotation.KIND)
+        self.assertEqual((result["metrics"]["references"], result["metrics"]["matched"], result["kind"]),
+                         (1, 1, annotation.KIND))
 
 
 class StoreUpgradeTest(unittest.TestCase):

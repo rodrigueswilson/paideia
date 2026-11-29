@@ -73,6 +73,7 @@ def parser() -> argparse.ArgumentParser:
     score.add_argument("--db", type=Path, help="Corpus store holding the sentences (unless inline)")
     score.add_argument("--extraction")
     score.add_argument("--split", help="Score only reference items of this split, e.g. held_out")
+    score.add_argument("--kind", help="Score only reference items of this kind, e.g. paragraph_claim")
     score.add_argument("--min-claim-similarity", type=float, default=scorer.DEFAULT_PARAMS["min_claim_similarity"])
     score.add_argument("--record", action="store_true", help="Record the result as a run in --db")
     score.add_argument("--metrics-only", action="store_true")
@@ -265,14 +266,14 @@ def main(argv=None):
         db = connect(_existing(args.db)) if args.db else None
         try:
             result = scorer.run_score(args.reference, args.candidates, db=db, extraction_id=args.extraction,
-                                      split=args.split, record=args.record,
+                                      split=args.split, record=args.record, kind=args.kind,
                                       params={"min_claim_similarity": args.min_claim_similarity})
         finally:
             if db is not None:
                 db.close()
         if args.metrics_only:
             result = {key: result[key] for key in ("reference_sha256", "candidates_sha256", "sentences_sha256",
-                                                   "split", "metrics") + (("run",) if "run" in result else ())}
+                                                   "split", "kind", "metrics", "run") if key in result}
         _print(result)
         return
     db = connect(_existing(args.db))
