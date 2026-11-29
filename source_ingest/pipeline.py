@@ -22,6 +22,7 @@ from urllib.request import Request, urlopen
 
 from book_chapters.pipeline import Zotero, digest
 from . import folio_plan, page_map
+from .dependencies import canonical_versions, dependency_versions, versions_sha256
 
 SCHEMA_VERSION = 1
 OPTIONS = {
@@ -269,6 +270,10 @@ class IngestStore:
                 extraction_id TEXT PRIMARY KEY REFERENCES extractions(extraction_id),
                 export_sha256 TEXT NOT NULL, export_zlib BLOB NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS extraction_dependencies (
+                extraction_id TEXT PRIMARY KEY REFERENCES extractions(extraction_id),
+                dependencies_sha256 TEXT NOT NULL, dependencies_json TEXT NOT NULL
+            );
             """)
             columns = {row[1] for row in db.execute("PRAGMA table_info(elements)")}
             if "review_status" not in columns:
@@ -332,6 +337,9 @@ class IngestStore:
                                   separators=(",", ":")).encode("utf-8")
         export_sha256 = sha256(export_bytes).hexdigest()
         compressed_export = zlib.compress(export_bytes)
+        dependencies = dependency_versions()
+        dependencies_json = canonical_versions(dependencies)
+        dependencies_sha256 = versions_sha256(dependencies)
         with closing(self.connect()) as db, db:
             self._link_source(db, source)
             db.execute("INSERT OR IGNORE INTO extractions VALUES (?,?,?,?,?,?,?)",
@@ -343,6 +351,8 @@ class IngestStore:
             db.executemany("INSERT OR IGNORE INTO table_cells VALUES (?,?,?,?,?,?,?,?)", cells)
             db.execute("INSERT OR IGNORE INTO docling_exports VALUES (?,?,?)",
                        (extraction_id, export_sha256, compressed_export))
+            db.execute("INSERT OR IGNORE INTO extraction_dependencies VALUES (?,?,?)",
+                       (extraction_id, dependencies_sha256, dependencies_json))
             self._store_pages(db, source, pages, folio_review)
         return {"source_key": source["zotero_item_key"], "extraction_id": extraction_id,
                 "texts": sum(row[2] == "text" for row in elements),

@@ -93,7 +93,9 @@ class SourceIngestTests(unittest.TestCase):
         manifest["sources"][0]["original_pdf_start"] = 12
         self.manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
         converter = FakeConverter()
-        with patch("source_ingest.pipeline.importlib.metadata.version", return_value="2.82.0"):
+        dependencies = {"docling": "2.82.0", "docling-core": "2.108.0", "torch": "2.5.1"}
+        with patch("source_ingest.pipeline.importlib.metadata.version", return_value="2.82.0"), \
+             patch("source_ingest.pipeline.dependency_versions", return_value=dependencies):
             first = ingest(self.manifest_path, self.db_path, commit=True, client=self.zotero, converter=converter)
             second = ingest(self.manifest_path, self.db_path, commit=True, client=self.zotero, converter=converter)
         self.assertEqual(converter.calls, 1)
@@ -112,6 +114,15 @@ class SourceIngestTests(unittest.TestCase):
             self.assertEqual(stored_hash, sha256(raw).hexdigest())
             self.assertEqual(json.loads(raw), fake_document().export_to_dict())
             self.assertEqual(db.execute("SELECT COUNT(*) FROM docling_exports").fetchone()[0], 1)
+            dependency_hash, dependency_json = db.execute(
+                "SELECT dependencies_sha256, dependencies_json FROM extraction_dependencies "
+                "WHERE extraction_id=?", (extraction_id,)
+            ).fetchone()
+            self.assertEqual(json.loads(dependency_json), dependencies)
+            self.assertEqual(dependency_json, json.dumps(dependencies, sort_keys=True,
+                                                         ensure_ascii=False, separators=(",", ":")))
+            self.assertEqual(dependency_hash, sha256(dependency_json.encode("utf-8")).hexdigest())
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM extraction_dependencies").fetchone()[0], 1)
 
     def test_source_change_rejected_before_database_write(self):
         manifest = self.manifest()
