@@ -27,7 +27,7 @@ from book_chapters.sentence_evidence import YEAR as SHARED_YEAR
 from .text import normalize
 
 STAGE = "score"
-VERSION = "1"
+VERSION = "2"
 REFERENCE_SCHEMA = "paideia.corpus.reference/1"
 CANDIDATE_SCHEMA = "paideia.corpus.candidates/1"
 DEFAULT_PARAMS = {"min_claim_similarity": 0.3}
@@ -130,6 +130,27 @@ def attribution_correct(reference: dict, candidate: list[str]) -> bool:
 
 
 # ---------------------------------------------------------------- sentences and alignment
+QUOTE_MARKS = str.maketrans({mark: '"' for mark in
+                             "'`‘’‚‛“”„‟′″"})
+MIN_TYPOGRAPHIC = 20  # non-space characters a quote needs before typographic matching is tried
+
+
+def typographic(value: str) -> tuple[str, list[int]]:
+    """Fold quotation marks and case and drop whitespace; also return each kept character's offset.
+
+    Extractors differ in quote rendering and in spaces around punctuation and
+    inside kerned words ("term ," / "term,", "Y et" / "Yet"). Quotes taken from
+    one extraction still locate in another when compared in this form.
+    """
+    kept, offsets = [], []
+    for offset, character in enumerate(value):
+        if character.isspace():
+            continue
+        kept.append(character.translate(QUOTE_MARKS).casefold())
+        offsets.append(offset)
+    return "".join(kept), offsets
+
+
 class SentenceIndex:
     """Ordered sentence texts and a joined text for locating quotes across boundaries."""
 
@@ -143,6 +164,7 @@ class SentenceIndex:
             position += len(text) + 1
         self.joined = " ".join(self.texts)
         self.folded = self.joined.casefold()
+        self.typographic, self.typographic_offsets = typographic(self.joined)
         self.by_id = dict(zip(self.ids, self.texts))
 
     @classmethod
@@ -174,6 +196,8 @@ class SentenceIndex:
                 return [sentence_id], "sentence_exact"
             if quote.casefold() in text.casefold():
                 return [sentence_id], "sentence_casefold"
+            if typographic(quote)[0] in typographic(text)[0]:
+                return [sentence_id], "sentence_typographic"
             return [], "quote_not_in_sentence"
         if not quote:
             return [], "empty_quote"
@@ -183,6 +207,14 @@ class SentenceIndex:
                 if haystack.find(needle, at + 1) >= 0:
                     return [], "ambiguous"
                 return self.covering(at, at + len(needle)), mode
+        needle = typographic(quote)[0]
+        if len(needle) >= MIN_TYPOGRAPHIC:
+            at = self.typographic.find(needle)
+            if at >= 0:
+                if self.typographic.find(needle, at + 1) >= 0:
+                    return [], "ambiguous"
+                first, last = self.typographic_offsets[at], self.typographic_offsets[at + len(needle) - 1]
+                return self.covering(first, last + 1), "typographic"
         return [], "not_found"
 
 

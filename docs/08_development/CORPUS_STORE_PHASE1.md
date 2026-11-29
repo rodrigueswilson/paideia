@@ -9,10 +9,10 @@ The package `corpus/` keeps one SQLite file per corpus. It stores Docling's docu
 | Table | Content |
 |---|---|
 | `documents` | PDF SHA-256 (the ID), byte size, page count, optional Zotero library ID and item key |
-| `extractions` | Docling run, imported Docling JSON, or export copied from a `source_ingest` store: engine, `origin` (`converted` / `imported_json` / `ingest_export`), settings, Docling version, SHA-256 of the uncompressed export, and the export itself (zlib-compressed) so structure can be rebuilt without converting again. Converted and copied extractions have the same ID that `source_ingest` gives the same PDF. |
+| `extractions` | Docling run, imported Docling JSON, or export copied from a `source_ingest` store: engine, `origin` (`converted` / `imported_json` / `ingest_export`), settings, Docling version, SHA-256 of the uncompressed export, the export itself (zlib-compressed) so structure can be rebuilt without converting again, and, for conversions run here, the installed versions of Docling's whole dependency closure (`dependencies_json`). Converted and copied extractions have the same ID that `source_ingest` gives the same PDF. |
 | `pages` | Rows from `source_ingest.page_map`: physical page, whole-book page, printed label and its source (`parent_pdf_label`, `attachment_pdf_label`, `manifest_offset`, `unavailable`), parent document, reviewed folio and folio review ID, page size, pypdf text and its hash |
 | `nodes` | One row per Docling item from `iterate_items(with_groups=True)`: `parent_id`, `ordinal` (reading order), `depth`, `kind`, `label`, `content_layer`, `is_furniture` (page headers and footers), `heading_level`, `heading_path`, verbatim `text`, `page_first`, `page_last`, every provenance page (`pages_json`) and every box with its page and character span (`boxes_json`). Items the reading-order walk does not reach are kept with `in_reading_order = 0`. |
-| `sentences` | Normalized sentence text, start node and `char_start`, end node and `char_end` (offsets into the verbatim `nodes.text`), every node covered, pages, `page_basis` (`charspan`, `node_range`, `none`), `crosses_page`, `crosses_node` |
+| `sentences` | Normalized sentence text, start node and `char_start`, end node and `char_end` (offsets into the verbatim `nodes.text`), every node covered, pages, `page_basis` (`charspan`, `charspan_repaired`, `node_range`, `none`), `crosses_page`, `crosses_node` |
 | `sentence_fts` | FTS5 index over sentence text (`porter unicode61 remove_diacritics 2`) |
 | `runs` | Stage, subject, input hash, method hash, model ID (always empty in phase 1), parameters, status, timings, output hash, summary, error |
 
@@ -24,7 +24,7 @@ IDs are content-addressed with `source_ingest.pipeline.stable_id`. A sentence's 
 
 - **Pages** calls `page_map.records` and `page_map.select_review` with the source's intake record. With `--source-manifest`, `--book-manifest` and `--folio-plan` it applies the same parent-book reconciliation and reviewed folio plans as `source_ingest`; otherwise it uses the offsets given on the command line. `import-ingest` copies the ingest store's `source_pages` rows instead.
 - **Structure** keeps Docling's parent links and reading order. Heading depth comes from section numbering when present ("Chapter 3" → 1, "3.2" → 2, "3.2.1" → 3), otherwise from Docling, which reports level 1 for most PDF headings.
-- **Sentences** uses the shared `source_ingest.page_text.repair_line_wraps`, adding only a pre-step for Docling's "word- word" joints, which excludes suspended hyphens such as "pre- and post-". The boundary and abbreviation rules are those of `book_chapters.sentence_evidence` and `passage_review`, applied to the raw text so that offsets are exact; a test checks that both splitters agree on the fixture text. Docling usually splits a paragraph at a page break into two nodes. When a paragraph ends without terminal punctuation and the next body node, on a later page, starts in lower case, the two are split as one text. A sentence across the joint records both nodes and both pages. Page headers, footers, pictures, captions and footnotes between the two parts do not break the chain.
+- **Sentences** uses the shared `source_ingest.page_text.repair_line_wraps`, adding only a pre-step for Docling's "word- word" joints, which excludes suspended hyphens such as "pre- and post-". The boundary and abbreviation rules are those of `book_chapters.sentence_evidence` and `passage_review`, applied to the raw text so that offsets are exact; a test checks that both splitters agree on the fixture text. Docling usually splits a paragraph at a page break into two nodes. When a paragraph ends without terminal punctuation and the next body node, on a later page, starts in lower case, the two are split as one text. A sentence across the joint records both nodes and both pages. Page headers, footers, pictures, captions and footnotes between the two parts do not break the chain. Inside one node, sentence pages come from Docling's per-page character spans. Docling 2.150.1 removes a line-wrap hyphen when it merges a paragraph across a page break but keeps counting the removed characters, so its spans overrun the text. The stage then shifts the page boundaries to undo the removal, but only when exactly one page assignment fits and each segment begins and ends with letters found in its page's own PDF text (`charspan_repaired`). Otherwise it uses the node's whole page range (`node_range`). Page text is therefore part of the sentence stage's input hash.
 - **Index** rebuilds the FTS5 rows for one extraction.
 
 ## Commands
@@ -42,11 +42,12 @@ python -m corpus align --db data/corpus.sqlite --candidates <candidates or legac
 python -m corpus score --reference <reference.json> --candidates <candidates.json> [--db data/corpus.sqlite] [--split held_out] [--record] [--metrics-only]
 python -m corpus runs --db data/corpus.sqlite
 python -m corpus summary --db data/corpus.sqlite
+python -m corpus check-dependencies
 ```
 
 `import-ingest` opens the ingest store read-only and needs neither the PDF, Zotero nor Docling. It works for extractions ingested since `source_ingest` began saving exports (`docling_exports`, commit `33070eb`). It checks the export's hash and that the extraction ID follows the shared formula.
 
-`build` converts with `source_ingest.pipeline.docling_converter` and its `OPTIONS` (no OCR, no remote services, no external plugins; Hugging Face offline). It refuses any Docling version other than 2.82.0. With `--source-manifest`, the PDF must match the intake record's hash. An imported JSON is recorded as `imported_json` with no Docling version, because its settings cannot be verified.
+`build` converts with `source_ingest.pipeline.docling_converter` and its `OPTIONS` (no OCR, no remote services, no external plugins; Hugging Face offline). It refuses any Docling version other than 2.82.0, and it refuses to convert when any installed package in Docling's dependency closure (extras included) differs from `constraints-docling.txt`, because the extraction ID names only the Docling version and settings. `python -m corpus check-dependencies` lists any drift. `requirements-docling.txt` applies the constraints file. It was captured on Windows with Python 3.12; another platform whose closure differs needs its own reviewed capture. With `--source-manifest`, the PDF must match the intake record's hash. An imported JSON is recorded as `imported_json` with no Docling version, because its settings cannot be verified.
 
 Query text is never passed to FTS5 as syntax. Only word tokens are kept, each is quoted, and they are joined with AND (or OR with `--any`). Results are ordered by BM25 and include the heading path and pages.
 
@@ -56,18 +57,19 @@ Reference set (`schema: paideia.corpus.reference/1`): `items` with `id`, `split`
 
 Candidates (`schema: paideia.corpus.candidates/1`): `candidates` with `id`, `claim`, `spans` and `attribution` (citation strings). A plain JSON list of existing `book_chapters` claim-candidate records (`claim`, `sources[].quote`, `attribution`) is also accepted, so the current method can be scored as the baseline.
 
-Metrics: span alignment (a quote must occur exactly once in the sentence text, or in the named sentence; case-insensitive as a fallback), coverage and precision (greedy one-to-one matching on shared sentences plus content-word F1 ≥ 0.3), support by span containment, strict qualifier preservation, and attribution accuracy. The result includes SHA-256 hashes of the reference file, the candidate file and the sentence text. `--record` stores the metrics as a `score` run. Re-scoring identical inputs reports whether the stored metrics are reproduced. `corpus.scorer.qualifier_check(claim, span_text)` exposes the proposal's section 4.4 qualifier rule for phase 2.
+Metrics: span alignment (a quote must occur exactly once in the sentence text, or in the named sentence; case-insensitive as a fallback, then with quotation marks folded and whitespace ignored for quotes of at least 20 non-space characters (`typographic`), so quotes taken from one extraction still locate in another), coverage and precision (greedy one-to-one matching on shared sentences plus content-word F1 ≥ 0.3), support by span containment, strict qualifier preservation, and attribution accuracy. The result includes SHA-256 hashes of the reference file, the candidate file and the sentence text. `--record` stores the metrics as a `score` run. Re-scoring identical inputs reports whether the stored metrics are reproduced. `corpus.scorer.qualifier_check(claim, span_text)` exposes the proposal's section 4.4 qualifier rule for phase 2.
 
 ## Limits
 
 - Not yet run on real data. The tests use a synthetic two-page PDF, its frozen Docling export, a `source_ingest` store built from them with a stand-in Zotero, and a synthetic reference set.
 - Extractions ingested before `33070eb` have no saved export. Their hierarchy cannot be rebuilt from the flat elements, so those sources need `build` (one local Docling run each) or a fresh `source_ingest` ingest. The extraction ID is unchanged either way.
-- The continuation rule only joins across pages. Column breaks and other same-page splits are not merged. Sentence pages come from character spans only when Docling gives one node several provenance entries; otherwise the node's page range is used (`page_basis`).
+- The continuation rule only joins across pages. Column breaks and other same-page splits are not merged. Sentence pages come from character spans only when Docling gives one node several provenance entries; otherwise the node's page range is used (`page_basis`). Span repair needs a PDF text layer, so scanned pages without one keep the node range.
 - Tables and pictures are nodes without text (their captions are separate nodes). Table cells are not copied; `source_ingest` keeps them.
 - Sentence splitting, stemming and the qualifier cue lexicon are English-only. Unnumbered headings depend on Docling's levels.
 - The scorer measures support by span containment, not entailment. It compares attribution by first author and year only. Coverage is only meaningful against full-paragraph annotations.
 - No vector search, citations, references, candidates, claims or decisions; those are later phases.
-- Docling is pinned at 2.82.0. Newer releases may change layout output and therefore extraction IDs; an upgrade should be a separate, scored trial.
+- Docling is pinned at 2.82.0 with its full dependency set. Newer releases may change layout output and therefore extraction IDs; see `DOCLING_UPGRADE_TRIAL_REPORT_2026-11-29.md` for the trial of 2.150.1.
+- Store schema version 2 adds `charspan_repaired` and `extractions.dependencies_json`. Opening a version 1 store upgrades it in place and keeps its rows. Run `restructure` to recompute sentence pages with the repair.
 
 ## Owner-run steps for real data (not performed)
 
@@ -80,4 +82,4 @@ Metrics: span alignment (a quote must occur exactly once in the sentence text, o
 
 ## Tests
 
-`python -m unittest discover -s tests` runs `tests/test_corpus.py`, which needs no Docling (structure is tested with a stand-in built from the frozen export), and `tests/test_corpus_docling.py`, which needs the pinned Docling from `requirements-docling.txt`. Set `PAIDEIA_DOCLING_CONVERT=1` to also convert the synthetic PDF with the locally cached Docling models.
+`python -m unittest discover -s tests` runs `tests/test_corpus.py` and `tests/test_corpus_repair.py` (span repair, store upgrade, quote alignment, dependency pins), which need no Docling (structure is tested with a stand-in built from the frozen export), and `tests/test_corpus_docling.py`, which needs the pinned Docling from `requirements-docling.txt`. Set `PAIDEIA_DOCLING_CONVERT=1` to also convert the synthetic PDF with the locally cached Docling models.

@@ -13,6 +13,7 @@ from hashlib import sha256
 import importlib.metadata
 import json
 from pathlib import Path
+import re
 import time
 import zlib
 
@@ -23,8 +24,55 @@ from .offline import NetworkBlocked, no_network, peak_memory_bytes
 from .store import canonical, now, stable_id
 
 STAGE = "convert"
-VERSION = "1"
+VERSION = "2"
 PINNED_DOCLING = "2.82.0"
+CONSTRAINTS = Path(__file__).resolve().parents[1] / "constraints-docling.txt"
+
+
+def _key(name: str) -> str:
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def dependency_versions(root: str = "docling") -> dict[str, str]:
+    """Installed versions of ``root`` and everything it requires, extras included, for this platform."""
+    from packaging.markers import default_environment
+    from packaging.requirements import Requirement
+
+    environment = default_environment()
+    found, extras_done, todo = {}, set(), [(root, frozenset())]
+    while todo:
+        name, extras = todo.pop()
+        key = _key(name)
+        if (key, extras) in extras_done:
+            continue
+        extras_done.add((key, extras))
+        try:
+            distribution = importlib.metadata.distribution(name)
+        except importlib.metadata.PackageNotFoundError:
+            continue
+        found[key] = distribution.version
+        for text in distribution.requires or []:
+            requirement = Requirement(text)
+            if requirement.marker and not any(requirement.marker.evaluate({**environment, "extra": extra})
+                                              for extra in ("", *extras)):
+                continue
+            todo.append((requirement.name, frozenset(requirement.extras)))
+    return dict(sorted(found.items()))
+
+
+def pinned_dependencies(path: Path = CONSTRAINTS) -> dict[str, str]:
+    pins = {}
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        line = line.split("#", 1)[0].strip()
+        if line:
+            name, version = line.split("==", 1)
+            pins[_key(name)] = version.strip()
+    return pins
+
+
+def dependency_drift(installed: dict[str, str], pins: dict[str, str]) -> dict[str, list]:
+    """Packages in the installed closure that are missing from the pins or pinned to another version."""
+    return {name: [version, pins.get(name)] for name, version in installed.items() if pins.get(name) != version}
 
 
 def docling_version(trial_version: str | None = None) -> str:
@@ -48,13 +96,14 @@ def extraction_for_import(document_id: str, json_sha256: str) -> str:
     return stable_id(document_id, "docling-json", json_sha256)
 
 
-def _store(db, extraction_id, document_id, origin, settings, version, payload: bytes):
+def _store(db, extraction_id, document_id, origin, settings, version, payload: bytes, dependencies=None):
     db.execute("""INSERT INTO extractions (extraction_id, document_id, engine, origin, settings_json,
-                  docling_version, docling_json_sha256, docling_json, created_at)
-                  VALUES (?,?,?,?,?,?,?,?,?)
+                  docling_version, docling_json_sha256, docling_json, created_at, dependencies_json)
+                  VALUES (?,?,?,?,?,?,?,?,?,?)
                   ON CONFLICT(extraction_id) DO NOTHING""",
                (extraction_id, document_id, "docling", origin, canonical(settings), version,
-                sha256(payload).hexdigest(), zlib.compress(payload, 9), now()))
+                sha256(payload).hexdigest(), zlib.compress(payload, 9), now(),
+                canonical(dependencies) if dependencies is not None else None))
 
 
 def convert(db, path: Path, document_id: str, *, converter=None, trial_version=None) -> tuple[str, bool, dict]:
@@ -62,12 +111,24 @@ def convert(db, path: Path, document_id: str, *, converter=None, trial_version=N
 
     Returns (extraction ID, converted, measurements). Model loading and conversion
     run inside ``offline.no_network()``. The caller owns the transaction.
+
+    The installed dependency closure is recorded with the extraction. A real
+    pinned conversion (no injected converter, no trial version) is refused when
+    that closure differs from ``constraints-docling.txt``, because the extraction
+    ID names only the Docling version and settings (upgrade trial, Finding 2).
     """
     version = docling_version(trial_version)
     settings = dict(OPTIONS)
     extraction_id = extraction_for_conversion(document_id, version, settings)
     if db.execute("SELECT 1 FROM extractions WHERE extraction_id=?", (extraction_id,)).fetchone():
         return extraction_id, False, {}
+    dependencies = dependency_versions()
+    if converter is None and trial_version is None:
+        drift = dependency_drift(dependencies, pinned_dependencies())
+        if drift:
+            shown = ", ".join(f"{name} {found} (pinned {pinned})" for name, (found, pinned) in list(drift.items())[:5])
+            raise ValueError(f"Docling dependencies differ from constraints-docling.txt: {shown}"
+                             + (f" and {len(drift) - 5} more" if len(drift) > 5 else ""))
     started = time.perf_counter()
     with no_network() as attempts:
         result = (converter or docling_converter(settings)).convert(str(path))
@@ -79,9 +140,10 @@ def convert(db, path: Path, document_id: str, *, converter=None, trial_version=N
     if digest(path) != document_id:
         raise ValueError("Source PDF changed during conversion")
     payload = json.dumps(result.document.export_to_dict(), ensure_ascii=False, sort_keys=True).encode()
-    _store(db, extraction_id, document_id, "converted", settings, version, payload)
+    _store(db, extraction_id, document_id, "converted", settings, version, payload, dependencies)
     return extraction_id, True, {"docling_version": version, "conversion_seconds": round(seconds, 3),
-                                 "peak_memory_bytes": peak_memory_bytes(), "network_attempts": 0}
+                                 "peak_memory_bytes": peak_memory_bytes(), "network_attempts": 0,
+                                 "dependencies_sha256": sha256(canonical(dependencies).encode()).hexdigest()}
 
 
 def import_json(db, json_path: Path, document_id: str) -> str:

@@ -10,7 +10,9 @@ import sqlite3
 
 from source_ingest.pipeline import stable_id  # same content-addressed IDs as the ingest store
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+# Version 2 adds the 'charspan_repaired' page basis and extractions.dependencies_json.
+# A version 1 store is upgraded in place; its rows are kept unchanged.
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (
@@ -33,7 +35,8 @@ CREATE TABLE IF NOT EXISTS extractions (
     docling_version TEXT,
     docling_json_sha256 TEXT NOT NULL,
     docling_json BLOB,                         -- zlib-compressed export, kept so structure can be rebuilt
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    dependencies_json TEXT                     -- installed Docling dependency closure; NULL unless converted here
 );
 CREATE TABLE IF NOT EXISTS pages (               -- rows from source_ingest.page_map
     document_id TEXT NOT NULL REFERENCES documents(document_id),
@@ -85,7 +88,7 @@ CREATE TABLE IF NOT EXISTS sentences (
     text TEXT NOT NULL,                        -- normalized: line-wrap repair, collapsed whitespace
     page_first INTEGER, page_last INTEGER,
     pages_json TEXT NOT NULL,
-    page_basis TEXT NOT NULL CHECK(page_basis IN ('charspan','node_range','none')),
+    page_basis TEXT NOT NULL CHECK(page_basis IN ('charspan','charspan_repaired','node_range','none')),
     crosses_page INTEGER NOT NULL CHECK(crosses_page IN (0,1)),
     crosses_node INTEGER NOT NULL CHECK(crosses_node IN (0,1)),
     UNIQUE(extraction_id, ordinal)
@@ -135,14 +138,40 @@ def connect(path) -> sqlite3.Connection:
     db = sqlite3.connect(path)
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA foreign_keys=ON")
-    with db:
-        db.executescript(SCHEMA)
-        row = db.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()
-        if row is None:
-            db.execute("INSERT INTO meta VALUES ('schema_version', ?)", (str(SCHEMA_VERSION),))
-        elif int(row[0]) != SCHEMA_VERSION:
-            raise ValueError(f"Unsupported corpus store schema version {row[0]}")
+    try:
+        with db:
+            db.executescript(SCHEMA)
+            row = db.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()
+            if row is None:
+                db.execute("INSERT INTO meta VALUES ('schema_version', ?)", (str(SCHEMA_VERSION),))
+            elif int(row[0]) == 1:
+                _upgrade_from_1(db)
+            elif int(row[0]) != SCHEMA_VERSION:
+                raise ValueError(f"Unsupported corpus store schema version {row[0]}")
+    except Exception:
+        db.close()
+        raise
     return db
+
+
+def _upgrade_from_1(db) -> None:
+    """Add extractions.dependencies_json and widen the sentences.page_basis check.
+
+    SQLite cannot alter a CHECK, so the sentences table is rebuilt.
+    """
+    if "dependencies_json" not in {row[1] for row in db.execute("PRAGMA table_info(extractions)")}:
+        db.execute("ALTER TABLE extractions ADD COLUMN dependencies_json TEXT")
+    start = SCHEMA.index("CREATE TABLE IF NOT EXISTS sentences")
+    definition = SCHEMA[start:SCHEMA.index(");", start) + 2].replace(
+        "CREATE TABLE IF NOT EXISTS sentences", "CREATE TABLE sentences_v2")
+    db.execute("PRAGMA foreign_keys=OFF")
+    db.execute(definition)
+    db.execute("INSERT INTO sentences_v2 SELECT * FROM sentences")
+    db.execute("DROP TABLE sentences")
+    db.execute("ALTER TABLE sentences_v2 RENAME TO sentences")
+    db.execute("CREATE INDEX IF NOT EXISTS idx_sentences_node ON sentences(node_id)")
+    db.execute("UPDATE meta SET value=? WHERE key='schema_version'", (str(SCHEMA_VERSION),))
+    db.execute("PRAGMA foreign_keys=ON")
 
 
 def summary(db) -> dict:

@@ -1,8 +1,8 @@
 # Docling upgrade trial: report
 
-Status: **complete except held-out scoring**, 2026-11-29. Plan: `DOCLING_UPGRADE_TRIAL_PLAN_2026-11-29.md` (Proposed; trial approved by the owner on 2026-11-29). Task: T-fafdf33b-c2dd-442f-bcac-3763a60ecb74. Branch: `claude/docling-upgrade-trial`.
+Status: **complete except held-out scoring; improvements applied**, 2026-11-29. Plan: `DOCLING_UPGRADE_TRIAL_PLAN_2026-11-29.md` (Proposed; trial approved by the owner on 2026-11-29). Task: T-fafdf33b-c2dd-442f-bcac-3763a60ecb74. Branch: `claude/docling-upgrade-trial`.
 
-Both stages have run: the synthetic stage, and a real-source stage on six sources that the agent chose under the owner's instruction (2026-11-29: "Please do the test yourself, choose the ones it seem to you more representative"). Real sources were read locally only. Their stores, per-sentence differences and page images stay in the Git-ignored `data/docling-trial/` folder and the session scratchpad. This report keeps aggregate counts, labels and document hashes only, with no source text or titles. Held-out scoring (criterion 5) still waits for the phase 0 reference set. The recommendation is in "Section 8 criteria" below; it is not an adoption decision.
+Both stages have run: the synthetic stage, and a real-source stage on six sources that the agent chose under the owner's instruction (2026-11-29: "Please do the test yourself, choose the ones it seem to you more representative"). Real sources were read locally only. Their stores, per-sentence differences and page images stay in the Git-ignored `data/docling-trial/` folder and the session scratchpad. This report keeps aggregate counts, labels and document hashes only, with no source text or titles. Held-out scoring (criterion 5) still waits for the phase 0 reference set. The recommendation is in "Improvements applied, and the criteria after them" below; it is not an adoption decision.
 
 Arms: **pinned** Docling 2.82.0 in the project venv, and **candidate** Docling 2.150.1 in a separate venv outside every repository. Both use `source_ingest.pipeline.OPTIONS` unchanged. Input: the synthetic two-page PDF in `tests/fixtures/corpus_synthetic.py` (SHA-256 `6894f86a…bc870`).
 
@@ -168,18 +168,50 @@ Outside the sample, two structural regressions are known:
 | 5 Held-out scoring | **Not run**: no reference set yet. |
 | 6 Speed | **Met**: 1.02–1.10× overall. |
 
-**Recommendation (for the owner and lead; not adopted).** 2.150.1 gives clearly better sentence text on these sources. Do not adopt it yet, for three reasons:
-1. Fix the page attribution of page-crossing paragraphs in `corpus` first. For example, locate each provenance segment in the page's own text instead of trusting Docling's character spans. Then re-run 6C. This is the only measured regression that would affect citations.
-2. Pin the full resolved dependency set for extraction (Finding 2) before any version is used for new stores.
-3. Fold quotation marks and punctuation spacing in quote alignment, so existing claims made from 2.82.0 text still resolve exactly.
+The table above is the result before any change. The owner then asked for the three recommended improvements to be applied (2026-11-29: "Apply the improvements your excellent work suggests"). The next section reports them and the criteria after them.
 
-If the owner wants the better text sooner, plan section 8 already allows a mix: keep 2.82.0 for sources with reviewed claims and use the candidate for new sources, once the first two items are done.
+## Improvements applied, and the criteria after them
+
+1. **Page attribution of page-crossing paragraphs** (`corpus/sentences.py`, stage version 2). When a node's character spans overrun its text, the sentence stage shifts the page boundaries to undo the removed characters. It does so only when exactly one page assignment fits and each segment begins and ends with letters found in its page's own PDF text (`page_basis = charspan_repaired`). Otherwise it keeps the whole node range. Store schema version 2 allows the new basis, and version 1 stores are upgraded in place.
+2. **Full dependency pins** (`constraints-docling.txt`, applied by `requirements-docling.txt`). The file holds the 95-package closure of the pinned Docling, extras included, captured from the project environment. `corpus` records the installed closure with each conversion (`extractions.dependencies_json`) and refuses a real pinned conversion whose closure differs. `python -m corpus check-dependencies` reports any drift. The extraction ID formula is unchanged, because it is shared with `source_ingest`. Whether `source_ingest` should enforce or record the same pins is a coordination item for its maintainer (feedback record F-ARCH-3d6c1b0e-7a52-4f0e-9c8d-5b1f2e4a9c71).
+3. **Quote alignment across extractions** (`corpus/scorer.py`, version 2). After the exact and case-insensitive modes, a quote of at least 20 non-space characters is matched with quotation marks folded and whitespace ignored (`typographic`). The ambiguity check still applies.
+
+Re-measured on copies of the trial stores (`restructure` from the stored exports; no new conversion):
+
+| Measure | Before | After |
+|---|---|---|
+| Matched sentences with identical pages in both arms | 4,217 of 4,247 | **4,247 of 4,247** |
+| Sentences crossing a page, candidate S2 / S5 (pinned: 11 / 15) | 15 / 41 | **11 / 15** |
+| Spans repaired in the candidate arm (S2, S4, S5) | — | 5, 11, 31 sentences |
+| Spans repaired in the pinned arm | — | 0 (unchanged output) |
+| Synthetic fixture, candidate: sentences on two pages (pinned: 1) | 4 | **1** |
+| S1 held-out quotes aligned, pinned / candidate | 24 / 11 | **24 / 24** (13 by `typographic`) |
+| Same printed pages for those quotes in both arms | 11 of 11 aligned | **24 of 24** |
+
+Tests: 84 in the project venv, OK (5 skipped); with `PAIDEIA_DOCLING_CONVERT=1`, the 3 Docling tests pass, including a real conversion under the dependency check. In the candidate venv: 84, with the same single expected error from `source_ingest`'s version gate.
+
+| Criterion | After the improvements |
+|---|---|
+| 1 Offline proof | Met. |
+| 2 License and dependency review | Met for licenses; the vulnerability scan still needs approval. |
+| 3 Locators do not drop | **Met**: 24 of 24 resolve to the same pages. |
+| 4 Manual check | **Met**: text 19–0 for the candidate. Page-crossing attribution is now identical to the pinned version on all matched sentences. The S5 heading split remains (one heading). |
+| 5 Held-out scoring | Not run: no reference set yet. |
+| 6 Speed | Met. |
+
+**Recommendation (for the owner and lead; not adopted).** With these changes, 2.150.1 meets every criterion that could be measured, and its text is clearly better. Before adoption:
+- run held-out scoring (criterion 5) once the reference set exists;
+- capture and review the candidate's own constraints file;
+- coordinate the `source_ingest` version gate and pins with its maintainer.
+
+Adoption itself is the separate change in plan section 9 and needs owner approval.
 
 ## What is needed to continue
 
 1. The phase 0 reference set, for the held-out scoring criterion (5).
-2. Owner and lead decisions on the three items in the recommendation. Item 1 is a `corpus` change. Items 2 and 3 touch `source_ingest` and shared pinning, so they need coordination.
-3. Optional: approval to install `pip-audit` in the candidate venv.
+2. The `source_ingest` maintainer's answer on recording or enforcing the dependency pins (feedback record above).
+3. Owner approval for adoption under plan section 9, after item 1.
+4. Optional: approval to install `pip-audit` in the candidate venv.
 
 ## Cleanup when the trial ends
 

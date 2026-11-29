@@ -1,4 +1,4 @@
-"""Command line: ``python -m corpus {build,import-ingest,restructure,query,align,score,runs,summary,compare-extractions,time-conversion}``."""
+"""Command line: ``python -m corpus {build,import-ingest,restructure,query,align,score,runs,summary,compare-extractions,time-conversion,check-dependencies}``."""
 
 from __future__ import annotations
 
@@ -93,6 +93,10 @@ def parser() -> argparse.ArgumentParser:
     timing.add_argument("--runs", type=int, default=3)
     timing.add_argument("--docling-trial-version")
 
+    deps = sub.add_parser("check-dependencies",
+                          help="Compare installed Docling dependencies with constraints-docling.txt")
+    deps.add_argument("--constraints", type=Path, help="Constraints file (default: the repository's)")
+
     info = sub.add_parser("summary", help="Row counts per table")
     info.add_argument("--db", type=Path, required=True)
     return root
@@ -113,6 +117,15 @@ def main(argv=None):
                              zotero_item_key=args.zotero_item_key, source_manifest=args.source_manifest,
                              book_manifest=args.book_manifest, folio_plans=args.folio_plan, force=args.force,
                              docling_trial_version=args.docling_trial_version))
+        return
+    if args.command == "check-dependencies":
+        from . import convert
+        installed = convert.dependency_versions()
+        drift = convert.dependency_drift(installed, convert.pinned_dependencies(args.constraints or convert.CONSTRAINTS))
+        _print({"installed": len(installed), "matches": not drift,
+                "drift": {name: {"installed": found, "pinned": pinned} for name, (found, pinned) in drift.items()}})
+        if drift:
+            raise SystemExit(1)
         return
     if args.command == "time-conversion":
         from .convert import time_conversions
