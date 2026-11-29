@@ -1,6 +1,6 @@
 # Docling upgrade trial: report
 
-Status: **complete; Docling 2.154.0 adopted in `corpus`** (pending the `source_ingest` gate and the shared environment upgrade), 2026-11-29. Plan: `DOCLING_UPGRADE_TRIAL_PLAN_2026-11-29.md` (Proposed; trial approved by the owner on 2026-11-29). Task: T-fafdf33b-c2dd-442f-bcac-3763a60ecb74. Branch: `claude/docling-upgrade-trial`.
+Status: **complete; Docling 2.154.0 adopted** in `corpus`, `source_ingest` and the shared project venv, 2026-11-29. Plan: `DOCLING_UPGRADE_TRIAL_PLAN_2026-11-29.md` (Proposed; trial approved by the owner on 2026-11-29). Task: T-fafdf33b-c2dd-442f-bcac-3763a60ecb74. Branch: `claude/docling-upgrade-trial`.
 
 Both stages have run: the synthetic stage, and a real-source stage on six sources that the agent chose under the owner's instruction (2026-11-29: "Please do the test yourself, choose the ones it seem to you more representative"). Real sources were read locally only. Their stores, per-sentence differences and page images stay in the Git-ignored `data/docling-trial/` folder and the session scratchpad. This report keeps aggregate counts, labels and document hashes only, with no source text or titles. Held-out scoring (criterion 5) was run later the same day, once the reference set existed. The recommendation is in "Improvements applied, and the criteria after them" below; it is not an adoption decision.
 
@@ -324,7 +324,14 @@ Mapping 2.82.0 to 2.154.0 (`map-sentences`) places 14,047 of 14,196 sentences an
 
 Existing extractions keep their 2.82.0 IDs. New extractions get new IDs, and `map-sentences` links them.
 
-**Still needed** (feedback record F-ARCH-978c1b02-f1a0-479c-87a8-a4eb8b92dd21):
+**Completed by the `source_ingest` maintainer** (reply R-741fab6e-d193-4f60-a65c-3736fa1914cf; commits `3fd1a80`, `f4f42f7` on `codex/anki-evidence-plan`):
+- The gate reads the `docling==` pin from `requirements-docling.txt`. The constraints and requirements files on both branches are byte-identical.
+- The shared project venv was upgraded when nothing was using it. The sender checked it read-only: Docling 2.154.0, 104 packages, no drift, `pip check` clean.
+- A trial merge of the two branches has no conflicts. In the upgraded venv it passes 103 tests (4 skipped), including real conversions through both `corpus` and `source_ingest`.
+- `book_chapters` under `transformers` 5.24.1 gave byte-identical outputs on synthetic prompts. That is a compatibility smoke check, not output parity, so `transformers` stays at 4.57.6 until a frozen representative benchmark exists.
+- Drift refusal in `source_ingest` stays deferred. Its precondition (ingest from the constrained venv) is now met, and enabling it is the lead's decision.
+
+The original requests were:
 1. The `source_ingest` version gate, which still accepts only 2.82.0. It is that maintainer's change.
 2. One upgrade of the shared project environment (`pip install -r requirements-docling.txt`), after that gate change, so that ingest is not broken mid-work.
 3. The `book_chapters` check under `transformers` 5.x.

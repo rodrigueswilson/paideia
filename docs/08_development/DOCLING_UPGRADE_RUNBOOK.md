@@ -109,8 +109,10 @@ Update the trial's task record. Keep the run folder until the decision is made.
 - `docling==<candidate>` in `requirements-docling.txt`;
 - the reviewed `candidate-constraints.txt` as `constraints-docling.txt`;
 - `PINNED_DOCLING` in `corpus/convert.py`;
-- the version gate in `source_ingest.pipeline` (its maintainer's change);
+- nothing in `source_ingest`: its gate reads the `docling==` line of `requirements-docling.txt` (since `3fd1a80`), and `corpus` reads the constraints file;
 - updated test expectations, if any.
+
+Then upgrade the shared venv once, when no ingest or model run is using it: `pip install -r requirements-docling.txt`, then `pip check` and `python -m corpus check-dependencies`, which must report no drift. Upgrading over an older Docling has left `docling-slim`'s module files missing; `pip install --force-reinstall --no-deps docling-slim==<candidate>` restores them. Then run one real conversion (`PAIDEIA_DOCLING_CONVERT=1` tests).
 
 New extractions then get new IDs. Existing extractions stay valid and are kept beside the new ones; never delete them. After the new extraction of each PDF is built, map its sentences:
 
