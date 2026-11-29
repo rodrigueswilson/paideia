@@ -10,9 +10,10 @@ import sqlite3
 
 from source_ingest.pipeline import stable_id  # same content-addressed IDs as the ingest store
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 # Version 2 adds the 'charspan_repaired' page basis and extractions.dependencies_json.
-# A version 1 store is upgraded in place; its rows are kept unchanged.
+# Version 3 adds the sentence map between extractions (sentence_map, sentence_map_members).
+# Older stores are upgraded in place; their rows are kept unchanged.
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (
@@ -98,6 +99,28 @@ CREATE VIRTUAL TABLE IF NOT EXISTS sentence_fts USING fts5(
     sentence_id UNINDEXED, extraction_id UNINDEXED, text,
     tokenize='porter unicode61 remove_diacritics 2'
 );
+CREATE TABLE IF NOT EXISTS sentence_map (           -- corpus.crosswalk: sentences of one extraction in another
+    from_extraction_id TEXT NOT NULL,          -- may live in another store, so no foreign key
+    to_extraction_id TEXT NOT NULL,
+    group_no INTEGER NOT NULL,                 -- reading-order position of the group
+    relation TEXT NOT NULL CHECK(relation IN ('identical','typographic','split','merged','regrouped',
+                                              'edited','removed','added')),
+    from_ids_json TEXT NOT NULL,
+    to_ids_json TEXT NOT NULL,
+    pages_agree INTEGER CHECK(pages_agree IN (0,1)),
+    needs_review INTEGER NOT NULL CHECK(needs_review IN (0,1)),
+    run_id TEXT NOT NULL,
+    PRIMARY KEY(from_extraction_id, to_extraction_id, group_no)
+);
+CREATE TABLE IF NOT EXISTS sentence_map_members (
+    from_extraction_id TEXT NOT NULL,
+    to_extraction_id TEXT NOT NULL,
+    side TEXT NOT NULL CHECK(side IN ('from','to')),
+    sentence_id TEXT NOT NULL,
+    group_no INTEGER NOT NULL,
+    PRIMARY KEY(from_extraction_id, to_extraction_id, side, sentence_id)
+);
+CREATE INDEX IF NOT EXISTS idx_sentence_map_members ON sentence_map_members(sentence_id);
 CREATE TABLE IF NOT EXISTS runs (
     run_id TEXT PRIMARY KEY,
     stage TEXT NOT NULL,
@@ -146,6 +169,8 @@ def connect(path) -> sqlite3.Connection:
                 db.execute("INSERT INTO meta VALUES ('schema_version', ?)", (str(SCHEMA_VERSION),))
             elif int(row[0]) == 1:
                 _upgrade_from_1(db)
+            elif int(row[0]) == 2:  # version 3 only adds tables, which the schema script created
+                db.execute("UPDATE meta SET value=? WHERE key='schema_version'", (str(SCHEMA_VERSION),))
             elif int(row[0]) != SCHEMA_VERSION:
                 raise ValueError(f"Unsupported corpus store schema version {row[0]}")
     except Exception:

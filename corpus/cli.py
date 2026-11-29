@@ -1,4 +1,4 @@
-"""Command line: ``python -m corpus {build,import-ingest,restructure,query,align,score,runs,summary,compare-extractions,time-conversion,check-dependencies,upgrade-trial,upgrade-trial-tally}``."""
+"""Command line: ``python -m corpus {build,import-ingest,restructure,query,align,score,runs,summary,compare-extractions,time-conversion,check-dependencies,upgrade-trial,upgrade-trial-tally,map-sentences,follow-sentence}``."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from pathlib import Path
 import sys
 
 from . import build as builder
-from . import scorer, search
+from . import crosswalk, scorer, search
 from .runner import history
 from .store import connect, now, summary
 
@@ -113,6 +113,18 @@ def parser() -> argparse.ArgumentParser:
     marks = sub.add_parser("upgrade-trial-tally", help="Count the decisions in a filled-in manual-check file")
     marks.add_argument("--manual-check", type=Path, required=True)
 
+    mapping = sub.add_parser("map-sentences", help="Map sentences of an earlier extraction to a newer one")
+    mapping.add_argument("--db", type=Path, required=True, help="Store holding the newer extraction; the map is written here")
+    mapping.add_argument("--from-db", type=Path, help="Store holding the earlier extraction (read only; default --db)")
+    mapping.add_argument("--from-extraction", help="Earlier extraction (default: pair by document)")
+    mapping.add_argument("--to-extraction", help="Newer extraction (default: pair by document)")
+    mapping.add_argument("--force", action="store_true")
+
+    follow = sub.add_parser("follow-sentence", help="Where a sentence of an earlier extraction went")
+    follow.add_argument("--db", type=Path, required=True)
+    follow.add_argument("--sentence-id", required=True)
+    follow.add_argument("--to-extraction", required=True)
+
     info = sub.add_parser("summary", help="Row counts per table")
     info.add_argument("--db", type=Path, required=True)
     return root
@@ -122,6 +134,43 @@ def _existing(path: Path) -> Path:
     if not path.is_file():
         raise SystemExit("No corpus store at the given --db path")
     return path
+
+
+def _with_sentences(db) -> dict[str, list[str]]:
+    found = {}
+    for document_id, extraction_id in db.execute(
+            """SELECT DISTINCT e.document_id, e.extraction_id FROM extractions e
+               JOIN sentences s USING(extraction_id) ORDER BY e.document_id, e.extraction_id"""):
+        found.setdefault(document_id, []).append(extraction_id)
+    return found
+
+
+def _map_sentences(db, args) -> list[dict]:
+    import sqlite3
+
+    source = sqlite3.connect(f"file:{_existing(args.from_db).resolve().as_posix()}?mode=ro", uri=True)         if args.from_db else None
+    try:
+        if args.from_extraction or args.to_extraction:
+            if not (args.from_extraction and args.to_extraction):
+                raise SystemExit("Give both --from-extraction and --to-extraction, or neither")
+            pairs = [(args.from_extraction, args.to_extraction)]
+        else:
+            if source is None:
+                raise SystemExit("Pairing by document needs --from-db; within one store, name both extractions")
+            old, new = _with_sentences(source), _with_sentences(db)
+            shared = sorted(set(old) & set(new))
+            if any(len(old[d]) != 1 or len(new[d]) != 1 for d in shared):
+                raise SystemExit("A document has several extractions; name both extractions")
+            pairs = [(old[d][0], new[d][0]) for d in shared]
+        results = []
+        for from_id, to_id in pairs:
+            result = crosswalk.build_map(db, from_id, to_id, from_db=source, force=args.force)
+            results.append({key: result[key] for key in ("from_extraction_id", "to_extraction_id", "status", "run_id")}
+                           | result["summary"])
+        return results
+    finally:
+        if source is not None:
+            source.close()
 
 
 def main(argv=None):
@@ -223,6 +272,10 @@ def main(argv=None):
             _print([{key: row[key] for key in ("run_id", "stage", "subject", "status", "input_hash", "method_hash",
                                                "started_at", "duration_ms", "output_hash", "summary_json")}
                     for row in history(db, args.subject)])
+        elif args.command == "map-sentences":
+            _print(_map_sentences(db, args))
+        elif args.command == "follow-sentence":
+            _print(crosswalk.follow(db, args.sentence_id, args.to_extraction))
         elif args.command == "summary":
             _print(summary(db))
     finally:

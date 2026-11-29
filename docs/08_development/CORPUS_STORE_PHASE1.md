@@ -13,6 +13,7 @@ The package `corpus/` keeps one SQLite file per corpus. It stores Docling's docu
 | `pages` | Rows from `source_ingest.page_map`: physical page, whole-book page, printed label and its source (`parent_pdf_label`, `attachment_pdf_label`, `manifest_offset`, `unavailable`), parent document, reviewed folio and folio review ID, page size, pypdf text and its hash |
 | `nodes` | One row per Docling item from `iterate_items(with_groups=True)`: `parent_id`, `ordinal` (reading order), `depth`, `kind`, `label`, `content_layer`, `is_furniture` (page headers and footers), `heading_level`, `heading_path`, verbatim `text`, `page_first`, `page_last`, every provenance page (`pages_json`) and every box with its page and character span (`boxes_json`). Items the reading-order walk does not reach are kept with `in_reading_order = 0`. |
 | `sentences` | Normalized sentence text, start node and `char_start`, end node and `char_end` (offsets into the verbatim `nodes.text`), every node covered, pages, `page_basis` (`charspan`, `charspan_repaired`, `node_range`, `none`), `crosses_page`, `crosses_node` |
+| `sentence_map`, `sentence_map_members` | Schema 3. Where each sentence of an earlier extraction of a PDF went in a newer one (`corpus.crosswalk`): groups in reading order with a relation (`identical`, `typographic`, `split`, `merged`, `regrouped`, `edited`, `removed`, `added`), whether pages agree, a review flag and the `map` run that wrote them. The earlier extraction may live in another store. |
 | `sentence_fts` | FTS5 index over sentence text (`porter unicode61 remove_diacritics 2`) |
 | `runs` | Stage, subject, input hash, method hash, model ID (always empty in phase 1), parameters, status, timings, output hash, summary, error |
 
@@ -45,11 +46,15 @@ python -m corpus summary --db data/corpus.sqlite
 python -m corpus check-dependencies [--write <new constraints file>]
 python -m corpus upgrade-trial --sources data/docling-trial/sources.json --out data/docling-trial/run-<version> --candidate-python <venv python> --candidate-version <version>
 python -m corpus upgrade-trial-tally --manual-check <run>/private/manual-check.json
+python -m corpus map-sentences --db data/corpus.sqlite (--from-extraction OLD --to-extraction NEW | --from-db <earlier store>) [--force]
+python -m corpus follow-sentence --db data/corpus.sqlite --sentence-id OLD_SENTENCE --to-extraction NEW
 ```
 
 `import-ingest` opens the ingest store read-only and needs neither the PDF, Zotero nor Docling. It works for extractions ingested since `source_ingest` began saving exports (`docling_exports`, commit `33070eb`). It checks the export's hash and that the extraction ID follows the shared formula.
 
 `build` converts with `source_ingest.pipeline.docling_converter` and its `OPTIONS` (no OCR, no remote services, no external plugins; Hugging Face offline). It refuses any Docling version other than 2.82.0, and it refuses to convert when any installed package in Docling's dependency closure (extras included) differs from `constraints-docling.txt`, because the extraction ID names only the Docling version and settings. `python -m corpus check-dependencies` lists any drift, and `--write` saves the installed set as a new constraints file (it never overwrites one). Upgrades follow `DOCLING_UPGRADE_RUNBOOK.md`; `upgrade-trial` runs its automated steps. `requirements-docling.txt` applies the constraints file. It was captured on Windows with Python 3.12; another platform whose closure differs needs its own reviewed capture. With `--source-manifest`, the PDF must match the intake record's hash. An imported JSON is recorded as `imported_json` with no Docling version, because its settings cannot be verified.
+
+`map-sentences` is for Docling upgrades (runbook step 7). It never changes or deletes the earlier extraction and opens `--from-db` read only. On the trial textbook (11 chapters), mapping 2.82.0 to 2.150.1 placed 14,047 of 14,196 sentences, flagged 240 groups for review, and sent every aligned reference anchor to the sentences the anchor finds directly in 2.150.1 (62 of 62).
 
 Query text is never passed to FTS5 as syntax. Only word tokens are kept, each is quoted, and they are joined with AND (or OR with `--any`). Results are ordered by BM25 and include the heading path and pages.
 

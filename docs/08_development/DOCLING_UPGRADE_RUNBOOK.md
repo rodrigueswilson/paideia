@@ -112,7 +112,14 @@ Update the trial's task record. Keep the run folder until the decision is made.
 - the version gate in `source_ingest.pipeline` (its maintainer's change);
 - updated test expectations, if any.
 
-New extractions then get new IDs. Existing extractions stay valid and can be kept beside the new ones. Claims linked to old sentence IDs need re-linking through their quotes (`corpus align`).
+New extractions then get new IDs. Existing extractions stay valid and are kept beside the new ones; never delete them. After the new extraction of each PDF is built, map its sentences:
+
+```powershell
+python -m corpus map-sentences --db <store> --from-extraction <old> --to-extraction <new>
+python -m corpus map-sentences --db <new store> --from-db <old store>   # one extraction per document in each
+```
+
+The map pairs sentences in reading order (`identical`, `typographic`, `split`, `merged`, `regrouped`). It marks `edited`, `removed`, `added` and any group whose pages differ as needing review. The earlier store is opened read only. `python -m corpus follow-sentence --db <store> --sentence-id <old> --to-extraction <new>` shows where an old sentence went. Review the flagged groups before records that hold sentence IDs are moved. Records that hold a quote can also be re-linked through it (`corpus align`).
 
 **If the candidate is not adopted,** or once adoption is complete, delete:
 - the candidate venv;
