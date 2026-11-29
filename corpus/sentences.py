@@ -28,7 +28,7 @@ from . import text as textrules
 from .store import stable_id
 
 STAGE = "sentences"
-VERSION = "2"
+VERSION = "3"
 DEFAULT_PARAMS = {
     "prose_labels": ["text", "paragraph", "list_item", "caption", "footnote"],
     "continuable_labels": ["text", "paragraph"],
@@ -37,6 +37,7 @@ DEFAULT_PARAMS = {
     "space_wraps": True,
     "max_removed_per_join": 3,
     "probe_letters": 24,
+    "join_across_running_heads": True,
 }
 JOINT = "\n"
 
@@ -135,8 +136,19 @@ def _segment_pages(node, start: int, end: int, page_letters=None, params=None) -
     return (list(dict.fromkeys(hit)), basis) if hit else (pages, "node_range")
 
 
-def _can_continue(previous, node) -> bool:
-    if previous["page_last"] is None or node["page_first"] is None or node["page_first"] <= previous["page_last"]:
+def _can_continue(previous, node, after_furniture: bool = False) -> bool:
+    """Whether ``node`` continues the paragraph that ``previous`` leaves open.
+
+    Normally ``node`` must start on a later page. The one same-page case: ``previous``
+    already runs onto that page and only page furniture (running heads, folios) lies
+    between the two, as when Docling 2.154.0 ends a page-crossing paragraph at the
+    new page's running head.
+    """
+    if previous["page_last"] is None or node["page_first"] is None:
+        return False
+    same_page_break = (after_furniture and node["page_first"] == previous["page_last"]
+                       and previous["page_first"] is not None and previous["page_first"] < previous["page_last"])
+    if node["page_first"] <= previous["page_last"] and not same_page_break:
         return False
     tail = previous["text"].rstrip()
     return textrules.ends_open(tail) and (textrules.starts_continuation(node["text"]) or tail.endswith("-"))
@@ -146,13 +158,17 @@ def chains(nodes, params) -> list[list]:
     """Group reading-order nodes into runs of text that belong to one paragraph."""
     prose, continuable = set(params["prose_labels"]), set(params["continuable_labels"])
     interrupting = set(params["interrupting_labels"])
-    result, open_chain = [], None
+    result, open_chain, after_furniture = [], None, False
     for node in nodes:
-        if node["is_furniture"] or node["kind"] in ("picture", "table", "group"):
+        if node["is_furniture"]:
+            after_furniture = True
             continue
+        if node["kind"] in ("picture", "table", "group"):
+            continue
+        skipped_furniture, after_furniture = after_furniture and params["join_across_running_heads"], False
         label = node["label"]
         if node["kind"] == "text" and label in continuable and node["text"].strip():
-            if open_chain and _can_continue(open_chain[-1], node):
+            if open_chain and _can_continue(open_chain[-1], node, skipped_furniture):
                 open_chain.append(node)
             else:
                 open_chain = [node]

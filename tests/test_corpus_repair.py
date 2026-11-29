@@ -171,5 +171,38 @@ class ScoreRunReuseTest(unittest.TestCase):
                                         "reproduces_stored_metrics": True})
 
 
+
+class RunningHeadJoinTest(unittest.TestCase):
+    """Docling 2.154.0 may end a page-crossing paragraph at the new page's running head."""
+
+    @staticmethod
+    def node(text, first, last, furniture=False):
+        return {"is_furniture": int(furniture), "kind": "text", "label": "page_header" if furniture else "text",
+                "text": text, "page_first": first, "page_last": last}
+
+    def chain_texts(self, nodes, **params):
+        return [[n["text"] for n in chain] for chain in sentences.chains(nodes, {**sentences.DEFAULT_PARAMS, **params})]
+
+    def test_joins_across_furniture_on_the_same_page(self):
+        nodes = [self.node("Structures that would give rise to simi-", 5, 6), self.node("34", 6, 6, furniture=True),
+                 self.node("lar forms of myth.", 6, 6)]
+        self.assertEqual(self.chain_texts(nodes), [["Structures that would give rise to simi-", "lar forms of myth."]])
+        self.assertEqual(len(self.chain_texts(nodes, join_across_running_heads=False)), 2)
+
+    def test_needs_a_paragraph_already_crossing_the_page(self):
+        nodes = [self.node("A paragraph on one page ends with", 6, 6), self.node("34", 6, 6, furniture=True),
+                 self.node("words on the same page.", 6, 6)]
+        self.assertEqual(len(self.chain_texts(nodes)), 2)
+
+    def test_needs_furniture_between(self):
+        nodes = [self.node("Structures that would give rise to simi-", 5, 6), self.node("lar forms of myth.", 6, 6)]
+        self.assertEqual(len(self.chain_texts(nodes)), 2)
+
+    def test_needs_an_open_ending(self):
+        nodes = [self.node("A complete sentence that crosses the page.", 5, 6), self.node("34", 6, 6, furniture=True),
+                 self.node("lower case start here.", 6, 6)]
+        self.assertEqual(len(self.chain_texts(nodes)), 2)
+
+
 if __name__ == "__main__":
     unittest.main()
