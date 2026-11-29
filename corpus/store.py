@@ -10,9 +10,10 @@ import sqlite3
 
 from source_ingest.pipeline import stable_id  # same content-addressed IDs as the ingest store
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 # Version 2 adds the 'charspan_repaired' page basis and extractions.dependencies_json.
 # Version 3 adds the sentence map between extractions (sentence_map, sentence_map_members).
+# Version 4 adds phase 2 claim candidates (candidates, candidate_checks, model_calls).
 # Older stores are upgraded in place; their rows are kept unchanged.
 
 SCHEMA = """
@@ -127,7 +128,7 @@ CREATE TABLE IF NOT EXISTS runs (
     subject TEXT NOT NULL,                     -- what the stage ran on, e.g. an extraction ID
     input_hash TEXT NOT NULL,
     method_hash TEXT NOT NULL,
-    model_id TEXT,                             -- always NULL in phase 1
+    model_id TEXT,                             -- model of a model-backed stage (phase 2); NULL otherwise
     params_json TEXT NOT NULL,
     status TEXT NOT NULL CHECK(status IN ('running','complete','failed')),
     started_at TEXT NOT NULL,
@@ -138,6 +139,41 @@ CREATE TABLE IF NOT EXISTS runs (
     error TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_runs_key ON runs(stage, subject, input_hash, method_hash, status);
+CREATE TABLE IF NOT EXISTS candidates (          -- phase 2: drafted claims; never approved or published here
+    candidate_id TEXT PRIMARY KEY,
+    run_id TEXT NOT NULL,                      -- the 'candidates' run that wrote the row
+    extraction_id TEXT NOT NULL REFERENCES extractions(extraction_id),
+    node_id TEXT NOT NULL REFERENCES nodes(node_id),   -- the paragraph unit (start node of its sentences)
+    ordinal INTEGER NOT NULL,                  -- order within the run
+    claim TEXT NOT NULL,
+    status TEXT NOT NULL CHECK(status IN ('aligned','rejected')),
+    reject_reason TEXT,                        -- why code rejected the claim (no aligned span, unknown sentence...)
+    sentence_ids_json TEXT NOT NULL,           -- supporting sentences, in reading order
+    spans_json TEXT NOT NULL,                  -- [{sentence_id, quote, start, end, mode}] offsets into sentences.text
+    attribution_json TEXT NOT NULL,            -- {"type": "own"|"reported", "citations": [...]}
+    qualifier_flags_json TEXT NOT NULL,        -- cues in the spans missing from the claim (proposal 4.4)
+    attribution_flags_json TEXT NOT NULL,      -- attribution rule findings (proposal 4.4)
+    trace_json TEXT NOT NULL,                  -- the select / disambiguate step output for the source sentence(s)
+    context_flags_json TEXT NOT NULL DEFAULT '[]',  -- the claim does not stand alone (pronoun or connective opener)
+    UNIQUE(run_id, ordinal)
+);
+CREATE INDEX IF NOT EXISTS idx_candidates_run ON candidates(run_id, status);
+CREATE TABLE IF NOT EXISTS candidate_checks (    -- independent checks; scores sort the queue and approve nothing
+    candidate_id TEXT NOT NULL REFERENCES candidates(candidate_id),
+    check_name TEXT NOT NULL,                  -- e.g. 'support'
+    run_id TEXT NOT NULL,
+    model_id TEXT NOT NULL,
+    score REAL NOT NULL,
+    detail_json TEXT NOT NULL,
+    PRIMARY KEY(candidate_id, check_name, run_id)
+);
+CREATE TABLE IF NOT EXISTS model_calls (         -- cache of deterministic local model calls, by request hash
+    request_sha256 TEXT PRIMARY KEY,
+    model_id TEXT NOT NULL,
+    response_json TEXT NOT NULL,
+    duration_ms INTEGER,
+    created_at TEXT NOT NULL
+);
 """
 
 
@@ -169,10 +205,13 @@ def connect(path) -> sqlite3.Connection:
                 db.execute("INSERT INTO meta VALUES ('schema_version', ?)", (str(SCHEMA_VERSION),))
             elif int(row[0]) == 1:
                 _upgrade_from_1(db)
-            elif int(row[0]) == 2:  # version 3 only adds tables, which the schema script created
+            elif int(row[0]) in (2, 3):  # versions 3 and 4 only add tables, which the schema script created
                 db.execute("UPDATE meta SET value=? WHERE key='schema_version'", (str(SCHEMA_VERSION),))
             elif int(row[0]) != SCHEMA_VERSION:
                 raise ValueError(f"Unsupported corpus store schema version {row[0]}")
+            # stores created by earlier phase 2 development builds lack this column
+            if "context_flags_json" not in {r[1] for r in db.execute("PRAGMA table_info(candidates)")}:
+                db.execute("ALTER TABLE candidates ADD COLUMN context_flags_json TEXT NOT NULL DEFAULT '[]'")
     except Exception:
         db.close()
         raise
@@ -201,7 +240,8 @@ def _upgrade_from_1(db) -> None:
 
 def summary(db) -> dict:
     return {name: db.execute(f"SELECT COUNT(*) FROM {name}").fetchone()[0]
-            for name in ("documents", "extractions", "pages", "nodes", "sentences", "runs")}
+            for name in ("documents", "extractions", "pages", "nodes", "sentences", "runs", "candidates",
+                         "candidate_checks")}
 
 
 __all__ = ["connect", "stable_id", "hash_value", "canonical", "now", "summary", "SCHEMA_VERSION"]

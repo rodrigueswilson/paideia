@@ -1,4 +1,4 @@
-"""Command line: ``python -m corpus {build,import-ingest,restructure,query,align,score,runs,summary,compare-extractions,time-conversion,check-dependencies,upgrade-trial,upgrade-trial-tally,map-sentences,follow-sentence}``."""
+"""Command line: ``python -m corpus {build,import-ingest,restructure,query,align,score,runs,summary,compare-extractions,time-conversion,check-dependencies,upgrade-trial,upgrade-trial-tally,map-sentences,follow-sentence,candidates,support,export-candidates,paragraphs}``."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ def _print(value):
 
 
 def parser() -> argparse.ArgumentParser:
-    root = argparse.ArgumentParser(prog="python -m corpus", description="Phase 1 corpus store (model-free)")
+    root = argparse.ArgumentParser(prog="python -m corpus", description="Corpus store: phase 1 structure and scorer; phase 2 candidates")
     sub = root.add_subparsers(dest="command", required=True)
 
     run = sub.add_parser("build", help="Build or refresh the store for one PDF")
@@ -73,6 +73,7 @@ def parser() -> argparse.ArgumentParser:
     score.add_argument("--db", type=Path, help="Corpus store holding the sentences (unless inline)")
     score.add_argument("--extraction")
     score.add_argument("--split", help="Score only reference items of this split, e.g. held_out")
+    score.add_argument("--kind", help="Score only reference items of this kind, e.g. paragraph_claim")
     score.add_argument("--min-claim-similarity", type=float, default=scorer.DEFAULT_PARAMS["min_claim_similarity"])
     score.add_argument("--record", action="store_true", help="Record the result as a run in --db")
     score.add_argument("--metrics-only", action="store_true")
@@ -124,6 +125,36 @@ def parser() -> argparse.ArgumentParser:
     follow.add_argument("--db", type=Path, required=True)
     follow.add_argument("--sentence-id", required=True)
     follow.add_argument("--to-extraction", required=True)
+
+    draft = sub.add_parser("candidates", help="Phase 2: span-first claim candidates through a local model")
+    draft.add_argument("--db", type=Path, required=True)
+    draft.add_argument("--extraction", help="Extraction ID (or give --nodes as {extraction: [node IDs]})")
+    draft.add_argument("--model", required=True, help="Local Ollama model name, e.g. qwen3:14b")
+    draft.add_argument("--ollama-host", default="http://127.0.0.1:11434", help="Loopback only")
+    draft.add_argument("--nodes", type=Path,
+                       help="JSON list of paragraph node IDs, or {extraction ID: [node IDs]} (default: every paragraph)")
+    draft.add_argument("--think", choices=("off", "on", "default"), default="off")
+    draft.add_argument("--num-ctx", type=int, default=8192)
+    draft.add_argument("--force", action="store_true")
+
+    check = sub.add_parser("support", help="Phase 2: independent support scores for a candidates run")
+    check.add_argument("--db", type=Path, required=True)
+    check.add_argument("--candidates-run", required=True, action="append", help="Repeatable")
+    check.add_argument("--checker", default="minicheck", choices=("minicheck",))
+    check.add_argument("--device", help="cpu or cuda (default: cuda when available)")
+    check.add_argument("--force", action="store_true")
+
+    out = sub.add_parser("export-candidates",
+                         help="Write a candidates run in the paideia.corpus.candidates/1 schema, in queue order")
+    out.add_argument("--db", type=Path, required=True)
+    out.add_argument("--candidates-run", required=True, action="append", help="Repeatable; runs are concatenated")
+    out.add_argument("--support-run", action="append", default=[], help="Repeatable")
+    out.add_argument("--out", type=Path, required=True)
+
+    units = sub.add_parser("paragraphs", help="Count, or list the IDs of, the paragraph units of an extraction")
+    units.add_argument("--db", type=Path, required=True)
+    units.add_argument("--extraction", required=True)
+    units.add_argument("--ids", action="store_true")
 
     info = sub.add_parser("summary", help="Row counts per table")
     info.add_argument("--db", type=Path, required=True)
@@ -236,14 +267,14 @@ def main(argv=None):
         db = connect(_existing(args.db)) if args.db else None
         try:
             result = scorer.run_score(args.reference, args.candidates, db=db, extraction_id=args.extraction,
-                                      split=args.split, record=args.record,
+                                      split=args.split, record=args.record, kind=args.kind,
                                       params={"min_claim_similarity": args.min_claim_similarity})
         finally:
             if db is not None:
                 db.close()
         if args.metrics_only:
             result = {key: result[key] for key in ("reference_sha256", "candidates_sha256", "sentences_sha256",
-                                                   "split", "metrics") + (("run",) if "run" in result else ())}
+                                                   "split", "kind", "metrics", "run") if key in result}
         _print(result)
         return
     db = connect(_existing(args.db))
@@ -278,5 +309,46 @@ def main(argv=None):
             _print(crosswalk.follow(db, args.sentence_id, args.to_extraction))
         elif args.command == "summary":
             _print(summary(db))
+        elif args.command == "candidates":
+            from . import candidates
+            from .models import OllamaModel
+            think = {"off": False, "on": True, "default": None}[args.think]
+            model = OllamaModel(args.model, host=args.ollama_host, think=think, options={"num_ctx": args.num_ctx})
+            nodes = json.loads(args.nodes.read_text(encoding="utf-8")) if args.nodes else None
+            if isinstance(nodes, dict):
+                jobs = list(nodes.items())
+            elif args.extraction:
+                jobs = [(args.extraction, nodes)]
+            else:
+                raise SystemExit("Give --extraction, or --nodes as {extraction ID: [node IDs]}")
+            out = []
+            for extraction_id, node_ids in jobs:
+                result = candidates.run(db, model, extraction_id, node_ids, force=args.force)
+                out.append({key: result[key] for key in ("stage", "status", "run_id")}
+                           | {"extraction_id": extraction_id, "model_id": model.model_id} | result["summary"])
+                print(f"{extraction_id[:12]} {result['status']} {result['summary'].get('aligned')}", file=sys.stderr)
+            _print(out)
+        elif args.command == "support":
+            from . import support
+            checker = support.MiniCheck(device=args.device)
+            out = []
+            for run_id in args.candidates_run:
+                result = support.run(db, checker, run_id, force=args.force)
+                out.append({key: result[key] for key in ("stage", "status", "run_id")}
+                           | {"candidates_run": run_id, "model_id": checker.model_id} | result["summary"])
+            _print(out)
+        elif args.command == "export-candidates":
+            from . import candidates
+            if args.out.exists():
+                raise SystemExit("The --out file already exists; choose a new path")
+            data = candidates.export_many(db, args.candidates_run, args.support_run)
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            args.out.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+            _print({"written": len(data["candidates"]), "model_id": data["model_id"]})
+        elif args.command == "paragraphs":
+            from . import candidates
+            found = candidates.paragraph_units(db, args.extraction)
+            _print([unit["node_id"] for unit in found] if args.ids else
+                   {"paragraphs": len(found), "sentences": sum(len(unit["sentences"]) for unit in found)})
     finally:
         db.close()
