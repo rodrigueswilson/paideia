@@ -1,6 +1,6 @@
 # Docling upgrade trial: report
 
-Status: **complete, including held-out scoring; improvements applied**, 2026-11-29. Plan: `DOCLING_UPGRADE_TRIAL_PLAN_2026-11-29.md` (Proposed; trial approved by the owner on 2026-11-29). Task: T-fafdf33b-c2dd-442f-bcac-3763a60ecb74. Branch: `claude/docling-upgrade-trial`.
+Status: **complete; Docling 2.154.0 adopted in `corpus`** (pending the `source_ingest` gate and the shared environment upgrade), 2026-11-29. Plan: `DOCLING_UPGRADE_TRIAL_PLAN_2026-11-29.md` (Proposed; trial approved by the owner on 2026-11-29). Task: T-fafdf33b-c2dd-442f-bcac-3763a60ecb74. Branch: `claude/docling-upgrade-trial`.
 
 Both stages have run: the synthetic stage, and a real-source stage on six sources that the agent chose under the owner's instruction (2026-11-29: "Please do the test yourself, choose the ones it seem to you more representative"). Real sources were read locally only. Their stores, per-sentence differences and page images stay in the Git-ignored `data/docling-trial/` folder and the session scratchpad. This report keeps aggregate counts, labels and document hashes only, with no source text or titles. Held-out scoring (criterion 5) was run later the same day, once the reference set existed. The recommendation is in "Improvements applied, and the criteria after them" below; it is not an adoption decision.
 
@@ -284,11 +284,56 @@ These numbers measure the scoring setup more than the phase 0 methods:
 
 The pairing threshold was not changed, because tuning it on held-out items would contaminate them. Phase 1 candidates will quote corpus sentences directly, so the alignment losses do not carry over. The threshold should be reviewed on the tuning split, which has no candidate runs yet.
 
+## Follow-up trial and adoption: 2.154.0
+
+The owner then set aside the 14-day rule of decision 2 (2026-11-29: "If the two versions are not very different, I would risk having the most recent, ignoring the 14-day rule") and approved adoption on that condition ("Go ahead and adopt it when the trial passes"). Decisions 1 and 2 are superseded by this section.
+
+**Candidate:** 2.154.0, the newest release (published 2026-11-26). Three environments were tried with `upgrade-trial` on the same six sources:
+
+| Environment | Network | Matched sentences, same pages | Claim quotes, same pages | Packages |
+|---|---|---|---|---|
+| Standard install | 0 | 4,238 of 4,238 | 24 of 24 | 108 |
+| Project's `transformers` stack held (4.57.6, `huggingface-hub` 0.36.2, `tokenizers` 0.22.2, `pillow` 12.3.0) | 0 | 4,240 of 4,240 | 24 of 24 | 104 |
+| **Adopted:** as above, with `pillow` 13.0.0 | 0 | **4,239 of 4,239** | **24 of 24** | 104 |
+
+**Text compared with 2.150.1.** The sentence map compared the two builds directly. About 4,400 sentences are identical, and 10 groups differ:
+- 6 reference-list sentences are better in 2.154.0: the page-range dash is kept, where 2.150.1 dropped it ("125143");
+- in one source, 2 paragraphs that cross a page were cut at the new page's running head (the other 2 groups are their pieces).
+
+The sentence stage (version 3) now rejoins such pieces. Rerun from the stored exports, that source matches 2.150.1 exactly, pages included, and no 2.82.0 or 2.150.1 output changes.
+
+**Held-out scoring.** The 11-chapter build with 2.154.0 gives the same results as 2.150.1:
+- 15 of 15 held-out anchors aligned and 48 of 50 tuning anchors, all on their expected pages;
+- 34 of 35 items with the same outcome as 2.82.0.
+
+Mapping 2.82.0 to 2.154.0 (`map-sentences`) places 14,047 of 14,196 sentences and flags 247 groups for review. All 62 aligned anchors follow the map to the sentences they find directly.
+
+**Why the adopted environment differs from the standard install.** The standard install moves `transformers` from 4.57.6 to 5.24.1 and `huggingface-hub` from 0.36 to 2.5. Both are shared with `book_chapters`, which loads local language models through `transformers`. Docling 2.154.0 accepts the project's current versions, so they were held.
+- Against the standard install, that environment changes box coordinates by less than a thousandth of a point. In one reference list it splits two references that every other build merges.
+- The audit (`pip-audit`, which sends package names and versions only) then found known advisories in two held packages that are already installed in the project environment today:
+  - `pillow` 12.3.0: 42 advisories, all fixed in 13.0.0;
+  - `transformers` 4.57.6: 9 advisories, fixed only in 5.x.
+- `pillow` was moved to 13.0.0, which Docling accepts and `book_chapters` does not import. With it, one reference-list entry is split partway, and one ISSN line on a title page is labelled text instead of page header. No body text changed.
+- `transformers` stays at 4.57.6 until the `book_chapters` maintainer has checked those modules under 5.x. The adopted closure's only other advisory is in the environment's own `pip`, which is not part of the closure.
+
+**Adoption (this branch):**
+- `constraints-docling.txt`: the adopted 104-package closure, with a review note;
+- `requirements-docling.txt`: `docling==2.154.0`;
+- `corpus` reads the pinned version from the constraints file, which is now the only place it is written, and a test checks that the requirements file names the same version;
+- in the adopted environment, `check-dependencies` reports no drift and the real-conversion tests pass.
+
+Existing extractions keep their 2.82.0 IDs. New extractions get new IDs, and `map-sentences` links them.
+
+**Still needed** (feedback record F-ARCH-978c1b02-f1a0-479c-87a8-a4eb8b92dd21):
+1. The `source_ingest` version gate, which still accepts only 2.82.0. It is that maintainer's change.
+2. One upgrade of the shared project environment (`pip install -r requirements-docling.txt`), after that gate change, so that ingest is not broken mid-work.
+3. The `book_chapters` check under `transformers` 5.x.
+
 ## What is needed to continue
 
-1. The next trial after 2026-12-10 (decision 2). The reference set now exists, so adoption no longer needs the fallback in decision 2.
+1. The three items in "Follow-up trial and adoption: 2.154.0". The next scheduled trial (decision 2) is superseded.
 2. The lead's decision-log entries (decision 7). The `source_ingest` maintainer has replied to F-ARCH-3d6c1b0e (reply R-2d6d4edb-b040-4c11-81dc-34d6548e9ca9), with draft entries.
-3. A sentence mapping table across extractions, approved by the owner on 2026-11-29. Adoption would then not lose links held by sentence ID.
+3. The sentence map (`map-sentences`, approved by the owner on 2026-11-29) is built; apply it to each store when its sources are re-extracted with 2.154.0.
 4. Candidate runs on the tuning split, to review the scorer's claim-similarity threshold.
 
 ## Cleanup when the trial ends

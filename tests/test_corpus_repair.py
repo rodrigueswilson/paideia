@@ -135,6 +135,12 @@ class DependencyPinTest(unittest.TestCase):
     def test_repository_constraints_cover_docling(self):
         self.assertEqual(convert.pinned_dependencies()["docling"], convert.PINNED_DOCLING)
 
+    def test_requirements_name_the_same_docling(self):
+        """`source_ingest` reads requirements-docling.txt; both files must name one version."""
+        lines = (convert.CONSTRAINTS.parent / "requirements-docling.txt").read_text(encoding="utf-8").splitlines()
+        self.assertEqual([line.strip() for line in lines if line.strip().startswith("docling==")],
+                         [f"docling=={convert.PINNED_DOCLING}"])
+
     def test_real_pinned_conversion_refuses_dependency_drift(self):
         with TemporaryDirectory() as folder:
             pdf = Path(folder) / "synthetic.pdf"

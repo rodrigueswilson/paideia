@@ -15,8 +15,10 @@ Trial venv package list; offline proof; synthetic suite results in both venvs; s
 
 Held-out scoring (decision 5): a private reference set of 35 items (SHA-256 `67d25f72…11bd`), and all 11 chapters of S1 built per arm. Both arms align 15 of 15 held-out anchors, all on their expected pages, and 34 of 35 items give the same outcome. The phase 0 reserve runs were scored as the baseline and recorded as `score` runs; the report explains why their numbers mainly reflect the scoring setup. `source_ingest` commit `c161a06` records the same dependency closure hash as `corpus`.
 
+Adoption (owner, 2026-11-29: "Go ahead and adopt it when the trial passes"): Docling 2.154.0 with `transformers` 4.57.6 held and `pillow` 13.0.0. It passed three trial runs and held-out scoring. `constraints-docling.txt` (104 packages) and `requirements-docling.txt` are updated, and `corpus` reads its pin from the constraints file. Trial report, section "Follow-up trial and adoption: 2.154.0".
+
 ## Blockers / coordination
-Adoption needs owner approval (plan section 9), the next trial (decision 2) and the `source_ingest` version gate. The maintainer has answered F-ARCH-3d6c1b0e-7a52-4f0e-9c8d-5b1f2e4a9c71 (R-2d6d4edb-b040-4c11-81dc-34d6548e9ca9). Owner, 2026-11-29: build a sentence mapping table across extractions after the reference results.
+The `source_ingest` version gate, the shared venv upgrade and a `book_chapters` check under `transformers` 5.x rest with Codex (F-ARCH-978c1b02-f1a0-479c-87a8-a4eb8b92dd21). The maintainer has answered F-ARCH-3d6c1b0e-7a52-4f0e-9c8d-5b1f2e4a9c71 (R-2d6d4edb-b040-4c11-81dc-34d6548e9ca9). Owner, 2026-11-29: build a sentence mapping table across extractions after the reference results.
 
 ## Decisions
 Owner, 2026-11-29: "Make the recommended decisions for me (be wise)". The agent's decisions under that delegation are recorded in the trial report, section "Decisions (agent, under owner delegation)". In short: no adoption of 2.150.1; next trial after 2026-12-10 with `pip-audit` approved; pins kept, with a recommendation to `source_ingest`; trial branch published as a draft pull request; reference set next; trial artifacts kept until the next trial.

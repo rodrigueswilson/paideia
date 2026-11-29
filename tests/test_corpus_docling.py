@@ -91,7 +91,8 @@ class IngestStoreImportTest(unittest.TestCase):
             try:
                 self.assertEqual(db.execute("SELECT origin FROM extractions").fetchone()[0], "ingest_export")
                 self.assertEqual(imported["extraction_id"],
-                                 convert.extraction_for_conversion(imported["document_id"], "2.82.0", dict(convert.OPTIONS)))
+                                 convert.extraction_for_conversion(imported["document_id"], importlib.metadata.version("docling"),
+                                                                   dict(convert.OPTIONS)))
                 self.assertEqual({stage["status"] for stage in again["stages"]}, {"skipped"})
                 pages = [tuple(row) for row in db.execute(
                     "SELECT local_page, book_pdf_page, printed_page_label, label_source FROM pages ORDER BY local_page")]
@@ -107,7 +108,7 @@ class IngestStoreImportTest(unittest.TestCase):
                 other.close()
 
 
-@unittest.skipUnless(CONVERT, "set PAIDEIA_DOCLING_CONVERT=1 with Docling 2.82.0 installed")
+@unittest.skipUnless(CONVERT, "set PAIDEIA_DOCLING_CONVERT=1 with the pinned Docling installed")
 class DoclingConversionTest(unittest.TestCase):
     def test_convert_synthetic_pdf_offline(self):
         with TemporaryDirectory() as folder:
@@ -123,7 +124,7 @@ class DoclingConversionTest(unittest.TestCase):
                 settings = json.loads(db.execute("SELECT settings_json FROM extractions").fetchone()[0])
                 self.assertFalse(settings["enable_remote_services"])
                 self.assertEqual(result["extraction_id"],
-                                 convert.extraction_for_conversion(result["document_id"], "2.82.0", settings))
+                                 convert.extraction_for_conversion(result["document_id"], convert.PINNED_DOCLING, settings))
                 expectations(self, db, result["extraction_id"])
             finally:
                 db.close()
