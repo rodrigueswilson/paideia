@@ -1,6 +1,6 @@
 # Extraction redesign, phase 2: span-first candidates and independent checks
 
-Status: **accepted by the owner on 2026-11-29 (D-033)**; implemented and measured on 2026-11-29 on branch `claude/pipeline-phase2-extraction-c16806`, task T-5b5e703f-2513-4b80-b84c-b4584f5b4de0. Scope: D-029. Model rule: D-028. Dependency rule: D-030. Lead: D-032. Nothing in this phase approves, publishes or writes outside the corpus store. No source text was sent to an external service by the pipeline (see "Annotation" for the one judgement call).
+Status: **accepted by the owner on 2026-11-29 (D-033)**; implemented and measured on 2026-11-29 on branch `claude/pipeline-phase2-extraction-c16806`, task T-5b5e703f-2513-4b80-b84c-b4584f5b4de0. Scope: D-029. Model rule: D-028. Dependency rule: D-030. Lead: D-032. Nothing in this phase approves, publishes or writes outside the corpus store. No source text was sent to an external service by the pipeline. The agent's in-session reading for annotation is covered by D-034.
 
 **Result against the D-029 acceptance test (held-out, full-paragraph annotations):**
 
@@ -45,7 +45,7 @@ The phase 1 reference set (35 frozen items, SHA-256 `67d25f72…11bd`) has one t
 
   No paragraph is in both splits.
 - New file: SHA-256 `b71608e20f53bb1f39200abc524dad8e5ef17bf7338a8d503a9d16be0d19df61`. It holds the 35 frozen items unchanged plus the 171 new items, and is stored privately under `data/reference/`.
-- **Annotator and order.** The agent (Claude Code) annotated every paragraph before any drafter ran and did not change the file afterwards. The drafters' prompts were written by the same agent. To annotate, the agent read the sampled paragraphs in its session, as earlier sessions did when building the frozen targets and checking pages. That is the one point where source text reached a hosted model, and it is a judgement call under D-017 that the owner may want to rule on. A second annotator has not checked the set.
+- **Annotator and order.** The agent (Claude Code) annotated every paragraph before any drafter ran and did not change the file afterwards. The drafters' prompts were written by the same agent. To annotate, the agent read the sampled paragraphs in its session, as earlier sessions did when building the frozen targets and checking pages. That is the one point where source text reached a hosted model. D-034 records the practice as acceptable and requires an owner spot-check of at least 20 sampled reference claims before this set decides a model choice involving a Claude drafter. A second annotator has not checked the set yet.
 - Known flaws, kept rather than edited after scoring:
   - one reference lists a single year where the source cites two;
   - two references join two sentences that the models reasonably split (the support misses above).
@@ -97,6 +97,7 @@ No Python dependency was added to the repository. The schema check in `models.py
 - Attribution misses are mostly "own" claims whose sentence ends with a parenthetical citation. The attribution flag catches the reverse case (a cited claim without its callout) but not this one. Phase 3 links callouts to references.
 - Callout detection is a heuristic and English only, like the qualifier cues.
 - Not built here: a run over whole books, the review screen (phase 4, D-030), references, concepts (phase 3).
+- Next: a bounded comparison with a hosted Claude Code agent as drafter on the same paragraphs and one chapter (D-035), run in its own session. The drafter changes only by a later owner decision.
 
 ## Tests
 
