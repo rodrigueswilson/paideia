@@ -1,4 +1,4 @@
-"""Command line: ``python -m corpus {build,import-ingest,restructure,query,align,score,runs,summary}``."""
+"""Command line: ``python -m corpus {build,import-ingest,restructure,query,align,score,runs,summary,compare-extractions,time-conversion}``."""
 
 from __future__ import annotations
 
@@ -37,6 +37,8 @@ def parser() -> argparse.ArgumentParser:
     run.add_argument("--folio-plan", type=Path, action="append", default=[],
                      help="Reviewed folio plan (with --source-manifest); repeatable")
     run.add_argument("--force", action="store_true", help="Re-run every stage even when unchanged")
+    run.add_argument("--docling-trial-version",
+                     help="Upgrade trial only: accept this installed Docling version instead of the pinned one")
 
     ingest = sub.add_parser("import-ingest",
                             help="Build from a source_ingest store's page map and saved Docling export (no PDF, no Docling)")
@@ -79,6 +81,18 @@ def parser() -> argparse.ArgumentParser:
     runs.add_argument("--db", type=Path, required=True)
     runs.add_argument("--subject")
 
+    cmp = sub.add_parser("compare-extractions", help="Upgrade trial: structure metrics for two extractions of one PDF")
+    cmp.add_argument("--db-a", type=Path, required=True)
+    cmp.add_argument("--db-b", type=Path, required=True)
+    cmp.add_argument("--extraction-a")
+    cmp.add_argument("--extraction-b")
+    cmp.add_argument("--details", type=Path, help="Private file for sentences found in one extraction only")
+
+    timing = sub.add_parser("time-conversion", help="Upgrade trial: time repeated guarded conversions; stores nothing")
+    timing.add_argument("--pdf", type=Path, required=True)
+    timing.add_argument("--runs", type=int, default=3)
+    timing.add_argument("--docling-trial-version")
+
     info = sub.add_parser("summary", help="Row counts per table")
     info.add_argument("--db", type=Path, required=True)
     return root
@@ -97,7 +111,22 @@ def main(argv=None):
                              original_pdf_start=args.original_pdf_start, printed_page_start=args.printed_page_start,
                              is_whole_book=args.whole_book, zotero_library_id=args.zotero_library_id,
                              zotero_item_key=args.zotero_item_key, source_manifest=args.source_manifest,
-                             book_manifest=args.book_manifest, folio_plans=args.folio_plan, force=args.force))
+                             book_manifest=args.book_manifest, folio_plans=args.folio_plan, force=args.force,
+                             docling_trial_version=args.docling_trial_version))
+        return
+    if args.command == "time-conversion":
+        from .convert import time_conversions
+        _print(time_conversions(args.pdf, runs=args.runs, trial_version=args.docling_trial_version))
+        return
+    if args.command == "compare-extractions":
+        from .compare import compare
+        first, second = connect(_existing(args.db_a)), connect(_existing(args.db_b))
+        try:
+            _print(compare(first, second, extraction_a=args.extraction_a, extraction_b=args.extraction_b,
+                           details=args.details))
+        finally:
+            first.close()
+            second.close()
         return
     if args.command == "import-ingest":
         if not args.source_db.is_file():

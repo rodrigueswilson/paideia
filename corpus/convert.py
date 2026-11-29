@@ -13,11 +13,13 @@ from hashlib import sha256
 import importlib.metadata
 import json
 from pathlib import Path
+import time
 import zlib
 
 from book_chapters.pipeline import digest
 from source_ingest.pipeline import OPTIONS, docling_converter
 
+from .offline import NetworkBlocked, no_network, peak_memory_bytes
 from .store import canonical, now, stable_id
 
 STAGE = "convert"
@@ -25,11 +27,17 @@ VERSION = "1"
 PINNED_DOCLING = "2.82.0"
 
 
-def docling_version() -> str:
+def docling_version(trial_version: str | None = None) -> str:
+    """Return the installed Docling version if it is the pinned one, or the named trial candidate.
+
+    ``trial_version`` exists only for the upgrade trial
+    (``DOCLING_UPGRADE_TRIAL_PLAN_2026-11-29.md``): it must equal the installed
+    version exactly, and the run records it, so no other version is accepted silently.
+    """
     version = importlib.metadata.version("docling")
-    if version != PINNED_DOCLING:
-        raise ValueError(f"Unreviewed Docling version: {version}")
-    return version
+    if version == PINNED_DOCLING or (trial_version is not None and version == trial_version):
+        return version
+    raise ValueError(f"Unreviewed Docling version: {version}")
 
 
 def extraction_for_conversion(document_id: str, version: str, settings: dict) -> str:
@@ -49,23 +57,31 @@ def _store(db, extraction_id, document_id, origin, settings, version, payload: b
                 sha256(payload).hexdigest(), zlib.compress(payload, 9), now()))
 
 
-def convert(db, path: Path, document_id: str, *, converter=None) -> tuple[str, bool]:
-    """Convert with Docling unless this exact extraction is already stored. Returns (id, converted).
+def convert(db, path: Path, document_id: str, *, converter=None, trial_version=None) -> tuple[str, bool, dict]:
+    """Convert with Docling unless this exact extraction is already stored.
 
-    The caller owns the transaction."""
-    version = docling_version()
+    Returns (extraction ID, converted, measurements). Model loading and conversion
+    run inside ``offline.no_network()``. The caller owns the transaction.
+    """
+    version = docling_version(trial_version)
     settings = dict(OPTIONS)
     extraction_id = extraction_for_conversion(document_id, version, settings)
     if db.execute("SELECT 1 FROM extractions WHERE extraction_id=?", (extraction_id,)).fetchone():
-        return extraction_id, False
-    result = (converter or docling_converter(settings)).convert(str(path))
+        return extraction_id, False, {}
+    started = time.perf_counter()
+    with no_network() as attempts:
+        result = (converter or docling_converter(settings)).convert(str(path))
+    seconds = time.perf_counter() - started
+    if attempts:
+        raise NetworkBlocked(f"Conversion attempted {len(attempts)} network connections")
     if getattr(result.status, "value", result.status) != "success":
         raise RuntimeError(f"Docling did not complete: {result.status}")
     if digest(path) != document_id:
         raise ValueError("Source PDF changed during conversion")
     payload = json.dumps(result.document.export_to_dict(), ensure_ascii=False, sort_keys=True).encode()
     _store(db, extraction_id, document_id, "converted", settings, version, payload)
-    return extraction_id, True
+    return extraction_id, True, {"docling_version": version, "conversion_seconds": round(seconds, 3),
+                                 "peak_memory_bytes": peak_memory_bytes(), "network_attempts": 0}
 
 
 def import_json(db, json_path: Path, document_id: str) -> str:
@@ -118,15 +134,17 @@ def current_hash(db, document_id: str) -> str:
            ORDER BY extraction_id""", (document_id,))])
 
 
-def stage_function(path: Path, *, docling_json: Path | None = None, converter=None):
+def stage_function(path: Path, *, docling_json: Path | None = None, converter=None, trial_version=None):
     """Return the convert (or import) stage bound to one verified PDF; paths are not recorded."""
 
     def run(db, document_id, params):
+        measured = {}
         if docling_json is not None:
             extraction_id, converted = import_json(db, docling_json, document_id), False
         else:
-            extraction_id, converted = convert(db, path, document_id, converter=converter)
-        return {"extraction_id": extraction_id, "converted": converted,
+            extraction_id, converted, measured = convert(db, path, document_id, converter=converter,
+                                                         trial_version=trial_version)
+        return {"extraction_id": extraction_id, "converted": converted, **measured,
                 "output_hash": current_hash(db, document_id)}
 
     return run
@@ -144,3 +162,26 @@ def load_document(db, extraction_id: str):
     if sha256(payload).hexdigest() != row["docling_json_sha256"]:
         raise ValueError("Stored Docling export does not match its hash")
     return DoclingDocument.model_validate_json(payload)
+
+
+def time_conversions(path: Path, *, runs: int = 3, trial_version=None) -> dict:
+    """Convert one PDF ``runs`` times without storing anything; report time and peak memory.
+
+    One converter is reused, so the first run includes model loading. Every run is guarded.
+    """
+    version = docling_version(trial_version)
+    settings = dict(OPTIONS)
+    timings = []
+    with no_network() as attempts:
+        converter = docling_converter(settings)
+        for _ in range(max(1, int(runs))):
+            started = time.perf_counter()
+            result = converter.convert(str(path))
+            timings.append(round(time.perf_counter() - started, 3))
+            if getattr(result.status, "value", result.status) != "success":
+                raise RuntimeError(f"Docling did not complete: {result.status}")
+    pages = len(result.document.pages)
+    return {"docling_version": version, "pages": pages, "seconds": timings,
+            "seconds_per_page_after_first": (round(sorted(timings[1:])[len(timings[1:]) // 2] / pages, 3)
+                                             if len(timings) > 1 and pages else None),
+            "peak_memory_bytes": peak_memory_bytes(), "network_attempts": len(attempts)}

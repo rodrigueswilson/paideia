@@ -74,7 +74,7 @@ def _report(document_id, extraction_id, results, db) -> dict:
 def build(db_path, pdf_path, *, docling_json=None, converter=None, original_pdf_start=None,
           printed_page_start=None, is_whole_book=False, zotero_library_id=None, zotero_item_key=None,
           source_manifest=None, book_manifest=None, folio_plans=(), force=False,
-          load_document=convert.load_document) -> dict:
+          load_document=convert.load_document, docling_trial_version=None) -> dict:
     """Build from a PDF.
 
     With ``source_manifest`` the page map follows that approved intake record, plus
@@ -116,11 +116,12 @@ def build(db_path, pdf_path, *, docling_json=None, converter=None, original_pdf_
             params = {"mode": "import_json"}
             input_hash = hash_value({"document_id": document_id, "docling_json_sha256": json_sha})
         else:
-            params = {"mode": "convert", "docling_version": convert.PINNED_DOCLING,
-                      "settings": dict(convert.OPTIONS)}
+            params = {"mode": "convert", "docling_version": convert.docling_version(docling_trial_version),
+                      "trial": docling_trial_version is not None, "settings": dict(convert.OPTIONS)}
             input_hash = document_id
         stage = Stage(convert.STAGE, convert.VERSION,
-                      convert.stage_function(pdf_path, docling_json=docling_json, converter=converter),
+                      convert.stage_function(pdf_path, docling_json=docling_json, converter=converter,
+                                             trial_version=docling_trial_version),
                       params, convert.current_hash)
         converted = run_stage(db, stage, document_id, input_hash, force=force)
         results.append(converted)
