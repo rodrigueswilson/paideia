@@ -1,8 +1,8 @@
 # Docling upgrade trial: report
 
-Status: **complete except held-out scoring; improvements applied**, 2026-11-29. Plan: `DOCLING_UPGRADE_TRIAL_PLAN_2026-11-29.md` (Proposed; trial approved by the owner on 2026-11-29). Task: T-fafdf33b-c2dd-442f-bcac-3763a60ecb74. Branch: `claude/docling-upgrade-trial`.
+Status: **complete, including held-out scoring; improvements applied**, 2026-11-29. Plan: `DOCLING_UPGRADE_TRIAL_PLAN_2026-11-29.md` (Proposed; trial approved by the owner on 2026-11-29). Task: T-fafdf33b-c2dd-442f-bcac-3763a60ecb74. Branch: `claude/docling-upgrade-trial`.
 
-Both stages have run: the synthetic stage, and a real-source stage on six sources that the agent chose under the owner's instruction (2026-11-29: "Please do the test yourself, choose the ones it seem to you more representative"). Real sources were read locally only. Their stores, per-sentence differences and page images stay in the Git-ignored `data/docling-trial/` folder and the session scratchpad. This report keeps aggregate counts, labels and document hashes only, with no source text or titles. Held-out scoring (criterion 5) still waits for the phase 0 reference set. The recommendation is in "Improvements applied, and the criteria after them" below; it is not an adoption decision.
+Both stages have run: the synthetic stage, and a real-source stage on six sources that the agent chose under the owner's instruction (2026-11-29: "Please do the test yourself, choose the ones it seem to you more representative"). Real sources were read locally only. Their stores, per-sentence differences and page images stay in the Git-ignored `data/docling-trial/` folder and the session scratchpad. This report keeps aggregate counts, labels and document hashes only, with no source text or titles. Held-out scoring (criterion 5) was run later the same day, once the reference set existed. The recommendation is in "Improvements applied, and the criteria after them" below; it is not an adoption decision.
 
 Arms: **pinned** Docling 2.82.0 in the project venv, and **candidate** Docling 2.150.1 in a separate venv outside every repository. Both use `source_ingest.pipeline.OPTIONS` unchanged. Input: the synthetic two-page PDF in `tests/fixtures/corpus_synthetic.py` (SHA-256 `6894f86a…bc870`).
 
@@ -196,7 +196,7 @@ Tests: 84 in the project venv, OK (5 skipped); with `PAIDEIA_DOCLING_CONVERT=1`,
 | 2 License and dependency review | Met for licenses; the vulnerability scan still needs approval. |
 | 3 Locators do not drop | **Met**: 24 of 24 resolve to the same pages. |
 | 4 Manual check | **Met**: text 19–0 for the candidate. Page-crossing attribution is now identical to the pinned version on all matched sentences. The S5 heading split remains (one heading). |
-| 5 Held-out scoring | Not run: no reference set yet. |
+| 5 Held-out scoring | **Met** (run later the same day; see "Held-out scoring and the phase 1 baseline"): both arms align the same 15 of 15 held-out anchors, all on their expected pages. |
 | 6 Speed | Met. |
 
 **Recommendation (for the owner and lead; not adopted).** With these changes, 2.150.1 meets every criterion that could be measured, and its text is clearly better. Before adoption:
@@ -245,12 +245,51 @@ The owner delegated these decisions on 2026-11-29: "Make the recommended decisio
 6. **Keep the trial artifacts** (candidate venv, model caches, stores) until the next trial, so it can compare against 2.150.1 as well. Clean up after that decision.
 7. **Decision log and requirements:** these decisions need entries after the lead renumbers the colliding decision IDs. Until then, this section is their record.
 
+## Held-out scoring and the phase 1 baseline
+
+Decision 5 was carried out the same day. This section keeps aggregate counts and hashes only.
+
+**Reference set.** The frozen phase 0 targets were converted into a private reference set (schema `paideia.corpus.reference/1`; SHA-256 `67d25f727320bb4007bdc550363e0012b0b2c42747c3464240c80e0082b511bd`). It is stored under the Git-ignored `data/reference/`:
+- 25 tuning items from the passage-attribution evaluation, with 50 verbatim anchors;
+- 10 held-out items from the reserve evaluation, with 15 anchors.
+
+Each anchor's expected book PDF page was kept for a page check.
+
+**Stores.** All 11 chapters of the S1 book were built into one store per arm: about 420 pages and 14,196 sentences (pinned) or 14,039 (candidate). There was no build failure and no network attempt. The pinned build's dependency closure hash equals the one `source_ingest` now records (commit `c161a06` on the `source_ingest` branch).
+
+**Anchors (criterion 5).**
+
+| Measure | Pinned 2.82.0 | Candidate 2.150.1 |
+|---|---|---|
+| Held-out anchors aligned | 15 of 15 | 15 of 15 |
+| Tuning anchors aligned | 47 of 50 | 48 of 50 |
+| Aligned anchors on their expected book PDF page | all | all |
+| Items with every anchor aligned (tuning / held-out) | 24 / 10 | 24 / 10 |
+
+34 of 35 items give the same outcome in both arms. Criterion 5 is met: the candidate loses nothing on held-out items.
+
+**Phase 0 methods as the baseline.** The two reserve-evaluation runs (`baseline` and `evidence-first`, 10 drafted claims each) were scored on the held-out split. Each candidate's span is the full passage its drafter selected. The runs are recorded as `score` runs in both stores.
+
+| Measure (pinned arm) | Reserve `baseline` | Reserve `evidence-first` |
+|---|---|---|
+| Passages aligned to sentences | 4 of 10 (candidate arm: 5) | 5 of 10 |
+| Matched to a reference item | 1 | 0 |
+| Support / attribution of matches | 1 of 1 / 1 of 1 | — |
+
+These numbers measure the scoring setup more than the phase 0 methods:
+- **Passages that do not align (11 of 20).** The passages were cut by another pipeline. 3 contain a section heading, which sentences exclude. 5 contain PDF text that Docling placed in no text node. 3 are split differently into sentences.
+- **Aligned passages that do not match.**
+  - 4 `evidence-first` passages contain every anchor of their reference item. Their claims are worded differently from the reference claim, with similarity 0.19–0.26, below the scorer's pairing threshold of 0.3.
+  - 4 passages (3 and 1) contain none of the anchors: the drafter chose another passage.
+
+The pairing threshold was not changed, because tuning it on held-out items would contaminate them. Phase 1 candidates will quote corpus sentences directly, so the alignment losses do not carry over. The threshold should be reviewed on the tuning split, which has no candidate runs yet.
+
 ## What is needed to continue
 
-1. The `source_ingest` maintainer's answer to F-ARCH-3d6c1b0e-7a52-4f0e-9c8d-5b1f2e4a9c71.
-2. The phase 0 reference set, for the held-out scoring criterion (5).
-3. The next trial after 2026-12-10 (decision 2).
-4. The lead's decision-log entries (decision 7).
+1. The next trial after 2026-12-10 (decision 2). The reference set now exists, so adoption no longer needs the fallback in decision 2.
+2. The lead's decision-log entries (decision 7). The `source_ingest` maintainer has replied to F-ARCH-3d6c1b0e (reply R-2d6d4edb-b040-4c11-81dc-34d6548e9ca9), with draft entries.
+3. A sentence mapping table across extractions, approved by the owner on 2026-11-29. Adoption would then not lose links held by sentence ID.
+4. Candidate runs on the tuning split, to review the scorer's claim-similarity threshold.
 
 ## Cleanup when the trial ends
 

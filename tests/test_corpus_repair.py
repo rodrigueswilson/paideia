@@ -150,5 +150,26 @@ class DependencyPinTest(unittest.TestCase):
                 db.close()
 
 
+class ScoreRunReuseTest(unittest.TestCase):
+    def test_each_candidate_file_reuses_its_own_run(self):
+        from test_corpus import CANDIDATES, REFERENCE, synthetic_store
+
+        with TemporaryDirectory() as folder:
+            db_path, _, _ = synthetic_store(Path(folder))
+            other = Path(folder) / "other-candidates.json"
+            data = json.loads(CANDIDATES.read_text(encoding="utf-8"))
+            data["candidates"] = data["candidates"][:2]
+            other.write_text(json.dumps(data), encoding="utf-8")
+            db = connect(db_path)
+            try:
+                first = scorer.run_score(REFERENCE, CANDIDATES, db=db, record=True)
+                scorer.run_score(REFERENCE, other, db=db, record=True)
+                again = scorer.run_score(REFERENCE, CANDIDATES, db=db, record=True)
+            finally:
+                db.close()
+        self.assertEqual(again["run"], {"run_id": first["run"]["run_id"], "status": "skipped",
+                                        "reproduces_stored_metrics": True})
+
+
 if __name__ == "__main__":
     unittest.main()

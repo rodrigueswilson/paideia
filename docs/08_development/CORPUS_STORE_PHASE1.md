@@ -63,7 +63,7 @@ Metrics: span alignment (a quote must occur exactly once in the sentence text, o
 
 ## Limits
 
-- Not yet run on real data. The tests use a synthetic two-page PDF, its frozen Docling export, a `source_ingest` store built from them with a stand-in Zotero, and a synthetic reference set.
+- Run on real data for the Docling upgrade trial and held-out scoring (see `DOCLING_UPGRADE_TRIAL_REPORT_2026-11-29.md`), in private stores under `data/`. The automated tests use a synthetic two-page PDF, its frozen Docling export, a `source_ingest` store built from them with a stand-in Zotero, and a synthetic reference set.
 - Extractions ingested before `33070eb` have no saved export. Their hierarchy cannot be rebuilt from the flat elements, so those sources need `build` (one local Docling run each) or a fresh `source_ingest` ingest. The extraction ID is unchanged either way.
 - The continuation rule only joins across pages. Column breaks and other same-page splits are not merged. Sentence pages come from character spans only when Docling gives one node several provenance entries; otherwise the node's page range is used (`page_basis`). Span repair needs a PDF text layer, so scanned pages without one keep the node range.
 - Tables and pictures are nodes without text (their captions are separate nodes). Table cells are not copied; `source_ingest` keeps them.
@@ -79,8 +79,8 @@ Metrics: span alignment (a quote must occur exactly once in the sentence text, o
    - Sources ingested since `33070eb`: `python -m corpus import-ingest --db data/corpus.sqlite --source-db data/<ingest-store>.sqlite --zotero-library-id N --zotero-item-key KEY`. This runs no Docling and reads no PDF.
    - Earlier sources: `python -m corpus build --db data/corpus.sqlite --pdf <attachment PDF> --source-manifest data/<manifest>.json --zotero-item-key KEY [--book-manifest ...] [--folio-plan ...]`. This runs Docling locally and reads only the named PDF.
 2. Check that the existing claims' locators resolve: `python -m corpus align --db data/corpus.sqlite --candidates data/<existing claim-candidate run>.json`.
-3. Build the reference set from the 25 frozen editorial targets and the 10-target held-back set, plus full-paragraph annotations, in the schema above. Keep it under `data/`, and record only its SHA-256 in shared documents.
-4. Score the current method as the baseline: `python -m corpus score --db data/corpus.sqlite --reference data/<reference>.json --candidates data/<existing run>.json --split held_out --record`. Run it again to confirm `reproduces_stored_metrics`.
+3. Build the reference set from the 25 frozen editorial targets and the 10-target held-back set, plus full-paragraph annotations, in the schema above. Keep it under `data/`, and record only its SHA-256 in shared documents. Done on 2026-11-29 for the frozen targets (35 items); the full-paragraph annotations are not yet made.
+4. Score the current method as the baseline: `python -m corpus score --db data/corpus.sqlite --reference data/<reference>.json --candidates data/<existing run>.json --split held_out --record`. Run it again to confirm `reproduces_stored_metrics`. Done on 2026-11-29 for the two phase 0 reserve runs, in both trial arms; results in the trial report.
 
 ## Tests
 

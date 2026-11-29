@@ -395,7 +395,10 @@ def run_score(reference_path, candidates_path, *, db=None, extraction_id=None, s
                     **hashes, "output_hash": hash_value(result["metrics"])}
 
         stage = Stage(STAGE, VERSION, recorded, {**DEFAULT_PARAMS, **(params or {}), "split": split})
-        run = run_stage(db, stage, hashes["reference_sha256"], hash_value(hashes))
+        # The subject names the reference set and the candidates together, so scoring several
+        # candidate files against one reference set reuses each earlier run.
+        subject = hash_value({"reference": hashes["reference_sha256"], "candidates": hashes["candidates_sha256"]})
+        run = run_stage(db, stage, subject, hash_value(hashes))
         # A skipped run means an identical scoring was stored before; check that it reproduces.
         result["run"] = {"run_id": run["run_id"], "status": run["status"],
                          "reproduces_stored_metrics": run["output_hash"] == hash_value(result["metrics"])}
