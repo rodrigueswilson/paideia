@@ -16,6 +16,18 @@
 | D-013 | Confirmed | Technical pilot uses synthetic data only until a real learner-data policy is approved |
 | D-014 | Confirmed | Approve bounded implementation of the synthetic PDF-to-question-to-answer technical pilot |
 | D-015 | Confirmed | Use local Git and publish a sanitized public GitHub repository |
+| D-016 | Confirmed | Build a bounded, review-gated local book chapter splitting and Zotero reference tool; synthetic validation before any new production book write |
+| D-017 | Confirmed | Approve a local-only first-group real-source Docling ingestion pilot with explicit retention and no external processing or automatic backup |
+| D-018 | Confirmed | Start a bounded local concept-to-evidence graph proof on the approved source group; external matches and posts remain review-gated |
+| D-019 | Confirmed | Build a bounded read-only scholarly metadata discovery pilot using available API credentials without copying secrets or importing full text |
+| D-020 | Confirmed | Allow reviewed Zotero paper references and local attachments for owner-selected sources; add the supplied funds-of-identity article and ingest it under the local-only policy |
+| D-021 | Confirmed | Discover and ingest sources as needed for Paideia and build the evidence review queue |
+| D-022 | Confirmed | Build a reusable Anki edit workflow with rehearsal, per-batch approval, schedule and history checks, and scoped claim queueing |
+| D-023 | Confirmed | Build a private study post workflow from reviewed claims with page citations and editorial approval before feed eligibility |
+| D-024 | Confirmed | Delegate editorial decisions for private study posts to the agent under the D-023 review workflow |
+| D-025 | Confirmed | Connect the approved private feed to a local reading and recall view in Paideia |
+| D-026 | Confirmed | Build a browsable private Frameworks graph around reviewed claim IDs |
+| D-027 | Confirmed | Use reviewed Frameworks concept profiles in private posts and proposed Anki edits |
 
 For future decisions record ID, status, date, approver, context, alternatives, evidence, consequence, affected requirements and superseded decision. Do not rewrite history.
 
@@ -62,4 +74,105 @@ For future decisions record ID, status, date, approver, context, alternatives, e
 - Evidence: Owner instruction and pre-publication file review. No repository publication is claimed by this decision record alone.
 - Consequence: Commit and publish only reviewed nonprivate files. Keep local setup notes, credentials, databases and private source/learner material ignored. A public repository does not resolve the open source license decision.
 - Affected requirements: REQ-10/11/18 and governance of all public project files.
+- Superseded decision: None.
+
+## D-027 — Frameworks concept study material
+
+- Status/date/approver: Confirmed, 2026-11-27, owner.
+- Scope: Use the concept profiles to add definitions, examples, and bilingual classroom suggestions to the private Frameworks posts and propose corresponding Anki edits.
+- Consequence: The editorial workflow retains original PDF citations for definitions and sourced examples, and explicitly labels illustrative examples and classroom suggestions. Exact post revisions follow D-023 and D-024. The Anki deliverable is a proposal under the D-022 workflow.
+- Affected requirements: REQ-04/05/06/13.
+
+## D-026 — unified Frameworks knowledge graph
+
+- Status/date/approver: Confirmed, 2026-11-27, owner.
+- Scope: Link current reviewed Frameworks claims to explicitly assigned concepts, supporting PDF pages, approved posts and current Anki card records. Browse the result in the private Paideia app.
+- Consequence: The graph is a read-only projection of the evidence and editorial stores. Claim support comes from reviewed evidence and original page checks. D-018's candidate mentions retain their discovery role.
+- Affected requirements: REQ-04/05/06/09/13.
+
+## D-025 — local private study reader
+
+- Status/date/approver: Confirmed, 2026-11-27, owner.
+- Scope: Read the approved private feed through the local Paideia app, display source citations, and practice recall against the reviewed key points.
+- Consequence: The configured reader uses the D-023 editorial handoff and browser memory for notes and recall. It reads the editorial and claim databases through read-only connections on loopback. D-013 continues to govern the synthetic event store.
+- Affected requirements: REQ-04/06/13.
+
+## D-024 — agent editorial authority for private study posts
+
+- Status/date/approver: Confirmed, 2026-11-27, owner.
+- Scope: The agent is the responsible editor for private Paideia study posts assembled from current supported paraphrases with verified original PDF page citations.
+- Evidence: The owner explicitly granted standing authority after the Frameworks editorial trial and the discussion of who may approve posts.
+- Consequence: The agent examines each exact revision against the original pages, checks the recall question for misleading implications, and records its identity, decision, and rationale. It may approve a revision that satisfies these checks without separate owner signoff, or request changes when the checks fail. It refers decisions beyond this private workflow to the owner. The approval command verifies the exact revision and citations in the private feed afterward.
+- Affected requirements: REQ-04/06/11/13.
+- Relationship: D-024 assigns the editor for D-023. Each revision still requires an explicit editorial decision.
+
+## D-023 — private study posts
+
+- Status/date/approver: Confirmed, 2026-11-27, owner.
+- Scope: Draft private study posts from reviewed claims, cite original PDF pages, and queue drafts for editorial review before feed eligibility.
+- Consequence: An editorial decision must identify the exact draft. A private feed handoff uses only approved revisions whose evidence is still current.
+- Affected requirements: REQ-04/06/13.
+
+## D-022 — reusable Anki edit workflow
+
+- Status/date/approver: Confirmed, 2026-11-27, owner.
+- Scope: Rehearse explicit Anki revisions on a local copy, apply the exact approved batch, verify scheduling and history, and queue only its revised claims.
+- Consequence: A workflow implementation can be exercised on disposable collections. An individual run's live edit still depends on its recorded local batch approval. D-012 continues to govern scheduling authority.
+- Affected requirements: REQ-05/08/13.
+
+## D-021 — source discovery and local ingestion
+
+- Status/date/approver: Confirmed, 2026-11-27, owner.
+- Scope: Discover and ingest sources needed to support Paideia. Use the existing local ingestion policy for PDFs and retain bibliographic and attachment provenance. Build the private evidence review queue.
+- Evidence: The owner confirmed authorization after reviewing the first group and the two staged priority attachments.
+- Consequence: Local ingestion is no longer limited to the first D-017 source group. The local data handling policy, Zotero production write boundary under D-020, and Anki authority under D-012 continue to apply.
+- Affected requirements: REQ-03/04/05/06/10/13.
+
+## D-020 — reviewed paper additions to Zotero
+- Status/date/approver: Confirmed, 2026-11-26, owner (explicitly approved adding the supplied paper and local PDF to Zotero and ingesting it; subsequently authorized updating AGENTS.md to allow paper additions).
+- Context: Scholarly discovery found an apparently missing primary funds-of-identity article, and the owner supplied its PDF. The existing discovery prohibition needed a narrow owner-approved exception for reviewed paper imports.
+- Alternatives considered: Keep the file local without a Zotero reference; allow automatic import of all search hits; or permit reviewed owner-selected papers with duplicate and hash checks. The owner chose the reviewed import for this paper and authorized the standing paper-addition rule.
+- Scope: Add bibliographically checked paper references and local PDF attachments to Zotero for owner-selected sources. Record source identity, duplicate review, attachment hash and readback. This specific article may enter the D-017 ignored local Docling database under the same local-only retention and no-external-content policy. Do not bulk import search results, upload private PDFs to the Zotero Web API, modify unrelated records, or promote extraction to verified claims/cards/posts without source review.
+- Evidence: Owner instruction, publisher citation and original PDF first-page review; extraction and write checks are recorded in the task handoff, not assumed at approval time.
+- Consequence: AGENTS.md gains a narrow Zotero paper-write exception. D-019 discovery candidates remain proposals; papers are added only after review. D-012 Anki authority and D-017 source-data policy remain unchanged.
+- Affected requirements: REQ-03/04/09/10/13.
+- Superseded decision: None; clarifies the production-data discovery boundary for selected Zotero papers.
+
+## D-016 — reusable book chapter tool
+- Status/date/approver: Confirmed, 2026-11-26, owner ("proceed" after the assistant explained that no reusable pipeline existed).
+- Context: A one-off *Funds of Knowledge* split worked but did not handle arbitrary new books.
+- Alternatives considered: Continue one-off scripts; create an automatically writing importer; or build a reusable local planner with human-reviewed manifest and explicit Zotero apply step. The owner approved proceeding with the pipeline; the bounded review-gated scope is the implementation choice.
+- Evidence: Earlier owner-authorized Zotero chapter creation and read-only chapter discovery pilot. Synthetic tests and read-only checks are reported in the new pipeline handoff, not treated as evidence available at approval time.
+- Consequence: Implement a local chapter planning/splitting and Zotero write tool using pinned `pypdf` and the documented local API. No automatic production Zotero writes during development. This does not approve Paideia database ingestion of private sources, change D-013, or settle real-source retention and external-processing policy.
+- Affected requirements: REQ-03/04/10/13.
+- Superseded decision: None; this is a bounded scope addition beyond D-014.
+
+## D-017 — local-only real-source extraction pilot
+- Status/date/approver: Confirmed, 2026-11-26, owner (explicit response approving the proposed local-only pilot policy).
+- Context: The owner requested ingestion of selected Zotero books, chapters and papers with Docling. D-013 required a later approved policy and scope before private sources entered Paideia's database.
+- Alternatives considered: Continue synthetic-only tests; use external processing/automatic sync; or allow a bounded local-only derived-data pilot. The owner approved the local-only option.
+- Scope and policy: The first mapped source group may be extracted into an ignored local SQLite database. Store extracted text, table cells, figure metadata, source locators and hashes. Leave original PDFs in Zotero. Send no source content to external services; make no automatic backup; retain derived records until explicit owner deletion. Do not collect real learner events or change Anki. Public DOI-only metadata lookup for alternative formats is permitted as source discovery, not source-content transfer.
+- Evidence: The prior chapter discovery experiment, source candidate mapping, installed Docling 2.82.0 and synthetic store checks. Ingestion results and quality caveats are reported separately; the owner approval itself does not validate extraction fidelity.
+- Consequence: A separate real-source ingestion database and code path may be used for this bounded group. The D-014 study loop remains synthetic under D-013. Broader source import, backups, exports, sync, external AI processing, retention changes and use of derived claims/cards require later decisions.
+- Affected requirements: REQ-03/04/10/13.
+- Superseded decision: None; D-013 still governs the synthetic technical pilot and all unapproved real-data uses.
+
+## D-018 — local concept-to-evidence graph proof
+- Status/date/approver: Confirmed, 2026-11-26, owner (accepted the concept-to-evidence map suggestion and directed work on a graph database, NER and external graphs).
+- Context: The first approved local source group and Frameworks card review reveal a concrete use case: find passages associated with course concepts, then validate claims for feed posts and graphs.
+- Alternatives considered: Documentation only; immediately stand up Neo4j and import external graphs; or start with an auditable local graph projection from existing extraction records. The latter is the bounded implementation choice, not an owner selection of final database technology.
+- Scope: Project candidate concept/person mentions and source locators from the D-017 group into ignored local derived storage. Use public labels only for optional external entity searches. No private passage text leaves the device; no external processing of sources, production Anki/Zotero writes, automatic post/card publication, real learner events, or new backup/sync policy.
+- Evidence: Existing D-017 extraction identity and read-only card review; pilot counts and synthetic tests are reported separately and do not validate NER accuracy or source claims.
+- Consequence: REQ-09 receives a bounded proof path. SQLite edge tables are the current prototype; Neo4j remains a candidate pending measured need. Claims, posts and Anki proposals remain review-gated, and broader derived-content use still needs a decision.
+- Affected requirements: REQ-04/06/09/13/18.
+- Superseded decision: None; D-013/014/017 retain their respective boundaries.
+
+## D-019 — scholarly metadata discovery pilot
+- Status/date/approver: Confirmed, 2026-11-26, owner (directed inspection and use of Research MCP API keys and work on scholarly search pipelines; later confirmed keys were copied to Paideia's ignored `.env`).
+- Context: The Frameworks deck review identified missing primary sources, while Google Knowledge Graph returned entity IDs rather than works or evidence.
+- Alternatives considered: Automate Google Scholar pages; import Research MCP's full provider runtime; or build a narrow documented-API metadata pilot. The narrow pilot is the implementation choice; no final source provider or license adoption is approved.
+- Scope: Query public scholarly metadata through OpenAlex and CORE, optionally validate DOI metadata with Crossref and compare candidate titles/DOIs with Zotero read-only. Keys are read only at runtime from ignored local configuration, never copied into code or reports. No private passage text is sent, no PDFs downloaded, no Zotero/Anki writes, and no candidate becomes an evidence claim automatically.
+- Evidence: Read-only Research MCP provider/key-name audit, current public provider documentation, synthetic tests and small live requests. Discovery results are reported separately; they do not validate article contents or search coverage.
+- Consequence: REQ-03/04/09/10 receive a candidate acquisition route. Semantic Scholar and broad/bulk import remain deferred. D-017 source retention and D-018 graph evidence gates still apply.
+- Affected requirements: REQ-03/04/09/10/13/18.
 - Superseded decision: None.

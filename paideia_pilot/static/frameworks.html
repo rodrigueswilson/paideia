@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Frameworks · Paideia</title>
+  <link rel="stylesheet" href="/frameworks.css">
+  <link rel="stylesheet" href="/masthead.css">
+  <script src="/frameworks.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="bar">
+      <a class="brand" href="/frameworks">Paideia</a>
+      <nav class="masthead-links" aria-label="Frameworks">
+        <a href="/frameworks" aria-current="page">Posts</a>
+        <a href="/frameworks/graph?view=concepts" data-graph-link hidden>Concepts</a>
+        <a href="/frameworks/graph?view=claims" data-graph-link hidden>Claims</a>
+        <a href="/frameworks/graph" data-graph-link hidden>Connections</a>
+        <a class="pilot-link" href="/">Technical pilot</a>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <div class="intro">
+      <div><p class="kicker">Private study</p><h1>Frameworks</h1></div>
+      <button type="button" class="quiet" id="reload">Reload posts</button>
+    </div>
+    <p id="feed-status" class="status" role="status">Loading approved posts…</p>
+    <div id="workspace" class="workspace" hidden>
+      <nav class="post-nav" aria-label="Study posts">
+        <h2>Study posts</h2>
+        <ol id="post-list"></ol>
+        <div class="post-picker">
+          <label for="post-select">Choose a post</label>
+          <select id="post-select"></select>
+        </div>
+      </nav>
+      <article class="sheet" aria-labelledby="post-title">
+        <div class="sheet-header">
+          <p id="position" class="kicker"></p>
+          <h2 id="post-title" tabindex="-1"></h2>
+          <p id="objective" class="objective"></p>
+          <div class="mode" role="group" aria-label="Study mode">
+            <button type="button" id="read-mode" aria-pressed="true">Read</button>
+            <button type="button" id="practice-mode" aria-pressed="false">Practice recall</button>
+          </div>
+        </div>
+        <div id="read-panel" class="content">
+          <div id="read-concepts"></div>
+          <ol id="read-claims" class="claims"></ol>
+        </div>
+        <div id="practice-panel" class="content" hidden>
+          <h3 class="question" id="prompt"></h3>
+          <label for="answer">Your answer <span>(optional)</span></label>
+          <textarea id="answer" rows="4" autocomplete="off" spellcheck="false" placeholder="Try recalling the answer before revealing the key points."></textarea>
+          <p class="hint">Your notes stay in this tab until you refresh the page or close it.</p>
+          <button type="button" id="reveal" class="primary" aria-expanded="false" aria-controls="key-points">Show key points</button>
+          <div id="key-points" hidden>
+            <h3>Compare with the sources</h3>
+            <div id="recall-concepts"></div>
+            <ol id="recall-claims" class="claims"></ol>
+          </div>
+        </div>
+        <footer class="pager">
+          <button type="button" id="previous" class="quiet">Previous post</button>
+          <button type="button" id="next" class="quiet">Next post</button>
+        </footer>
+      </article>
+    </div>
+  </main>
+</body>
+</html>

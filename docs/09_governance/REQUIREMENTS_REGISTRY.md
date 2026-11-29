@@ -31,3 +31,33 @@ Traceability: REQ-01 charter; 02/12/14 architecture; 03/05 integrations; 04/06/0
 - D-013: The technical pilot uses synthetic data only. Real learner events or private source material require a later owner-approved data policy and scope. Relevant: REQ-03/04/08/12/13.
 
 These constraints do not change C/P/R classifications or count as acceptance evidence. Proposed milestone coverage remains in `docs/08_development/PHASE0_PILOT_CONTRACTS_DRAFT.md` for later owner review.
+
+## Bounded book-chapter tool authorization, 2026-11-26
+
+D-016 permits a review-gated local chapter planner and Zotero reference/attachment tool for REQ-03/04, using existing pinned PDF code for REQ-10 and explicit provenance/review checks for proposed REQ-13. Synthetic tests and read-only book checks do not satisfy the broader acceptance evidence for these requirements. D-013's Paideia real-source ingestion boundary remains in force.
+
+## Local-only real-source extraction approval, 2026-11-26
+
+D-017 supplies a bounded real-source data policy and scope for a separate Docling ingestion pilot (REQ-03/04/10/13). It does not change the synthetic D-014 learning loop, authorize real learner events under REQ-08, or satisfy the broader acceptance evidence. Citation and layout validation remain pending.
+
+## Concept-to-evidence graph proof, 2026-11-26
+
+D-018 allows a local, candidate-only graph projection of the D-017 source group for REQ-04/09 and prepares review-gated feed-post design for REQ-06. It does not establish claim support, publish posts/cards, validate general NER, select Neo4j under REQ-18, or satisfy acceptance evidence for those requirements.
+
+## Scholarly discovery proof, 2026-11-26
+
+D-019 permits a bounded read-only public-metadata discovery route for REQ-03/04/09/10/13. It does not approve a new API dependency, bulk harvesting, automatic Zotero import, source-content transfer, or claim/post/card generation. The exact primary-source lead and provider limitations are recorded in `docs/08_development/SCHOLARLY_DISCOVERY_PILOT.md`.
+
+## Reviewed Zotero paper additions, 2026-11-26
+
+D-020 permits review-gated Zotero journal-article references and local PDF attachments for owner-selected papers (REQ-03/04/10/13). The first article's citation and attachment were verified by readback, then extracted under D-017 and projected as candidate mentions under D-018. This does not count as source-content validation, verified claim support, or acceptance evidence for the full requirements. See `docs/08_development/PAPER_IMPORT_PILOT.md`.
+
+## Private editorial authority, 2026-11-27
+
+D-023 defines the reviewed-claim path into the private study feed (REQ-04/06/13). D-024 assigns editorial responsibility to the agent and records the review and decision requirements (REQ-11/13). The agent may approve eligible private revisions after checking the exact wording and original pages. The feed handoff verifies the revision and citations after approval. See `docs/08_development/STUDY_POST_WORKFLOW.md`.
+
+D-025 exposes approved, current posts and original page citations in the local reader and provides browser-local recall practice (REQ-04/06/13). See `docs/08_development/PRIVATE_FRAMEWORKS_READER.md`.
+
+D-026 uses current reviewed claim IDs to connect concepts, supporting PDF pages, approved posts and Anki card records in a browsable private graph (REQ-04/05/06/09/13). See `docs/08_development/FRAMEWORKS_KNOWLEDGE_GRAPH.md`.
+
+D-027 uses those reviewed concept profiles in private study posts and proposed Anki edits, with page citations and distinct labels for sourced examples, illustrative examples, and bilingual classroom suggestions (REQ-04/05/06/13).

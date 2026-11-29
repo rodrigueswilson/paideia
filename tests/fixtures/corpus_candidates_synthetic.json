@@ -1,0 +1,24 @@
+{
+  "schema": "paideia.corpus.candidates/1",
+  "method": "synthetic-hand-written",
+  "candidates": [
+    {"id": "C1", "claim": "Retrieval practice may improve later recall for some adult learners.",
+     "spans": [{"quote": "Retrieval practice may improve later recall for some adult learners (Rowan, 2001)."}],
+     "attribution": ["Rowan, 2001"]},
+    {"id": "C2", "claim": "Short quizzes helped more than rereading.",
+     "spans": [{"quote": "short quizzes helped more than rereading"}],
+     "attribution": ["Rowan et al., 2003"]},
+    {"id": "C3", "claim": "Learners who space practice retain more than learners who mass practice.",
+     "spans": [{"quote": "Learners who space their practice tend to retain more"}],
+     "attribution": []},
+    {"id": "C4", "claim": "Delayed feedback reduces errors in children.",
+     "spans": [{"quote": "Delayed feedback can reduce errors"}],
+     "attribution": ["Pell (2012)"]},
+    {"id": "C5", "claim": "Feedback always helps every learner.",
+     "spans": [{"quote": "Feedback always helps every learner."}],
+     "attribution": []},
+    {"id": "C6", "claim": "Ostrom found no difference for adults.",
+     "spans": [{"quote": "Dr. Ostrom found no difference for adults."}],
+     "attribution": ["Ostrom"]}
+  ]
+}

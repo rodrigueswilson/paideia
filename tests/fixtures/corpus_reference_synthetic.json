@@ -1,0 +1,28 @@
+{
+  "schema": "paideia.corpus.reference/1",
+  "name": "synthetic corpus fixture reference set",
+  "note": "Entirely synthetic. Claims refer to tests/fixtures/corpus_synthetic.py; authors and years are fictitious.",
+  "items": [
+    {"id": "R1", "split": "held_out", "kind": "reported_finding",
+     "claim": "Retrieval practice may improve later recall for some adult learners.",
+     "spans": [{"quote": "Retrieval practice may improve later recall for some adult learners"}],
+     "attribution": {"type": "reported", "citations": ["Rowan, 2001"]}},
+    {"id": "R2", "split": "held_out", "kind": "reported_finding",
+     "claim": "Short quizzes helped more than rereading, according to Rowan and colleagues.",
+     "spans": [{"quote": "short quizzes helped more than rereading"}],
+     "attribution": {"type": "reported", "citations": ["Rowan et al. (2003)"]}},
+    {"id": "R3", "split": "tuning", "kind": "reported_finding",
+     "claim": "Spacing matters: learners who space their practice tend to retain more over several weeks than learners who mass their practice.",
+     "spans": [{"quote": "Spacing often matters."},
+               {"quote": "Learners who space their practice tend to retain more over several weeks than learners who mass their practice"}],
+     "attribution": {"type": "reported", "citations": ["Ostrom and Pell (2010)"]}},
+    {"id": "R4", "split": "tuning", "kind": "recommendation",
+     "claim": "Feedback should follow each attempt.",
+     "spans": [{"quote": "feedback should follow each attempt"}],
+     "attribution": {"type": "own"}},
+    {"id": "R5", "split": "held_out", "kind": "reported_finding",
+     "claim": "Delayed feedback can reduce errors in children aged 8 to 10 years.",
+     "spans": [{"quote": "Delayed feedback can reduce errors in children aged 8 to 10 years"}],
+     "attribution": {"type": "reported", "citations": ["Pell, 2012"]}}
+  ]
+}
