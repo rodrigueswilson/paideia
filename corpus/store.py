@@ -154,6 +154,7 @@ CREATE TABLE IF NOT EXISTS candidates (          -- phase 2: drafted claims; nev
     qualifier_flags_json TEXT NOT NULL,        -- cues in the spans missing from the claim (proposal 4.4)
     attribution_flags_json TEXT NOT NULL,      -- attribution rule findings (proposal 4.4)
     trace_json TEXT NOT NULL,                  -- the select / disambiguate step output for the source sentence(s)
+    context_flags_json TEXT NOT NULL DEFAULT '[]',  -- the claim does not stand alone (pronoun or connective opener)
     UNIQUE(run_id, ordinal)
 );
 CREATE INDEX IF NOT EXISTS idx_candidates_run ON candidates(run_id, status);
@@ -208,6 +209,9 @@ def connect(path) -> sqlite3.Connection:
                 db.execute("UPDATE meta SET value=? WHERE key='schema_version'", (str(SCHEMA_VERSION),))
             elif int(row[0]) != SCHEMA_VERSION:
                 raise ValueError(f"Unsupported corpus store schema version {row[0]}")
+            # stores created by earlier phase 2 development builds lack this column
+            if "context_flags_json" not in {r[1] for r in db.execute("PRAGMA table_info(candidates)")}:
+                db.execute("ALTER TABLE candidates ADD COLUMN context_flags_json TEXT NOT NULL DEFAULT '[]'")
     except Exception:
         db.close()
         raise

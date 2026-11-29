@@ -11,6 +11,11 @@
   same sentence but outside the quoted span, is not enough. Resolving the
   callout to a reference entry is phase 3 work.
 
+- ``context_flags``: a claim must stand alone (proposal 4.3, step 2). A claim
+  that opens with a pronoun, a demonstrative or a discourse connective
+  ("These can be measured...", "He then...", "Thus, ...") still depends on
+  its paragraph.
+
 Flags sort the review queue. They never approve or reject a claim's content.
 """
 
@@ -106,4 +111,29 @@ def attribution_flags(attribution: dict, span_text: str) -> list[str]:
     return flags
 
 
-__all__ = ["locate", "qualifier_flags", "callouts", "attribution_flags"]
+DEPENDENT_OPENERS = ("this", "these", "those", "that", "it", "its", "they", "them", "their", "he", "she", "his",
+                     "her", "such", "both", "the former", "the latter", "the same", "here", "there")
+CONNECTIVES = ("thus", "therefore", "however", "nevertheless", "moreover", "furthermore", "in addition",
+               "in other words", "for example", "for instance", "first", "second", "third", "finally",
+               "then", "conversely", "by contrast", "instead", "also", "similarly", "that is", "hence")
+_OPENER = re.compile(r"^[\"'“‘(]*([^\W\d_]+(?:\s+[^\W\d_]+){0,2})", re.UNICODE)
+
+
+def context_flags(claim: str) -> list[str]:
+    """Flag a claim whose first words point back into its paragraph."""
+    match = _OPENER.match(claim.strip())
+    if not match:
+        return []
+    words = match.group(1).casefold().split()
+    for size in (3, 2, 1):
+        head = " ".join(words[:size])
+        if len(words) >= size and head in CONNECTIVES:
+            return [f"starts_with_connective:{head}"]
+    for size in (2, 1):
+        head = " ".join(words[:size])
+        if len(words) >= size and head in DEPENDENT_OPENERS:
+            return [f"starts_with_reference:{head}"]
+    return []
+
+
+__all__ = ["locate", "qualifier_flags", "callouts", "attribution_flags", "context_flags"]

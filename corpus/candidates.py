@@ -35,7 +35,7 @@ from .scorer import CANDIDATE_SCHEMA
 from .store import canonical, hash_value, stable_id
 
 STAGE = "candidates"
-VERSION = "1"
+VERSION = "1"  # prompt variant 2 (standalone, single-proposition wording) lost qualifiers on tuning; not adopted
 PARAGRAPH_LABELS = ("text", "list_item")
 DEFAULT_PARAMS = {"paragraph_labels": list(PARAGRAPH_LABELS), "neighbour_chars": 700, "steps": "claimify-3"}
 
@@ -218,6 +218,7 @@ def ground(context: dict, steps: dict) -> list[dict]:
             "sentence_ids": sentence_ids, "spans": spans, "attribution": attribution,
             "qualifier_flags": checks.qualifier_flags(text, span_text) if aligned else [],
             "attribution_flags": checks.attribution_flags(attribution, span_text) if aligned else [],
+            "context_flags": checks.context_flags(text) if aligned else [],
             "trace": {"sentences": numbers,
                       "select": [trace["select"].get(n) for n in numbers if n in trace["select"]],
                       "disambiguate": [trace["disambiguate"].get(n) for n in numbers if n in trace["disambiguate"]],
@@ -227,9 +228,17 @@ def ground(context: dict, steps: dict) -> list[dict]:
 
 
 # ---------------------------------------------------------------- the stage
+def _source_sha256(module) -> str:
+    """The rules live in another module; their source is part of this stage's method hash."""
+    import inspect
+    from hashlib import sha256
+    return sha256(inspect.getsource(module).encode()).hexdigest()
+
+
 def _row_hash_values(db, run_id: str) -> list:
     return [[row["node_id"], row["claim"], row["status"], row["reject_reason"], row["spans_json"],
-             row["attribution_json"], row["qualifier_flags_json"], row["attribution_flags_json"]]
+             row["attribution_json"], row["qualifier_flags_json"], row["attribution_flags_json"],
+             row["context_flags_json"]]
             for row in db.execute("SELECT * FROM candidates WHERE run_id=? ORDER BY ordinal", (run_id,))]
 
 
@@ -244,7 +253,7 @@ def make_stage(db, model, extraction_id: str, node_ids=None, params: dict | None
     selected = contexts(units, node_ids, params["neighbour_chars"])
     selection = hash_value(sorted(item["node_id"] for item in selected))
     stage_params = {**params, "extraction_id": extraction_id, "selection_sha256": selection,
-                    "model": model.describe()}
+                    "model": model.describe(), "checks_sha256": _source_sha256(checks)}
 
     def function(db, _subject, run_params):
         return _run(db, CachedModel(model, db), extraction_id, selected, run_params["_run_id"])
@@ -260,20 +269,23 @@ def _run(db, model, extraction_id: str, selected: list[dict], run_id: str) -> di
         drafted.append((context, ground(context, draft(model, context))))
     ordinal = 0
     counts = {"paragraphs": len(selected), "aligned": 0, "rejected": 0, "with_qualifier_flags": 0,
-              "with_attribution_flags": 0, "model_cache_hits": model.hits, "model_calls": model.misses}
+              "with_attribution_flags": 0, "with_context_flags": 0, "model_cache_hits": model.hits, "model_calls": model.misses}
     reasons: dict[str, int] = {}
     for context, rows in drafted:
         for row in rows:
             candidate_id = stable_id("candidate", run_id, ordinal)
-            db.execute("""INSERT INTO candidates VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            db.execute("""INSERT INTO candidates (candidate_id, run_id, extraction_id, node_id, ordinal, claim,
+                          status, reject_reason, sentence_ids_json, spans_json, attribution_json, qualifier_flags_json,
+                          attribution_flags_json, trace_json, context_flags_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                        (candidate_id, run_id, extraction_id, context["node_id"], ordinal, row["claim"],
                         row["status"], row["reject_reason"], canonical(row["sentence_ids"]), canonical(row["spans"]),
                         canonical(row["attribution"]), canonical(row["qualifier_flags"]),
-                        canonical(row["attribution_flags"]), canonical(row["trace"])))
+                        canonical(row["attribution_flags"]), canonical(row["trace"]), canonical(row["context_flags"])))
             ordinal += 1
             counts[row["status"]] += 1
             counts["with_qualifier_flags"] += bool(row["qualifier_flags"])
             counts["with_attribution_flags"] += bool(row["attribution_flags"])
+            counts["with_context_flags"] += bool(row["context_flags"])
             if row["reject_reason"]:
                 reasons[row["reject_reason"]] = reasons.get(row["reject_reason"], 0) + 1
     counts["model_cache_hits"], counts["model_calls"] = model.hits, model.misses
@@ -301,7 +313,8 @@ def load(db, run_id: str, *, status: str | None = "aligned") -> list[dict]:
                     "sentence_ids": json.loads(row["sentence_ids_json"]), "spans": json.loads(row["spans_json"]),
                     "attribution": json.loads(row["attribution_json"]),
                     "qualifier_flags": json.loads(row["qualifier_flags_json"]),
-                    "attribution_flags": json.loads(row["attribution_flags_json"])})
+                    "attribution_flags": json.loads(row["attribution_flags_json"]),
+                    "context_flags": json.loads(row["context_flags_json"])})
     return out
 
 
@@ -324,7 +337,7 @@ def queue(db, run_id: str, support_run: str | None = None) -> list[dict]:
     rows = load(db, run_id)
     for row in rows:
         row["support"] = scores.get(row["candidate_id"])
-    rows.sort(key=lambda row: (len(row["qualifier_flags"]) + len(row["attribution_flags"]),
+    rows.sort(key=lambda row: (len(row["qualifier_flags"]) + len(row["attribution_flags"]) + len(row["context_flags"]),
                                -(row["support"] if row["support"] is not None else -1.0)))
     for rank, row in enumerate(rows, 1):
         row["queue_rank"] = rank
@@ -344,7 +357,7 @@ def export(db, run_id: str, support_run: str | None = None) -> dict:
                             "attribution": row["attribution"]["citations"],
                             "attribution_type": row["attribution"]["type"],
                             "qualifier_flags": row["qualifier_flags"], "attribution_flags": row["attribution_flags"],
-                            "support": row["support"], "queue_rank": row["queue_rank"]}
+                            "context_flags": row["context_flags"], "support": row["support"], "queue_rank": row["queue_rank"]}
                            for row in queue(db, run_id, support_run)]}
 
 

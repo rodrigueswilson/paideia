@@ -66,6 +66,15 @@ class ChecksTest(unittest.TestCase):
                          ["uncited_callout_in_spans"])
 
 
+    def test_context_rule_flags_claims_that_do_not_stand_alone(self):
+        self.assertEqual(checks.context_flags("These can easily be measured."), ["starts_with_reference:these"])
+        self.assertEqual(checks.context_flags("He then gave the test."), ["starts_with_reference:he"])
+        self.assertEqual(checks.context_flags("In other words, quizzes help."),
+                         ["starts_with_connective:in other words"])
+        self.assertEqual(checks.context_flags("Theories of practice differ."), [])
+        self.assertEqual(checks.context_flags("Heidi tested the children."), [])
+
+
 class ModelInterfaceTest(unittest.TestCase):
     def test_schema_validation(self):
         validate({"sentences": [{"id": 1, "checkable": True, "kept_text": "x"}]}, candidates.SELECT_SCHEMA)
