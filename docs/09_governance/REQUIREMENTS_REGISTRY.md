@@ -61,3 +61,5 @@ D-025 exposes approved, current posts and original page citations in the local r
 D-026 uses current reviewed claim IDs to connect concepts, supporting PDF pages, approved posts and Anki card records in a browsable private graph (REQ-04/05/06/09/13). See `docs/08_development/FRAMEWORKS_KNOWLEDGE_GRAPH.md`.
 
 D-027 uses those reviewed concept profiles in private study posts and proposed Anki edits, with page citations and distinct labels for sourced examples, illustrative examples, and bilingual classroom suggestions (REQ-04/05/06/13).
+
+D-028 to D-032 record the owner decisions on the extraction pipeline redesign (`docs/08_development/EXTRACTION_PIPELINE_REDESIGN_PROPOSAL_2026-11-29.md`). D-029 approves phase 2, span-first extraction with independent checks, as implementation evidence for REQ-04/09/13/14; D-028 keeps extraction local (REQ-12). No requirement changes status.

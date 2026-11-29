@@ -28,6 +28,11 @@
 | D-025 | Confirmed | Connect the approved private feed to a local reading and recall view in Paideia |
 | D-026 | Confirmed | Build a browsable private Frameworks graph around reviewed claim IDs |
 | D-027 | Confirmed | Use reviewed Frameworks concept profiles in private posts and proposed Anki edits |
+| D-028 | Confirmed | Extraction model: a larger local model chosen by held-out score; no external processing |
+| D-029 | Confirmed | Approve phase 2 of the extraction redesign (span-first extraction and checks); later phases approved one at a time |
+| D-030 | Confirmed | Authorize REUSE_POLICY review of the redesign components; build the review screen in the existing loopback app |
+| D-031 | Confirmed | Migrate existing claims and posts by import with their hashes and history; do not rebuild them |
+| D-032 | Confirmed | Claude Code leads the extraction redesign; main's decision numbering is canonical and other branches renumber before merging |
 
 For future decisions record ID, status, date, approver, context, alternatives, evidence, consequence, affected requirements and superseded decision. Do not rewrite history.
 
@@ -74,6 +79,52 @@ For future decisions record ID, status, date, approver, context, alternatives, e
 - Evidence: Owner instruction and pre-publication file review. No repository publication is claimed by this decision record alone.
 - Consequence: Commit and publish only reviewed nonprivate files. Keep local setup notes, credentials, databases and private source/learner material ignored. A public repository does not resolve the open source license decision.
 - Affected requirements: REQ-10/11/18 and governance of all public project files.
+- Superseded decision: None.
+
+## D-032 — extraction redesign lead and decision numbering
+
+- Status/date/approver: Confirmed, 2026-11-29, owner. The owner delegated the choice to the agent ("Answer the questions for me with the best recommended option") and approved the agent's recommendation by that instruction.
+- Context: Proposal question O5 and the governance prerequisite in `EXTRACTION_PIPELINE_REDESIGN_PROPOSAL_2026-11-29.md`. Codex's pipeline changes on `codex/anki-evidence-plan` are already merged into main (PR #6), together with phase 1 (PRs #4 and #5). Decision IDs D-016 to D-024 on `codex/synthetic-feed-prototype` collide with the IDs on main.
+- Alternatives considered: Codex leads; Claude Code leads; no single lead. For numbering: renumber main, or keep main and renumber the unmerged branch.
+- Consequence: Claude Code is the lead for the extraction redesign (`corpus/` and the phase 2–4 stages) and integrates accepted changes there. Codex keeps ownership of its existing modules and of the feed and trial work; changes by either agent to the other's area go through a task record. Main's numbering is canonical. Any unmerged branch, including `codex/synthetic-feed-prototype`, renumbers its decisions after the highest ID on main before merging, and records the old-to-new mapping.
+- Affected requirements: REQ-11 (governance).
+- Superseded decision: None.
+
+## D-031 — migration of existing claims and posts
+
+- Status/date/approver: Confirmed, 2026-11-29, owner. The owner delegated the choice to the agent ("Answer the questions for me with the best recommended option") and approved the agent's recommendation by that instruction.
+- Context: Proposal question O4.
+- Alternatives considered: Import existing records (recommended); rebuild claims and posts from sources.
+- Consequence: Existing claim and post revisions are imported into the corpus store unchanged, with their revision hashes, history and a `migrated_from` link. Old stores stay read-only until phase 4 passes, then are archived under the retention decision. Rebuilding is not used, because it would break approved revision hashes and lose the editorial record. Migration itself is phase 4 work and is not approved by this decision.
+- Affected requirements: REQ-13.
+- Superseded decision: None.
+
+## D-030 — redesign dependencies and review screen
+
+- Status/date/approver: Confirmed, 2026-11-29, owner. The owner delegated the choice to the agent ("Answer the questions for me with the best recommended option") and approved the agent's recommendation by that instruction.
+- Context: Proposal question O3 and the component table in section 5 of the proposal.
+- Alternatives considered: Authorize review of all listed components or none; build the review screen or adopt Argilla.
+- Consequence: Agents may run the REUSE_POLICY check (exact version, license, dependencies, security, maintenance) on each section 5 component when its phase needs it, and record the result before adoption. Adoption of a dependency that fails or has an unresolved license is not authorized. The review screen is built in the existing loopback app, which avoids a separate server and keeps data local; Argilla is not adopted. Built-in SQLite features are preferred, and optional tools (DSPy, Apache Hamilton) are not adopted unless a phase shows a measured need.
+- Affected requirements: REQ-10, REQ-14.
+- Superseded decision: None.
+
+## D-029 — phase 2 of the extraction redesign
+
+- Status/date/approver: Confirmed, 2026-11-29, owner. The owner delegated the choice to the agent ("Answer the questions for me with the best recommended option") and approved the agent's recommendation by that instruction.
+The owner also stated "Phase 2 is approved".
+- Context: Proposal question O2. Phase 1 (corpus store, structure, sentences, search, scorer and baseline) is merged into main; the phase 0 methods are scored on the held-out split as the baseline (see `DOCLING_UPGRADE_TRIAL_REPORT_2026-11-29.md`).
+- Alternatives considered: Approve all phases at once; approve phases one at a time on their acceptance results (recommended).
+- Consequence: Bounded implementation of phase 2 is approved: a candidates stage with span-first extraction per paragraph, schema-enforced output, span alignment, the deterministic qualifier and attribution rules, and an independent support check, all scored with the corpus scorer. Real sources are processed locally only under D-017 and D-028, in Git-ignored stores. Candidates never approve, publish or write to Anki, Zotero or editorial stores. Extending the reference set with full-paragraph annotations, which coverage needs, is part of this phase. Acceptance (proposal section 7): on held-out data, coverage at least 5× baseline, support at least baseline, qualifier preservation above baseline. Phases 3 and 4 need their own approval.
+- Affected requirements: REQ-04, REQ-09, REQ-13, REQ-14 (implementation evidence only).
+- Superseded decision: None.
+
+## D-028 — extraction model and processing location
+
+- Status/date/approver: Confirmed, 2026-11-29, owner. The owner delegated the choice to the agent ("Answer the questions for me with the best recommended option") and approved the agent's recommendation by that instruction.
+- Context: Proposal question O1. The recorded phase 0 results show the current Qwen3-1.7B drafter preserves neither target claims nor qualifiers. The owner's machine has a 24 GB GPU.
+- Alternatives considered: (a) a larger local model; (b) owner-consented external processing for named sources; (c) keep the current model. Option (a) is chosen: it keeps the local-only boundary of D-017 and needs no new data policy, and (c) would leave phase 2's targets out of reach.
+- Consequence: The phase 2 drafter is a local open-weight model that fits in 24 GB (for example a quantized model in the 14–32 billion parameter range), served by a local runtime with schema-enforced output. Candidate models are compared with the corpus scorer on the tuning split, and the choice is confirmed on the held-out split and recorded in `runs`. Model license and source are checked under D-030. No source text is sent to external services. If no local model meets phase 2's targets, option (b) needs a separate owner decision.
+- Affected requirements: REQ-04, REQ-12, REQ-13.
 - Superseded decision: None.
 
 ## D-027 — Frameworks concept study material
