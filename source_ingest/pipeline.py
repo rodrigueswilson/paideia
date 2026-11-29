@@ -36,6 +36,7 @@ OPTIONS = {
     "allow_external_plugins": False,
 }
 MAX_SOURCE_BYTES = 200 * 1024 * 1024
+DOCLING_REQUIREMENTS = Path(__file__).resolve().parents[1] / "requirements-docling.txt"
 
 
 def now() -> str:
@@ -44,6 +45,14 @@ def now() -> str:
 
 def stable_id(*parts) -> str:
     return sha256("\x1f".join(str(part) for part in parts).encode()).hexdigest()
+
+
+def pinned_docling_version() -> str:
+    pins = [line.strip().split("==", 1)[1] for line in DOCLING_REQUIREMENTS.read_text(encoding="utf-8").splitlines()
+            if line.strip().startswith("docling==")]
+    if len(pins) != 1 or not pins[0]:
+        raise ValueError("requirements-docling.txt must contain exactly one Docling version pin")
+    return pins[0]
 
 
 def enclosure_path(attachment: dict) -> Path:
@@ -382,7 +391,7 @@ def ingest(manifest_path: Path, db_path: Path, commit=False, client=None, conver
     if manifest.get("approved_local_only") is not True:
         raise ValueError("Owner-approved local-only policy must be recorded in manifest before commit")
     version = importlib.metadata.version("docling")
-    if version != "2.82.0":
+    if version != pinned_docling_version():
         raise ValueError(f"Unreviewed Docling version: {version}")
     store = IngestStore(db_path)
     converters = {}

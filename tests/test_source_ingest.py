@@ -93,8 +93,8 @@ class SourceIngestTests(unittest.TestCase):
         manifest["sources"][0]["original_pdf_start"] = 12
         self.manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
         converter = FakeConverter()
-        dependencies = {"docling": "2.82.0", "docling-core": "2.108.0", "torch": "2.5.1"}
-        with patch("source_ingest.pipeline.importlib.metadata.version", return_value="2.82.0"), \
+        dependencies = {"docling": "2.154.0", "docling-core": "2.108.0", "torch": "2.5.1"}
+        with patch("source_ingest.pipeline.importlib.metadata.version", return_value="2.154.0"), \
              patch("source_ingest.pipeline.dependency_versions", return_value=dependencies):
             first = ingest(self.manifest_path, self.db_path, commit=True, client=self.zotero, converter=converter)
             second = ingest(self.manifest_path, self.db_path, commit=True, client=self.zotero, converter=converter)
@@ -131,6 +131,16 @@ class SourceIngestTests(unittest.TestCase):
         self.pdf.write_bytes(self.pdf.read_bytes() + b"changed")
         with self.assertRaisesRegex(ValueError, "changed"):
             validate_manifest(manifest, self.zotero)
+        self.assertFalse(self.db_path.exists())
+
+    def test_ingest_gate_uses_requirements_pin(self):
+        manifest = self.manifest()
+        manifest["approved_local_only"] = True
+        self.manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        with patch("source_ingest.pipeline.importlib.metadata.version", return_value="2.82.0"):
+            with self.assertRaisesRegex(ValueError, "Unreviewed Docling version: 2.82.0"):
+                ingest(self.manifest_path, self.db_path, commit=True, client=self.zotero,
+                       converter=FakeConverter())
         self.assertFalse(self.db_path.exists())
 
     def test_non_pdf_discovery_records_leads_without_ingesting_them(self):

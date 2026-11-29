@@ -76,7 +76,7 @@ class BookPageIndexTests(unittest.TestCase):
     def test_ingest_backfill_and_database_only_window(self):
         converter = FakeConverter()
         first, second = self.chapters
-        with patch("source_ingest.pipeline.importlib.metadata.version", return_value="2.82.0"):
+        with patch("source_ingest.pipeline.importlib.metadata.version", return_value="2.154.0"):
             ingest(first[1], self.db, commit=True, client=first[2], converter=converter)
             ingest(second[1], self.db, commit=True, client=second[2], converter=converter,
                    book_manifest=self.book)
@@ -115,7 +115,7 @@ class BookPageIndexTests(unittest.TestCase):
         plan_path.write_text(json.dumps(plan), encoding="utf-8")
         converter = FakeConverter()
         for _, intake, zotero in self.chapters:
-            with patch("source_ingest.pipeline.importlib.metadata.version", return_value="2.82.0"):
+            with patch("source_ingest.pipeline.importlib.metadata.version", return_value="2.154.0"):
                 ingest(intake, self.db, commit=True, client=zotero, converter=converter,
                        book_manifest=self.book, folio_plans=[plan_path])
         rows = book_window(self.db, 42, "BOOK", self.parent_digest, 1, 3)
