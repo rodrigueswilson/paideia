@@ -134,6 +134,12 @@ class ScriptedModel:
         return value
 
 
+def request_key(model, messages: list[dict], schema: dict) -> str:
+    """The ``model_calls`` key of one request: SHA-256 of the model, its description, the messages and the schema."""
+    return sha256(canonical({"model": model.model_id, "describe": model.describe(), "messages": messages,
+                             "schema": schema}).encode()).hexdigest()
+
+
 class CachedModel:
     """Wrap a model with the store's ``model_calls`` cache."""
 
@@ -146,8 +152,7 @@ class CachedModel:
         return self.model.describe()
 
     def generate(self, messages: list[dict], schema: dict) -> dict:
-        key = sha256(canonical({"model": self.model_id, "describe": self.model.describe(), "messages": messages,
-                                "schema": schema}).encode()).hexdigest()
+        key = request_key(self.model, messages, schema)
         row = self.db.execute("SELECT response_json FROM model_calls WHERE request_sha256=?", (key,)).fetchone()
         if row is not None:
             self.hits += 1
