@@ -1,6 +1,6 @@
 # Extraction redesign, phase 2: span-first candidates and independent checks
 
-Status: implemented and measured on 2026-11-29 on branch `claude/pipeline-phase2-extraction-c16806`, task T-5b5e703f-2513-4b80-b84c-b4584f5b4de0. Scope: D-029. Model rule: D-028. Dependency rule: D-030. Lead: D-032. Nothing in this phase approves, publishes or writes outside the corpus store. No source text was sent to an external service by the pipeline (see "Annotation" for the one judgement call).
+Status: **accepted by the owner on 2026-11-29 (D-033)**; implemented and measured on 2026-11-29 on branch `claude/pipeline-phase2-extraction-c16806`, task T-5b5e703f-2513-4b80-b84c-b4584f5b4de0. Scope: D-029. Model rule: D-028. Dependency rule: D-030. Lead: D-032. Nothing in this phase approves, publishes or writes outside the corpus store. No source text was sent to an external service by the pipeline (see "Annotation" for the one judgement call).
 
 **Result against the D-029 acceptance test (held-out, full-paragraph annotations):**
 
@@ -10,7 +10,7 @@ Status: implemented and measured on 2026-11-29 on branch `claude/pipeline-phase2
 | Support ≥ baseline | 1.000 (5 of 5; 95% interval 0.57–1.00) | **0.978** (88 of 90; 0.92–0.99) | **Not met as written.** No statistically meaningful drop. |
 | Strict qualifier preservation > baseline | 0.333 (1 of 3) | **0.867** (78 of 90) | **Met** |
 
-The support criterion is missed by two matches out of 90. In both, the reference claim joins two sentences and the model wrote one correct claim per sentence, so the matched claim's spans hold only one of the two sentences (support is measured by span containment). Neither miss is an unsupported statement. The baseline's 1.000 rests on 5 matches. The proposal's adoption rule ("without a statistically meaningful drop in support") is met, but the literal ≥ is not, so whether phase 2 passes is for the owner to decide.
+The support criterion is missed by two matches out of 90. In both, the reference claim joins two sentences and the model wrote one correct claim per sentence, so the matched claim's spans hold only one of the two sentences (support is measured by span containment). Neither miss is an unsupported statement. The baseline's 1.000 rests on 5 matches. The proposal's adoption rule ("without a statistically meaningful drop in support") is met, but the literal ≥ is not. The owner accepted phase 2 on that reading (D-033).
 
 ## What was built (all in `corpus/`)
 

@@ -33,6 +33,7 @@
 | D-030 | Confirmed | Authorize REUSE_POLICY review of the redesign components; build the review screen in the existing loopback app |
 | D-031 | Confirmed | Migrate existing claims and posts by import with their hashes and history; do not rebuild them |
 | D-032 | Confirmed | Claude Code leads the extraction redesign; main's decision numbering is canonical and other branches renumber before merging |
+| D-033 | Confirmed | Accept phase 2 of the extraction redesign; `qwen3:14b` is the local drafter; the support shortfall (0.978 against 1.000) is accepted as no meaningful drop |
 
 For future decisions record ID, status, date, approver, context, alternatives, evidence, consequence, affected requirements and superseded decision. Do not rewrite history.
 
@@ -79,6 +80,16 @@ For future decisions record ID, status, date, approver, context, alternatives, e
 - Evidence: Owner instruction and pre-publication file review. No repository publication is claimed by this decision record alone.
 - Consequence: Commit and publish only reviewed nonprivate files. Keep local setup notes, credentials, databases and private source/learner material ignored. A public repository does not resolve the open source license decision.
 - Affected requirements: REQ-10/11/18 and governance of all public project files.
+- Superseded decision: None.
+
+## D-033 — phase 2 acceptance and drafter
+
+- Status/date/approver: Confirmed, 2026-11-29, owner ("Accept phase 2").
+- Context: D-029 acceptance test on the held-out full-paragraph annotations (`EXTRACTION_PHASE2_CANDIDATES.md`). With `qwen3:14b`, coverage was 0.841 against a baseline of 0.047, and strict qualifier preservation was 0.867 against 0.333; both criteria were met. Support by span containment was 0.978 (88 of 90) against the baseline's 1.000 (5 of 5), so the literal "at least baseline" was missed by two matches. In both, the model split a two-sentence reference claim into two correct claims. The 95% intervals overlap (0.92–0.99 against 0.57–1.00).
+- Alternatives considered: accept phase 2 with the support result read as no statistically meaningful drop (the proposal's adoption rule); hold phase 2 until support reaches 1.000 on held-out.
+- Consequence: Phase 2 is accepted. `qwen3:14b` (Ollama digest `bdbd181c33f2`, chosen on the tuning split under D-028 and recorded as a `model_selection` run) is the local drafter, and MiniCheck-Flan-T5-Large is the support checker. Candidates remain unapproved review items; nothing is published or written to Anki, Zotero or editorial stores. Phases 3 and 4 still need their own approval (D-029).
+- Not decided here: whether the agent's in-session reading of source paragraphs to write reference annotations is acceptable under D-017, and the planned comparison with a hosted model, which needs a change to D-017/D-028.
+- Affected requirements: REQ-04, REQ-13 (implementation evidence only).
 - Superseded decision: None.
 
 ## D-032 — extraction redesign lead and decision numbering
