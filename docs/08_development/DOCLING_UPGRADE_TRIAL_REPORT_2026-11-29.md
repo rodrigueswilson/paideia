@@ -1,8 +1,8 @@
-# Docling upgrade trial: interim report (synthetic stage)
+# Docling upgrade trial: report
 
-Status: **interim**, 2026-11-29. Plan: `DOCLING_UPGRADE_TRIAL_PLAN_2026-11-29.md` (Proposed; trial approved by the owner on 2026-11-29). Task: T-fafdf33b-c2dd-442f-bcac-3763a60ecb74. Branch: `claude/docling-upgrade-trial`.
+Status: **complete except held-out scoring**, 2026-11-29. Plan: `DOCLING_UPGRADE_TRIAL_PLAN_2026-11-29.md` (Proposed; trial approved by the owner on 2026-11-29). Task: T-fafdf33b-c2dd-442f-bcac-3763a60ecb74. Branch: `claude/docling-upgrade-trial`.
 
-Only the synthetic stage has run. No real PDF, `data/`, Zotero or Anki material was read, because the owner has not yet chosen the trial sources (plan section 5). Nothing here is a recommendation to adopt; the section 8 criteria need the real sources.
+Both stages have run: the synthetic stage, and a real-source stage on six sources that the agent chose under the owner's instruction (2026-11-29: "Please do the test yourself, choose the ones it seem to you more representative"). Real sources were read locally only. Their stores, per-sentence differences and page images stay in the Git-ignored `data/docling-trial/` folder and the session scratchpad. This report keeps aggregate counts, labels and document hashes only, with no source text or titles. Held-out scoring (criterion 5) still waits for the phase 0 reference set. The recommendation is in "Section 8 criteria" below; it is not an adoption decision.
 
 Arms: **pinned** Docling 2.82.0 in the project venv, and **candidate** Docling 2.150.1 in a separate venv outside every repository. Both use `source_ingest.pipeline.OPTIONS` unchanged. Input: the synthetic two-page PDF in `tests/fixtures/corpus_synthetic.py` (SHA-256 `6894f86a…bc870`).
 
@@ -17,7 +17,7 @@ Arms: **pinned** Docling 2.82.0 in the project venv, and **candidate** Docling 2
   - New tests in `tests/test_corpus_trial.py`.
 - The guard now applies to every `corpus` conversion, including pinned ones.
 
-## Results
+## Synthetic-stage results
 
 ### Offline proof
 Both arms converted with **0 network attempts** under the guard, including model loading.
@@ -53,12 +53,6 @@ Both arms converted with **0 network attempts** under the guard, including model
 
 Two pages are too few to judge speed; the real sources decide criterion 6.
 
-### 6C Locators and scoring
-Not run: needs the owner's sources, existing claim runs and the reference set.
-
-### 6D Manual check against original pages
-Not run: needs the owner's sources.
-
 ### 6E Dependency review (partial)
 - **New packages:** `docling-slim`, `httpx`, `httpcore`, `httpx2`, `httpcore2`, `h11`, `anyio`, `websockets`, `truststore`, `hf-xet`, `langcodes`, `mail-parser`, `python-oxmsg`, `olefile`. Removed: `jsonlines`. Several of the new packages are network clients (`httpx`, `httpx2`, `websockets`, `hf-xet`). The offline guard shows they are not used during conversion with these settings.
 - **Major-version changes:** `docling-ibm-models` 3.15 → 4.0.5, `docling-parse` 5.11 → 7.28, `huggingface-hub` 0.36 → 2.5, `transformers` 4.57 → 5.24, `pillow` 12.3 → 13.0. Minor: `tokenizers`, `typer`.
@@ -66,12 +60,127 @@ Not run: needs the owner's sources.
 - **Vulnerability scan:** not run; `pip-audit` needs the separate approval in plan section 7, item 5.
 - **Maintenance:** about 70 releases in 8 months (2.82.0 on 2026-03-25 to 2.154.0 on 2026-11-26), which is active but fast-moving. Upstream issues were not reviewed.
 
+## Real-source stage
+
+### Sources (chosen to cover plan section 5)
+
+| Label | Kind | Pages | SHA-256 | Covers |
+|---|---|---|---|---|
+| S1 | Textbook chapter (bookSection) | 38 | `b64f904b…5064e` | Book manifest, reviewed folio plan (37 of 38 pages), existing reviewed claims and 24 held-out claim candidates |
+| S2 | Textbook chapter, same book | 30 | `ad5a7655…9b8bf` | Book manifest, reviewed folio plan, figures with captions, margin labels, one numbered heading |
+| S3 | Journal article | 19 | `6025831b…69e2a` | Author–year citations, long reference list |
+| S4 | Practitioner journal article | 12 | `8d53ced7…2390b` | Two-column magazine layout, sidebars, figures, a table, running footers |
+| S5 | Edited-book chapter | 18 | `d21efc2d…9aee4` | Printed folios from the manifest offset, footnotes, many paragraphs that cross pages |
+| S6 | Journal article | 9 | `37cf4126…3c8e6` | Notes, a key-value block, figures, short reference list |
+
+Each arm built its own store per source (`corpus build` with the source's approved `source_ingest` manifest and, for S1 and S2, the book manifest and folio plan). Both arms used the same page stage, so page labels are identical. No existing store was opened for writing.
+
+### Offline proof (criterion 1)
+All 12 builds and all 24 timing conversions: **0 network attempts**.
+
+### 6A Structure
+
+| | Nodes | Furniture | Headings | Sentences | Crossing a page | Text agreement (pinned found in candidate / reverse) |
+|---|---|---|---|---|---|---|
+| S1 | 496 → 494 | 73 → 73 | 28 → 27 | 1410 → 1410 | 17 → 17 | 0.80 / 0.80 |
+| S2 | 383 → 375 | 59 → 50 | 46 → 46 | 964 → 963 | 11 → **15** | 0.85 / 0.85 |
+| S3 | 303 → 303 | 20 → 19 | 29 → 29 | 866 → 848 | 12 → 12 | 0.74 / 0.75 |
+| S4 | 165 → 153 | 23 → 17 | 19 → 19 | 410 → 406 | 8 → 7 | 0.88 / 0.89 |
+| S5 | 159 → 157 | 38 → 37 | 15 → 16 | 394 → 392 | 15 → **41** | 0.98 / 0.99 |
+| S6 | 137 → 135 | 19 → 18 | 13 → 12 | 388 → 388 | 3 → 3 | 0.71 / 0.71 |
+
+No node was outside reading order in either arm. Every heading has depth 1 in both arms. Docling gave the level for all of them except one numbered heading in S2, the same in both arms.
+
+**Why text agreement is low.** It is low because of small, systematic text changes, not missing content. Of the 831 pinned sentences with no exact match:
+- 434 differ only in the spacing before punctuation;
+- 213 differ only in quotation marks;
+- 6 differ in both;
+- 178 differ in other ways (104 of them in S3).
+
+The causes:
+- **Punctuation spacing.** 2.82.0 inserts a space where a bold or italic run ends before punctuation: "term ,", "Journal , 12 (3)" (illustrative). 2.150.1 does not.
+- **Quotation marks.** Where the PDF has curly double quotes, 2.82.0 writes a single straight quote; 2.150.1 writes a straight double quote. The PDF text layer of S1 has U+201C there.
+- **Other differences.** These are mostly kerning splits that 2.150.1 repairs ("Y et" becomes "Yet", "A .B." becomes "A.B.", "pre -" becomes "pre-"), sentence boundaries at node edges, and the furniture changes described below.
+
+**Furniture.** The lower furniture counts are merges, not losses. 2.150.1 combines a running header's title and its page number into one furniture node (S2), and stops putting article page numbers in the body text (S4: four folios that 2.82.0 kept as body text are now page footers).
+
+**Headings.** Changes in both directions:
+- S1: the chapter number, title and subtitle become one heading instead of two.
+- S6: the author's name is no longer a heading.
+- S5: double spaces inside headings are normalized. A two-line heading is split into two headings, which is a regression.
+
+### 6B Cost (126 pages in all; one conversion per build plus two timed conversions)
+
+| | 2.82.0 | 2.150.1 | Ratio |
+|---|---|---|---|
+| Build conversions, total (includes model loading) | 115.6 s | 127.3 s | 1.10 |
+| Second timed run, total | 84.7 s | 86.6 s | 1.02 |
+| Seconds per page after the first run, median of the six sources | 0.66 | 0.70 | 1.06 |
+| Peak process memory, largest source | 2.58 GB | 2.60 GB | 1.01 |
+
+Per-source ratios range from 0.75 (S6) to 1.19 (S5).
+
+### 6C Locators of existing claims (criterion 3)
+The 24 held-out claim candidates for S1 store verbatim quotes taken from the pinned pipeline's text.
+- **Exact alignment:** all 24 in the pinned arm; **11 of 24** in the candidate arm. Each of the 13 failures has the same cause: the stored quote carries 2.82.0's single-quote rendering of double quotation marks, which the candidate text no longer has.
+- **After folding quotation marks and punctuation spacing:** all 24 resolve in both arms, to the **same printed pages in all 24 cases**, and every located page set includes the page the claim was reviewed on.
+
+Across all six sources, 4,247 sentences match one-to-one between the arms after the same folding.
+- 4,217 have identical page sets.
+- **30 have a wider set in the candidate arm**: 26 in S5 and 4 in S2.
+- None is narrower.
+
+These are Finding 1 on real material: page-crossing paragraphs whose character spans no longer match, so sentences that lie on one page are attributed to two. In the 6 of these 30 sampled, the PDF text layer settled the page in 4. In all 4, the pinned single page is correct.
+
+Held-out span alignment and support scoring (criterion 5) were not run: the phase 0 reference set is not ready.
+
+### 6D Manual check (criterion 4)
+Method: 20 differing sentences sampled with a fixed seed across all six sources. Most were drawn from the "other" category, the rest from spacing and quote differences. Each arm's sentence was compared with the PDF text layer of its page. The cases the text layer could not settle (5) were checked against rendered page images.
+
+| Outcome | Count |
+|---|---|
+| Candidate correct, pinned wrong | 19 |
+| Pinned correct, candidate wrong | 0 |
+| Both wrong (a reference-list entry split at an initial, differently in each arm) | 1 |
+
+The 19 candidate-correct cases are:
+- spurious spaces before punctuation or inside words (7);
+- quotation marks (6);
+- a reference title that 2.82.0 truncated at a line end;
+- a three-line margin label kept as one unit;
+- a reference entry with a kerning split that also moved a sentence boundary;
+- a sentence that 2.82.0 split before its last line;
+- an article page number that 2.82.0 kept as body text;
+- an ellipsis spacing case, where the print shows the space that the PDF text layer drops.
+
+Outside the sample, two structural regressions are known:
+- the page-attribution widening in 6C (30 sentences);
+- the split two-line heading in S5.
+
+### Section 8 criteria
+
+| Criterion | Result |
+|---|---|
+| 1 Offline proof | **Met**: 0 attempts in 36 conversions. |
+| 2 License and dependency review | **Met for licenses** (no copyleft found). The vulnerability scan was not run (needs approval). New network-client dependencies are noted in 6E. |
+| 3 Locators do not drop | **Not met as stored.** Exact quote alignment drops from 24 to 11 of 24, all for one listed reason (quote-mark rendering). With quote and spacing folding in the aligner, 24 of 24 resolve to the same pages. |
+| 4 Manual check | **Text: met clearly** (19–0). **Page-crossing paragraphs: not met**: 30 of 4,247 matched sentences (0.7%; 6.7% in S5) get a wider page range. |
+| 5 Held-out scoring | **Not run**: no reference set yet. |
+| 6 Speed | **Met**: 1.02–1.10× overall. |
+
+**Recommendation (for the owner and lead; not adopted).** 2.150.1 gives clearly better sentence text on these sources. Do not adopt it yet, for three reasons:
+1. Fix the page attribution of page-crossing paragraphs in `corpus` first. For example, locate each provenance segment in the page's own text instead of trusting Docling's character spans. Then re-run 6C. This is the only measured regression that would affect citations.
+2. Pin the full resolved dependency set for extraction (Finding 2) before any version is used for new stores.
+3. Fold quotation marks and punctuation spacing in quote alignment, so existing claims made from 2.82.0 text still resolve exactly.
+
+If the owner wants the better text sooner, plan section 8 already allows a mix: keep 2.82.0 for sources with reviewed claims and use the candidate for new sources, once the first two items are done.
+
 ## What is needed to continue
 
-1. The owner names 5–8 sources (plan section 5). For each: the PDF or Zotero item, and, where they exist, its source manifest, book manifest and folio plan.
-2. The reference set, for the held-out scoring criterion.
+1. The phase 0 reference set, for the held-out scoring criterion (5).
+2. Owner and lead decisions on the three items in the recommendation. Item 1 is a `corpus` change. Items 2 and 3 touch `source_ingest` and shared pinning, so they need coordination.
 3. Optional: approval to install `pip-audit` in the candidate venv.
 
 ## Cleanup when the trial ends
 
-Delete the candidate venv (its location is in the private session notes, outside the repository), the trial stores, the local Docling model cache (`.cache/docling/models` in the user profile; it did not exist before the trial's download), and the Hugging Face cache entry `models--docling-project--docling-layout-heron-onnx`, which the download added. The other Hugging Face cache entries predate the trial and are used by the pinned version, so they stay.
+Delete the candidate venv (its location is in the private session notes, outside the repository), the trial stores and private difference files under `data/docling-trial/`, the page images in the session scratchpad, the local Docling model cache (`.cache/docling/models` in the user profile; it did not exist before the trial's download), and the Hugging Face cache entry `models--docling-project--docling-layout-heron-onnx`, which the download added. The other Hugging Face cache entries predate the trial and are used by the pinned version, so they stay.
