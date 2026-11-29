@@ -25,6 +25,7 @@ STAGE = "support"
 VERSION = "1"
 CHECK = "support"
 MINICHECK_REPO = "lytang/MiniCheck-Flan-T5-Large"
+MINICHECK_REVISION = "96eafd01cee2d16cf81aaa2fb226b14f422a37b3"  # reviewed under D-030; MIT
 
 
 class SupportChecker(Protocol):
@@ -59,7 +60,7 @@ class MiniCheck:
 
     family = "t5"
 
-    def __init__(self, repo: str = MINICHECK_REPO, *, revision: str | None = None, device: str | None = None,
+    def __init__(self, repo: str = MINICHECK_REPO, *, revision: str = MINICHECK_REVISION, device: str | None = None,
                  max_length: int = 2048, chunk_words: int = 400):
         import os
         os.environ.setdefault("HF_HUB_OFFLINE", "1")
