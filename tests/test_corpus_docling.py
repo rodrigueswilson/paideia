@@ -7,15 +7,17 @@ locally cached layout models (offline; nothing is downloaded or uploaded).
 
 from __future__ import annotations
 
+import importlib.metadata
 import importlib.util
 import json
 import os
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
 from corpus import build as builder
-from corpus import convert, sentences
+from corpus import convert, sentences, trial
 from corpus.store import connect
 from fixtures.corpus_synthetic import synthetic_book_pdf
 
@@ -89,7 +91,8 @@ class IngestStoreImportTest(unittest.TestCase):
             try:
                 self.assertEqual(db.execute("SELECT origin FROM extractions").fetchone()[0], "ingest_export")
                 self.assertEqual(imported["extraction_id"],
-                                 convert.extraction_for_conversion(imported["document_id"], "2.82.0", dict(convert.OPTIONS)))
+                                 convert.extraction_for_conversion(imported["document_id"], importlib.metadata.version("docling"),
+                                                                   dict(convert.OPTIONS)))
                 self.assertEqual({stage["status"] for stage in again["stages"]}, {"skipped"})
                 pages = [tuple(row) for row in db.execute(
                     "SELECT local_page, book_pdf_page, printed_page_label, label_source FROM pages ORDER BY local_page")]
@@ -105,7 +108,7 @@ class IngestStoreImportTest(unittest.TestCase):
                 other.close()
 
 
-@unittest.skipUnless(CONVERT, "set PAIDEIA_DOCLING_CONVERT=1 with Docling 2.82.0 installed")
+@unittest.skipUnless(CONVERT, "set PAIDEIA_DOCLING_CONVERT=1 with the pinned Docling installed")
 class DoclingConversionTest(unittest.TestCase):
     def test_convert_synthetic_pdf_offline(self):
         with TemporaryDirectory() as folder:
@@ -121,10 +124,41 @@ class DoclingConversionTest(unittest.TestCase):
                 settings = json.loads(db.execute("SELECT settings_json FROM extractions").fetchone()[0])
                 self.assertFalse(settings["enable_remote_services"])
                 self.assertEqual(result["extraction_id"],
-                                 convert.extraction_for_conversion(result["document_id"], "2.82.0", settings))
+                                 convert.extraction_for_conversion(result["document_id"], convert.PINNED_DOCLING, settings))
                 expectations(self, db, result["extraction_id"])
             finally:
                 db.close()
+
+
+
+@unittest.skipUnless(HAS_CORE, "docling-core is not installed")
+class UpgradeTrialRunTest(unittest.TestCase):
+    """End to end with both arms in this Python and a saved export instead of conversion."""
+
+    def test_trial_writes_an_aggregate_report_and_a_private_sample_once(self):
+        if importlib.util.find_spec("docling") is None:
+            self.skipTest("docling is not installed")
+        version = importlib.metadata.version("docling")
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "synthetic.pdf").write_bytes(synthetic_book_pdf())
+            (root / "sources.json").write_text(json.dumps({"schema": trial.SOURCES_SCHEMA, "sources": [
+                {"label": "T1", "pdf": "synthetic.pdf", "docling_json": str(DOCLING_JSON),
+                 "quotes": str(FIXTURES / "corpus_candidates_synthetic.json")}]}), encoding="utf-8")
+            out = root / "out"
+            report = trial.run(root / "sources.json", out, candidate_python=sys.executable,
+                               candidate_version=version, skip_timing=True, log=lambda line: None)
+            text = (out / "report.json").read_text(encoding="utf-8")
+            self.assertNotIn("Retrieval practice", text)  # aggregate only
+            source = report["sources"][0]
+            self.assertEqual(source["sentence_agreement"]["only_in_a"], 0)
+            self.assertEqual(source["page_agreement"]["matched"], source["page_agreement"]["same"])
+            self.assertEqual(source["quotes"]["pinned"], source["quotes"]["candidate"])
+            self.assertTrue((out / "candidate-constraints.txt").is_file())
+            self.assertEqual(trial.tally(out / "private" / "manual-check.json")["sample"], 0)
+            with self.assertRaises(FileExistsError):
+                trial.run(root / "sources.json", out, candidate_python=sys.executable,
+                          candidate_version=version, skip_timing=True, log=lambda line: None)
 
 
 if __name__ == "__main__":

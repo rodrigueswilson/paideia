@@ -8,54 +8,147 @@ that spans it records both its start node and its end node.
 
 Offsets always refer to the verbatim ``nodes.text``; ``sentences.text`` is the
 normalized form of exactly that slice, so it can be re-derived and checked.
+
+Page attribution inside one node uses Docling's per-page character spans.
+Newer Docling removes a line-wrap hyphen when it merges a paragraph across a
+page break but keeps counting the removed characters, so the spans overrun the
+text. Such spans are repaired only when the repair is unique and confirmed by
+the page's own PDF text: every segment must begin and end with letters found on
+its page. Confirmed repairs are recorded as ``charspan_repaired``; anything
+else falls back to the node's whole page range (``node_range``).
 """
 
 from __future__ import annotations
 
+from itertools import product
 import json
+import re
 
 from . import text as textrules
 from .store import stable_id
 
 STAGE = "sentences"
-VERSION = "1"
+VERSION = "3"
 DEFAULT_PARAMS = {
     "prose_labels": ["text", "paragraph", "list_item", "caption", "footnote"],
     "continuable_labels": ["text", "paragraph"],
     "interrupting_labels": ["caption", "footnote"],
     "abbreviations": list(textrules.ABBREVIATIONS),
     "space_wraps": True,
+    "max_removed_per_join": 3,
+    "probe_letters": 24,
+    "join_across_running_heads": True,
 }
 JOINT = "\n"
 
 
-def _charspans(node) -> list[tuple[int, int, int]] | None:
-    """Return valid ``(start, end, page)`` partitions, or None to fall back to the node's pages."""
+def _spans(node) -> list[tuple[int, int, int]] | None:
     boxes = json.loads(node["boxes_json"])
     if len(boxes) < 2 or any(box.get("charspan") is None for box in boxes):
         return None
-    spans = [(box["charspan"][0], box["charspan"][1], box["page"]) for box in boxes]
+    return [(box["charspan"][0], box["charspan"][1], box["page"]) for box in boxes]
+
+
+def _valid(spans, length: int) -> bool:
     previous_end = 0
     for start, end, _ in spans:
-        if not (previous_end <= start <= end <= len(node["text"])):
-            return None
+        if not (previous_end <= start <= end <= length):
+            return False
         previous_end = end
-    return spans
+    return True
 
 
-def _segment_pages(node, start: int, end: int) -> tuple[list[int], str]:
+def letters(value: str) -> str:
+    return re.sub(r"[^\w]|_|\d", "", value).casefold()
+
+
+def _confirmed(text: str, spans, page_letters: dict, probe: int) -> bool:
+    for start, end, page in spans:
+        source = page_letters.get(page)
+        segment = letters(text[start:end])
+        if not source or not segment:
+            return False
+        if segment[:probe] not in source or segment[-probe:] not in source:
+            return False
+    return True
+
+
+def _repaired(node, spans, page_letters: dict, params) -> list[tuple[int, int, int]] | None:
+    """Shift page boundaries to undo characters removed at joins; None unless unique and confirmed."""
+    text, joins = node["text"], len(spans) - 1
+    overrun = spans[-1][1] - len(text)
+    limit = params["max_removed_per_join"]
+    if overrun <= 0 or overrun > limit * joins or joins > 4:
+        return None
+    found = set()
+    for removed in product(range(limit + 1), repeat=joins):
+        if sum(removed) != overrun:
+            continue
+        shifted, cumulative = [], 0
+        for index, (start, end, page) in enumerate(spans):
+            begin = start - cumulative
+            if index < joins:
+                cumulative += removed[index]
+                finish = spans[index + 1][0] - cumulative
+            else:
+                finish = end - cumulative
+            shifted.append((begin, finish, page))
+        if _valid(shifted, len(text)) and _confirmed(text, shifted, page_letters, params["probe_letters"]):
+            found.add(_by_page(text, shifted))
+    # Repairs that differ only inside one page, or in which page a space belongs to, give the same pages.
+    return list(found.pop()) if len(found) == 1 else None
+
+
+def _by_page(text: str, spans) -> tuple[tuple[int, int, int], ...]:
+    """Merge consecutive segments on the same page; move each page boundary past whitespace."""
+    merged = []
+    for start, end, page in spans:
+        if merged and merged[-1][2] == page:
+            merged[-1] = (merged[-1][0], end, page)
+            continue
+        if merged:
+            while start < len(text) and text[start].isspace():
+                start += 1
+            merged[-1] = (merged[-1][0], start, merged[-1][2])
+        merged.append((start, max(start, end), page))
+    return tuple(merged)
+
+
+def _charspans(node, page_letters=None, params=None) -> tuple[list[tuple[int, int, int]] | None, str]:
+    """Return ``(start, end, page)`` partitions and their basis, or ``(None, "node_range")``."""
+    spans = _spans(node)
+    if spans is None:
+        return None, "node_range"
+    if _valid(spans, len(node["text"])):
+        return spans, "charspan"
+    repaired = _repaired(node, spans, page_letters or {}, {**DEFAULT_PARAMS, **(params or {})})
+    return (repaired, "charspan_repaired") if repaired else (None, "node_range")
+
+
+def _segment_pages(node, start: int, end: int, page_letters=None, params=None) -> tuple[list[int], str]:
     pages = json.loads(node["pages_json"])
     if not pages:
         return [], "none"
-    spans = _charspans(node)
+    spans, basis = _charspans(node, page_letters, params)
     if spans is None:
         return pages, "node_range"
     hit = [page for first, last, page in spans if first < end and start < last]
-    return (list(dict.fromkeys(hit)), "charspan") if hit else (pages, "node_range")
+    return (list(dict.fromkeys(hit)), basis) if hit else (pages, "node_range")
 
 
-def _can_continue(previous, node) -> bool:
-    if previous["page_last"] is None or node["page_first"] is None or node["page_first"] <= previous["page_last"]:
+def _can_continue(previous, node, after_furniture: bool = False) -> bool:
+    """Whether ``node`` continues the paragraph that ``previous`` leaves open.
+
+    Normally ``node`` must start on a later page. The one same-page case: ``previous``
+    already runs onto that page and only page furniture (running heads, folios) lies
+    between the two, as when Docling 2.154.0 ends a page-crossing paragraph at the
+    new page's running head.
+    """
+    if previous["page_last"] is None or node["page_first"] is None:
+        return False
+    same_page_break = (after_furniture and node["page_first"] == previous["page_last"]
+                       and previous["page_first"] is not None and previous["page_first"] < previous["page_last"])
+    if node["page_first"] <= previous["page_last"] and not same_page_break:
         return False
     tail = previous["text"].rstrip()
     return textrules.ends_open(tail) and (textrules.starts_continuation(node["text"]) or tail.endswith("-"))
@@ -65,13 +158,17 @@ def chains(nodes, params) -> list[list]:
     """Group reading-order nodes into runs of text that belong to one paragraph."""
     prose, continuable = set(params["prose_labels"]), set(params["continuable_labels"])
     interrupting = set(params["interrupting_labels"])
-    result, open_chain = [], None
+    result, open_chain, after_furniture = [], None, False
     for node in nodes:
-        if node["is_furniture"] or node["kind"] in ("picture", "table", "group"):
+        if node["is_furniture"]:
+            after_furniture = True
             continue
+        if node["kind"] in ("picture", "table", "group"):
+            continue
+        skipped_furniture, after_furniture = after_furniture and params["join_across_running_heads"], False
         label = node["label"]
         if node["kind"] == "text" and label in continuable and node["text"].strip():
-            if open_chain and _can_continue(open_chain[-1], node):
+            if open_chain and _can_continue(open_chain[-1], node, skipped_furniture):
                 open_chain.append(node)
             else:
                 open_chain = [node]
@@ -85,8 +182,11 @@ def chains(nodes, params) -> list[list]:
     return result
 
 
-def sentence_rows(nodes, extraction_id: str, params: dict | None = None) -> list[dict]:
+def sentence_rows(nodes, extraction_id: str, params: dict | None = None,
+                  page_texts: dict[int, str] | None = None) -> list[dict]:
+    """Split chains into sentences; ``page_texts`` (page number to PDF text) confirms span repairs."""
     params = {**DEFAULT_PARAMS, **(params or {})}
+    page_letters = {page: letters(value) for page, value in (page_texts or {}).items()}
     found = []
     for chain in chains(nodes, params):
         bases, parts, position = [], [], 0
@@ -109,12 +209,13 @@ def sentence_rows(nodes, extraction_id: str, params: dict | None = None) -> list
                 node = chain[index]
                 segment_start = local_start if index == first else 0
                 segment_end = local_end if index == last else len(node["text"])
-                segment_pages, basis = _segment_pages(node, segment_start, segment_end)
+                segment_pages, basis = _segment_pages(node, segment_start, segment_end, page_letters, params)
                 pages.extend(segment_pages)
                 bases_used.append(basis)
             pages = sorted(dict.fromkeys(pages))
             basis = ("none" if not pages else
-                     "charspan" if all(b == "charspan" for b in bases_used) else "node_range")
+                     "node_range" if "node_range" in bases_used or "none" in bases_used else
+                     "charspan_repaired" if "charspan_repaired" in bases_used else "charspan")
             start_node, end_node = chain[first], chain[last]
             found.append({
                 "sentence_id": stable_id(extraction_id, "sentence", start_node["node_id"], local_start,
@@ -180,9 +281,16 @@ def current_hash(db, extraction_id: str) -> str:
         f"SELECT {','.join(COLUMNS)} FROM sentences WHERE extraction_id=? ORDER BY ordinal", (extraction_id,))])
 
 
+def page_texts(db, extraction_id: str) -> dict[int, str]:
+    return {row[0]: row[1] for row in db.execute(
+        """SELECT local_page, pdf_text FROM pages WHERE document_id=
+           (SELECT document_id FROM extractions WHERE extraction_id=?)""", (extraction_id,))}
+
+
 def run(db, extraction_id, params):
-    rows = sentence_rows(load_nodes(db, extraction_id), extraction_id, params)
+    rows = sentence_rows(load_nodes(db, extraction_id), extraction_id, params, page_texts(db, extraction_id))
     store_sentences(db, extraction_id, rows)
     return {"sentences": len(rows), "crossing_page": sum(row["crosses_page"] for row in rows),
             "crossing_node": sum(row["crosses_node"] for row in rows),
+            "repaired_spans": sum(row["page_basis"] == "charspan_repaired" for row in rows),
             "output_hash": current_hash(db, extraction_id)}

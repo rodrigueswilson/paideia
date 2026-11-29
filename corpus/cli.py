@@ -1,4 +1,4 @@
-"""Command line: ``python -m corpus {build,import-ingest,restructure,query,align,score,runs,summary}``."""
+"""Command line: ``python -m corpus {build,import-ingest,restructure,query,align,score,runs,summary,compare-extractions,time-conversion,check-dependencies,upgrade-trial,upgrade-trial-tally,map-sentences,follow-sentence}``."""
 
 from __future__ import annotations
 
@@ -8,9 +8,9 @@ from pathlib import Path
 import sys
 
 from . import build as builder
-from . import scorer, search
+from . import crosswalk, scorer, search
 from .runner import history
-from .store import connect, summary
+from .store import connect, now, summary
 
 
 def _print(value):
@@ -37,6 +37,8 @@ def parser() -> argparse.ArgumentParser:
     run.add_argument("--folio-plan", type=Path, action="append", default=[],
                      help="Reviewed folio plan (with --source-manifest); repeatable")
     run.add_argument("--force", action="store_true", help="Re-run every stage even when unchanged")
+    run.add_argument("--docling-trial-version",
+                     help="Upgrade trial only: accept this installed Docling version instead of the pinned one")
 
     ingest = sub.add_parser("import-ingest",
                             help="Build from a source_ingest store's page map and saved Docling export (no PDF, no Docling)")
@@ -79,6 +81,50 @@ def parser() -> argparse.ArgumentParser:
     runs.add_argument("--db", type=Path, required=True)
     runs.add_argument("--subject")
 
+    cmp = sub.add_parser("compare-extractions", help="Upgrade trial: structure metrics for two extractions of one PDF")
+    cmp.add_argument("--db-a", type=Path, required=True)
+    cmp.add_argument("--db-b", type=Path, required=True)
+    cmp.add_argument("--extraction-a")
+    cmp.add_argument("--extraction-b")
+    cmp.add_argument("--details", type=Path, help="Private file for sentences found in one extraction only")
+
+    timing = sub.add_parser("time-conversion", help="Upgrade trial: time repeated guarded conversions; stores nothing")
+    timing.add_argument("--pdf", type=Path, required=True)
+    timing.add_argument("--runs", type=int, default=3)
+    timing.add_argument("--docling-trial-version")
+
+    deps = sub.add_parser("check-dependencies",
+                          help="Compare installed Docling dependencies with constraints-docling.txt")
+    deps.add_argument("--constraints", type=Path, help="Constraints file (default: the repository's)")
+    deps.add_argument("--write", type=Path,
+                      help="Also write the installed closure as a new constraints file (never overwrites)")
+
+    trial = sub.add_parser("upgrade-trial", help="Run a Docling upgrade trial (see DOCLING_UPGRADE_RUNBOOK.md)")
+    trial.add_argument("--sources", type=Path, required=True, help="Private source list (trial-sources schema)")
+    trial.add_argument("--out", type=Path, required=True, help="New output folder under the Git-ignored data/")
+    trial.add_argument("--candidate-python", required=True, help="Python of the candidate venv")
+    trial.add_argument("--candidate-version", required=True, help="Docling version installed in that venv")
+    trial.add_argument("--pinned-python", help="Python with the pinned Docling (default: this one)")
+    trial.add_argument("--runs", type=int, default=2, help="Timed conversions per source and arm")
+    trial.add_argument("--sample", type=int, default=20, help="Differences sampled for the manual check")
+    trial.add_argument("--seed", type=int, default=20261129)
+    trial.add_argument("--skip-timing", action="store_true")
+
+    marks = sub.add_parser("upgrade-trial-tally", help="Count the decisions in a filled-in manual-check file")
+    marks.add_argument("--manual-check", type=Path, required=True)
+
+    mapping = sub.add_parser("map-sentences", help="Map sentences of an earlier extraction to a newer one")
+    mapping.add_argument("--db", type=Path, required=True, help="Store holding the newer extraction; the map is written here")
+    mapping.add_argument("--from-db", type=Path, help="Store holding the earlier extraction (read only; default --db)")
+    mapping.add_argument("--from-extraction", help="Earlier extraction (default: pair by document)")
+    mapping.add_argument("--to-extraction", help="Newer extraction (default: pair by document)")
+    mapping.add_argument("--force", action="store_true")
+
+    follow = sub.add_parser("follow-sentence", help="Where a sentence of an earlier extraction went")
+    follow.add_argument("--db", type=Path, required=True)
+    follow.add_argument("--sentence-id", required=True)
+    follow.add_argument("--to-extraction", required=True)
+
     info = sub.add_parser("summary", help="Row counts per table")
     info.add_argument("--db", type=Path, required=True)
     return root
@@ -90,6 +136,43 @@ def _existing(path: Path) -> Path:
     return path
 
 
+def _with_sentences(db) -> dict[str, list[str]]:
+    found = {}
+    for document_id, extraction_id in db.execute(
+            """SELECT DISTINCT e.document_id, e.extraction_id FROM extractions e
+               JOIN sentences s USING(extraction_id) ORDER BY e.document_id, e.extraction_id"""):
+        found.setdefault(document_id, []).append(extraction_id)
+    return found
+
+
+def _map_sentences(db, args) -> list[dict]:
+    import sqlite3
+
+    source = sqlite3.connect(f"file:{_existing(args.from_db).resolve().as_posix()}?mode=ro", uri=True)         if args.from_db else None
+    try:
+        if args.from_extraction or args.to_extraction:
+            if not (args.from_extraction and args.to_extraction):
+                raise SystemExit("Give both --from-extraction and --to-extraction, or neither")
+            pairs = [(args.from_extraction, args.to_extraction)]
+        else:
+            if source is None:
+                raise SystemExit("Pairing by document needs --from-db; within one store, name both extractions")
+            old, new = _with_sentences(source), _with_sentences(db)
+            shared = sorted(set(old) & set(new))
+            if any(len(old[d]) != 1 or len(new[d]) != 1 for d in shared):
+                raise SystemExit("A document has several extractions; name both extractions")
+            pairs = [(old[d][0], new[d][0]) for d in shared]
+        results = []
+        for from_id, to_id in pairs:
+            result = crosswalk.build_map(db, from_id, to_id, from_db=source, force=args.force)
+            results.append({key: result[key] for key in ("from_extraction_id", "to_extraction_id", "status", "run_id")}
+                           | result["summary"])
+        return results
+    finally:
+        if source is not None:
+            source.close()
+
+
 def main(argv=None):
     args = parser().parse_args(argv)
     if args.command == "build":
@@ -97,7 +180,50 @@ def main(argv=None):
                              original_pdf_start=args.original_pdf_start, printed_page_start=args.printed_page_start,
                              is_whole_book=args.whole_book, zotero_library_id=args.zotero_library_id,
                              zotero_item_key=args.zotero_item_key, source_manifest=args.source_manifest,
-                             book_manifest=args.book_manifest, folio_plans=args.folio_plan, force=args.force))
+                             book_manifest=args.book_manifest, folio_plans=args.folio_plan, force=args.force,
+                             docling_trial_version=args.docling_trial_version))
+        return
+    if args.command == "check-dependencies":
+        from . import convert
+        installed = convert.dependency_versions()
+        if args.write:
+            try:
+                convert.write_constraints(args.write, installed, captured=now()[:10])
+            except FileExistsError:
+                raise SystemExit("The --write file already exists; choose a new path")
+        drift = convert.dependency_drift(installed, convert.pinned_dependencies(args.constraints or convert.CONSTRAINTS))
+        _print({"installed": len(installed), "docling": installed.get("docling"), "matches": not drift,
+                "drift": {name: {"installed": found, "pinned": pinned} for name, (found, pinned) in drift.items()},
+                **({"written": str(args.write)} if args.write else {})})
+        if drift and not args.write:
+            raise SystemExit(1)
+        return
+    if args.command == "upgrade-trial":
+        from . import trial as upgrade
+        report = upgrade.run(args.sources, args.out, candidate_python=args.candidate_python,
+                             candidate_version=args.candidate_version, pinned_python=args.pinned_python,
+                             runs=args.runs, sample=args.sample, seed=args.seed, skip_timing=args.skip_timing,
+                             log=lambda line: print(line, file=sys.stderr))
+        _print({"report": str(args.out / "report.json"), "totals": report["totals"],
+                "manual_check": report["manual_check"]})
+        return
+    if args.command == "upgrade-trial-tally":
+        from . import trial as upgrade
+        _print(upgrade.tally(args.manual_check))
+        return
+    if args.command == "time-conversion":
+        from .convert import time_conversions
+        _print(time_conversions(args.pdf, runs=args.runs, trial_version=args.docling_trial_version))
+        return
+    if args.command == "compare-extractions":
+        from .compare import compare
+        first, second = connect(_existing(args.db_a)), connect(_existing(args.db_b))
+        try:
+            _print(compare(first, second, extraction_a=args.extraction_a, extraction_b=args.extraction_b,
+                           details=args.details))
+        finally:
+            first.close()
+            second.close()
         return
     if args.command == "import-ingest":
         if not args.source_db.is_file():
@@ -146,6 +272,10 @@ def main(argv=None):
             _print([{key: row[key] for key in ("run_id", "stage", "subject", "status", "input_hash", "method_hash",
                                                "started_at", "duration_ms", "output_hash", "summary_json")}
                     for row in history(db, args.subject)])
+        elif args.command == "map-sentences":
+            _print(_map_sentences(db, args))
+        elif args.command == "follow-sentence":
+            _print(crosswalk.follow(db, args.sentence_id, args.to_extraction))
         elif args.command == "summary":
             _print(summary(db))
     finally:

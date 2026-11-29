@@ -27,10 +27,13 @@ from book_chapters.sentence_evidence import YEAR as SHARED_YEAR
 from .text import normalize
 
 STAGE = "score"
-VERSION = "1"
+VERSION = "3"
 REFERENCE_SCHEMA = "paideia.corpus.reference/1"
 CANDIDATE_SCHEMA = "paideia.corpus.candidates/1"
-DEFAULT_PARAMS = {"min_claim_similarity": 0.3}
+# Pairing needs shared sentences; claim similarity only ranks pairs and drops claims with almost no
+# shared content words. 0.3 dropped 12 of 16 correct tuning pairs and no wrong one, because drafted
+# claims paraphrase their targets (correct pairs: 0.095-0.40); see the trial report, "Tuning split".
+DEFAULT_PARAMS = {"min_claim_similarity": 0.05}
 
 # ---------------------------------------------------------------- qualifier cues
 _CUE_FORMS = {
@@ -130,6 +133,27 @@ def attribution_correct(reference: dict, candidate: list[str]) -> bool:
 
 
 # ---------------------------------------------------------------- sentences and alignment
+QUOTE_MARKS = str.maketrans({mark: '"' for mark in
+                             "'`‘’‚‛“”„‟′″"})
+MIN_TYPOGRAPHIC = 20  # non-space characters a quote needs before typographic matching is tried
+
+
+def typographic(value: str) -> tuple[str, list[int]]:
+    """Fold quotation marks and case and drop whitespace; also return each kept character's offset.
+
+    Extractors differ in quote rendering and in spaces around punctuation and
+    inside kerned words ("term ," / "term,", "Y et" / "Yet"). Quotes taken from
+    one extraction still locate in another when compared in this form.
+    """
+    kept, offsets = [], []
+    for offset, character in enumerate(value):
+        if character.isspace():
+            continue
+        kept.append(character.translate(QUOTE_MARKS).casefold())
+        offsets.append(offset)
+    return "".join(kept), offsets
+
+
 class SentenceIndex:
     """Ordered sentence texts and a joined text for locating quotes across boundaries."""
 
@@ -143,6 +167,7 @@ class SentenceIndex:
             position += len(text) + 1
         self.joined = " ".join(self.texts)
         self.folded = self.joined.casefold()
+        self.typographic, self.typographic_offsets = typographic(self.joined)
         self.by_id = dict(zip(self.ids, self.texts))
 
     @classmethod
@@ -174,6 +199,8 @@ class SentenceIndex:
                 return [sentence_id], "sentence_exact"
             if quote.casefold() in text.casefold():
                 return [sentence_id], "sentence_casefold"
+            if typographic(quote)[0] in typographic(text)[0]:
+                return [sentence_id], "sentence_typographic"
             return [], "quote_not_in_sentence"
         if not quote:
             return [], "empty_quote"
@@ -183,6 +210,14 @@ class SentenceIndex:
                 if haystack.find(needle, at + 1) >= 0:
                     return [], "ambiguous"
                 return self.covering(at, at + len(needle)), mode
+        needle = typographic(quote)[0]
+        if len(needle) >= MIN_TYPOGRAPHIC:
+            at = self.typographic.find(needle)
+            if at >= 0:
+                if self.typographic.find(needle, at + 1) >= 0:
+                    return [], "ambiguous"
+                first, last = self.typographic_offsets[at], self.typographic_offsets[at + len(needle) - 1]
+                return self.covering(first, last + 1), "typographic"
         return [], "not_found"
 
 
@@ -363,7 +398,10 @@ def run_score(reference_path, candidates_path, *, db=None, extraction_id=None, s
                     **hashes, "output_hash": hash_value(result["metrics"])}
 
         stage = Stage(STAGE, VERSION, recorded, {**DEFAULT_PARAMS, **(params or {}), "split": split})
-        run = run_stage(db, stage, hashes["reference_sha256"], hash_value(hashes))
+        # The subject names the reference set and the candidates together, so scoring several
+        # candidate files against one reference set reuses each earlier run.
+        subject = hash_value({"reference": hashes["reference_sha256"], "candidates": hashes["candidates_sha256"]})
+        run = run_stage(db, stage, subject, hash_value(hashes))
         # A skipped run means an identical scoring was stored before; check that it reproduces.
         result["run"] = {"run_id": run["run_id"], "status": run["status"],
                          "reproduces_stored_metrics": run["output_hash"] == hash_value(result["metrics"])}
