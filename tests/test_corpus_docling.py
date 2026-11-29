@@ -55,6 +55,56 @@ class DoclingDocumentTest(unittest.TestCase):
                 db.close()
 
 
+@unittest.skipUnless(HAS_CORE and importlib.util.find_spec("docling") is not None, "Docling is not installed")
+class IngestStoreImportTest(unittest.TestCase):
+    """source_ingest saves the Docling export; corpus rebuilds from it without the PDF or Docling."""
+
+    def test_import_from_ingest_store_matches_direct_build(self):
+        from docling_core.types.doc import DoclingDocument
+        from types import SimpleNamespace
+        from source_ingest.pipeline import ingest, prepare
+        from test_source_ingest import FakeZotero
+
+        document = DoclingDocument.model_validate_json(DOCLING_JSON.read_bytes())
+        converter = SimpleNamespace(convert=lambda path: SimpleNamespace(
+            status=SimpleNamespace(value="success"), document=document))
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            pdf = root / "synthetic.pdf"
+            pdf.write_bytes(synthetic_book_pdf())
+            zotero = FakeZotero(pdf)
+            manifest = prepare(["SRC12345"], client=zotero)
+            manifest["approved_local_only"] = True
+            manifest["sources"][0].update(original_pdf_start=31, printed_page_start=7)
+            manifest_path = root / "manifest.json"
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            ingest(manifest_path, root / "sources.sqlite", commit=True, client=zotero, converter=converter)
+
+            imported = builder.build_from_ingest(root / "corpus.sqlite", root / "sources.sqlite",
+                                                 zotero_library_id=42, zotero_item_key="SRC12345")
+            again = builder.build_from_ingest(root / "corpus.sqlite", root / "sources.sqlite",
+                                              zotero_library_id=42, zotero_item_key="SRC12345")
+            direct = builder.build(root / "direct.sqlite", pdf, docling_json=DOCLING_JSON)
+            db, other = connect(root / "corpus.sqlite"), connect(root / "direct.sqlite")
+            try:
+                self.assertEqual(db.execute("SELECT origin FROM extractions").fetchone()[0], "ingest_export")
+                self.assertEqual(imported["extraction_id"],
+                                 convert.extraction_for_conversion(imported["document_id"], "2.82.0", dict(convert.OPTIONS)))
+                self.assertEqual({stage["status"] for stage in again["stages"]}, {"skipped"})
+                pages = [tuple(row) for row in db.execute(
+                    "SELECT local_page, book_pdf_page, printed_page_label, label_source FROM pages ORDER BY local_page")]
+                self.assertEqual(pages, [(1, 31, "7", "manifest_offset"), (2, 32, "8", "manifest_offset")])
+                expectations(self, db, imported["extraction_id"])
+                columns = "text, page_first, page_last, crosses_page, crosses_node, char_start, char_end"
+                self.assertEqual(
+                    [tuple(row) for row in db.execute(f"SELECT {columns} FROM sentences ORDER BY ordinal")],
+                    [tuple(row) for row in other.execute(f"SELECT {columns} FROM sentences ORDER BY ordinal")])
+                self.assertEqual(direct["store"]["sentences"], imported["store"]["sentences"])
+            finally:
+                db.close()
+                other.close()
+
+
 @unittest.skipUnless(CONVERT, "set PAIDEIA_DOCLING_CONVERT=1 with Docling 2.82.0 installed")
 class DoclingConversionTest(unittest.TestCase):
     def test_convert_synthetic_pdf_offline(self):

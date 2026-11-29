@@ -1,4 +1,4 @@
-"""Command line: ``python -m corpus {build,restructure,query,align,score,runs,summary}``."""
+"""Command line: ``python -m corpus {build,import-ingest,restructure,query,align,score,runs,summary}``."""
 
 from __future__ import annotations
 
@@ -31,7 +31,21 @@ def parser() -> argparse.ArgumentParser:
     run.add_argument("--whole-book", action="store_true", help="The PDF is the whole book")
     run.add_argument("--zotero-library-id", type=int)
     run.add_argument("--zotero-item-key")
+    run.add_argument("--source-manifest", type=Path,
+                     help="Approved source_ingest manifest; page mapping follows the record for --zotero-item-key")
+    run.add_argument("--book-manifest", type=Path, help="Approved parent book manifest (with --source-manifest)")
+    run.add_argument("--folio-plan", type=Path, action="append", default=[],
+                     help="Reviewed folio plan (with --source-manifest); repeatable")
     run.add_argument("--force", action="store_true", help="Re-run every stage even when unchanged")
+
+    ingest = sub.add_parser("import-ingest",
+                            help="Build from a source_ingest store's page map and saved Docling export (no PDF, no Docling)")
+    ingest.add_argument("--db", type=Path, required=True)
+    ingest.add_argument("--source-db", type=Path, required=True)
+    ingest.add_argument("--zotero-library-id", type=int, required=True)
+    ingest.add_argument("--zotero-item-key", required=True)
+    ingest.add_argument("--extraction", help="Extraction ID when the document has several saved exports")
+    ingest.add_argument("--force", action="store_true")
 
     redo = sub.add_parser("restructure", help="Re-run structure, sentences and index for stored extractions")
     redo.add_argument("--db", type=Path, required=True)
@@ -82,7 +96,15 @@ def main(argv=None):
         _print(builder.build(args.db, args.pdf, docling_json=args.docling_json,
                              original_pdf_start=args.original_pdf_start, printed_page_start=args.printed_page_start,
                              is_whole_book=args.whole_book, zotero_library_id=args.zotero_library_id,
-                             zotero_item_key=args.zotero_item_key, force=args.force))
+                             zotero_item_key=args.zotero_item_key, source_manifest=args.source_manifest,
+                             book_manifest=args.book_manifest, folio_plans=args.folio_plan, force=args.force))
+        return
+    if args.command == "import-ingest":
+        if not args.source_db.is_file():
+            raise SystemExit("No ingest store at the given --source-db path")
+        _print(builder.build_from_ingest(args.db, args.source_db, zotero_library_id=args.zotero_library_id,
+                                         zotero_item_key=args.zotero_item_key, extraction_id=args.extraction,
+                                         force=args.force))
         return
     if args.command == "score":
         db = connect(_existing(args.db)) if args.db else None

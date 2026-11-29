@@ -28,20 +28,22 @@ CREATE TABLE IF NOT EXISTS extractions (
     extraction_id TEXT PRIMARY KEY,
     document_id TEXT NOT NULL REFERENCES documents(document_id),
     engine TEXT NOT NULL,
-    origin TEXT NOT NULL CHECK(origin IN ('converted','imported_json')),
+    origin TEXT NOT NULL CHECK(origin IN ('converted','imported_json','ingest_export')),
     settings_json TEXT NOT NULL,
     docling_version TEXT,
     docling_json_sha256 TEXT NOT NULL,
     docling_json BLOB,                         -- zlib-compressed export, kept so structure can be rebuilt
     created_at TEXT NOT NULL
 );
-CREATE TABLE IF NOT EXISTS pages (
+CREATE TABLE IF NOT EXISTS pages (               -- rows from source_ingest.page_map
     document_id TEXT NOT NULL REFERENCES documents(document_id),
     local_page INTEGER NOT NULL CHECK(local_page >= 1),
     book_pdf_page INTEGER CHECK(book_pdf_page >= 1),
     printed_page_label TEXT,
     label_source TEXT NOT NULL CHECK(label_source IN
-        ('attachment_pdf_label','manifest_offset','unavailable')),
+        ('parent_pdf_label','attachment_pdf_label','manifest_offset','unavailable')),
+    parent_document_id TEXT,
+    reviewed_folio TEXT, folio_review_id TEXT,  -- from a reviewed folio plan, when one applies
     width REAL, height REAL,
     pdf_text TEXT NOT NULL,
     pdf_text_sha256 TEXT NOT NULL,

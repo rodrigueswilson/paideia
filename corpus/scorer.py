@@ -22,6 +22,8 @@ import json
 from pathlib import Path
 import re
 
+from book_chapters.sentence_evidence import YEAR as SHARED_YEAR
+
 from .text import normalize
 
 STAGE = "score"
@@ -100,7 +102,7 @@ def required_cues(item: dict) -> set[tuple[str, str]]:
 
 
 # ---------------------------------------------------------------- attribution
-YEAR = re.compile(r"\b(?:18|19|20)\d{2}[a-z]?\b")
+YEAR = re.compile(rf"\b{SHARED_YEAR}\b")  # the citation year rule of book_chapters.sentence_evidence
 SURNAME = re.compile(r"\b[^\W\d_][^\W\d_'’-]*(?:[-'’][^\W\d_]+)*", re.UNICODE)
 NOT_SURNAMES = {"et", "al", "and", "in", "see", "cf", "e", "g", "i", "also", "for", "review", "s"}
 

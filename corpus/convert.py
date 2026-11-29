@@ -77,6 +77,40 @@ def import_json(db, json_path: Path, document_id: str) -> str:
     return extraction_id
 
 
+def import_ingest_export(db, source_db, extraction_id: str) -> str:
+    """Copy a Docling export saved by ``source_ingest`` (table ``docling_exports``), keeping its ID.
+
+    The extraction ID, engine settings and Docling version are taken from the
+    ingest store unchanged, so both stores name the same extraction.
+    """
+    row = source_db.execute("""SELECT e.document_id, e.engine, e.settings_json, e.docling_version,
+                                      x.export_sha256, x.export_zlib
+                               FROM extractions e JOIN docling_exports x USING(extraction_id)
+                               WHERE e.extraction_id=?""", (extraction_id,)).fetchone()
+    if row is None:
+        raise ValueError("The ingest store has no saved Docling export for this extraction")
+    document_id, engine, settings_json, version, export_sha, compressed = row
+    payload = zlib.decompress(compressed)
+    if sha256(payload).hexdigest() != export_sha:
+        raise ValueError("Saved Docling export does not match its hash")
+    if engine != "docling" or extraction_id != stable_id(document_id, "docling", version, settings_json):
+        raise ValueError("Ingest extraction ID does not follow the shared formula")
+    db.execute("""INSERT INTO extractions (extraction_id, document_id, engine, origin, settings_json,
+                  docling_version, docling_json_sha256, docling_json, created_at)
+                  VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(extraction_id) DO NOTHING""",
+               (extraction_id, document_id, "docling", "ingest_export", settings_json, version,
+                export_sha, compressed, now()))
+    return extraction_id
+
+
+def ingest_stage_function(source_db, extraction_id: str):
+    def run(db, document_id, params):
+        import_ingest_export(db, source_db, extraction_id)
+        return {"extraction_id": extraction_id, "converted": False, "output_hash": current_hash(db, document_id)}
+
+    return run
+
+
 def current_hash(db, document_id: str) -> str:
     from .store import hash_value
     return hash_value([list(row) for row in db.execute(

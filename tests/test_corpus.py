@@ -82,6 +82,12 @@ class TextRulesTest(unittest.TestCase):
                          ["Rowan et al. (2003) agree, e.g., here.", "Dr. Pell disagrees.",
                           "See p. 4 and Fig. 2.", '"Quoted."', "Next one"])
 
+    def test_offset_splitter_agrees_with_shared_sentence_rules(self):
+        from book_chapters.sentence_evidence import sentences as shared_sentences
+        for raw in (node["text"] for node in json.loads(DOCLING_JSON.read_text(encoding="utf-8"))["texts"]):
+            self.assertEqual([text.normalize(raw[a:b]) for a, b in text.sentence_spans(raw)],
+                             list(shared_sentences(text.normalize(raw))), raw)
+
     def test_line_wrap_repair_keeps_compounds_and_suspended_hyphens(self):
         self.assertEqual(text.normalize("a single long learn-\ning session"), "a single long learning session")
         self.assertEqual(text.normalize("a long learn- ing session"), "a long learning session")

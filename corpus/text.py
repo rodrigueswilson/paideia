@@ -1,64 +1,38 @@
-"""Offset-preserving sentence boundaries and line-wrap repair.
+"""Offset-preserving sentence boundaries over the shared line-wrap repair.
 
-Origin of the rules (internal reuse, adapted because the originals are not yet
-committed on any branch and so cannot be imported):
+``repair_line_wraps`` is imported from ``source_ingest.page_text``. This module
+only adds ``space_wraps``: Docling joins wrapped lines with a space
+("learn- ing") rather than a newline, so those joints are turned into line
+breaks first and then repaired by the shared rule.
 
-- ``repair_line_wraps`` is ``source_ingest/page_text.py`` from the in-progress
-  ``codex/anki-evidence-plan`` worktree, unchanged except for the added
-  ``space_wraps`` option for Docling text, which joins wrapped lines with a
-  space rather than a newline.
-- The boundary and abbreviation rules follow ``book_chapters/sentence_evidence.sentences``
-  (et al., e.g., i.e., Dr, Fig, vs, single capital initials) and the
-  ``p``/``pp`` additions in ``book_chapters/passage_review.evidence_sentences``.
-  Unlike the originals, boundaries are found on the raw text so that every
-  sentence keeps exact character offsets, and a closing quote or bracket after
-  the terminal mark stays with its sentence.
-
-Reconcile with the originals once they are committed.
+The boundary and abbreviation rules are those of
+``book_chapters.sentence_evidence.sentences`` (et al., e.g., i.e., Dr, Fig, vs,
+single capital initials) plus the ``p``/``pp`` additions in
+``book_chapters.passage_review.evidence_sentences``. They are applied to the
+raw text so that every sentence keeps exact character offsets, and a closing
+quote or bracket after the terminal mark stays with its sentence.
+``tests/test_corpus.py`` checks that both splitters agree on the fixture text.
 """
 
 from __future__ import annotations
 
 import re
 
-TOKEN = r"[^\W_]+"
-WRAP = re.compile(rf"(?P<left>{TOKEN})(?P<mark>[-­‐‑])"
-                  rf"[^\S\r\n]*(?:\r\n|\r|\n)[^\S\r\n]*(?=(?P<right>{TOKEN}))")
-INLINE_COMPOUND = re.compile(rf"\b{TOKEN}(?:[-‐‑]{TOKEN})+\b")
-COMPOUND_FIRST = frozenset({"cross", "double", "half", "multi", "non", "quasi", "self", "single", "well"})
-COMPOUND_SECOND = frozenset({"day", "days", "based", "dependent", "free", "month", "months",
-                             "old", "oriented", "related", "speaking", "term", "year", "years"})
-HARD_MARKS = str.maketrans("‐‑", "--")
+from source_ingest.page_text import repair_line_wraps as shared_repair
+
 # Docling joins wrapped lines with a space: "learn- ing". Suspended hyphens
 # ("pre- and post-test") are excluded by the right-hand word.
-SPACE_WRAP = re.compile(rf"(?<=[^\W\d_])-[^\S\r\n]+(?=[a-z])(?!(?:and|or|to|nor)\b)")
+SPACE_WRAP = re.compile(r"(?<=[^\W\d_])-[^\S\r\n]+(?=[a-z])(?!(?:and|or|to|nor)\b)")
 
 ABBREVIATIONS = ("et al", "e.g", "i.e", "Dr", "Fig", "vs", "p", "pp")
 BOUNDARY = re.compile(r"[.!?][\"'”’)\]]*(?=\s+[\"'“‘(\[A-Z0-9])")
 
 
 def repair_line_wraps(text: str, *, space_wraps: bool = False) -> str:
-    """Join PDF words split by a typesetting hyphen at a line end.
-
-    Explicit hard hyphens and recognizable compounds or names are preserved;
-    other word-internal ASCII wraps are treated as discretionary. The caller
-    keeps the original text.
-    """
+    """Shared line-wrap repair, optionally treating Docling's "word- word" joints as line ends."""
     if space_wraps:
         text = SPACE_WRAP.sub("-\n", text)
-    spellings = {word.casefold().translate(HARD_MARKS) for word in INLINE_COMPOUND.findall(text)}
-
-    def join(match):
-        left, mark, right = match.group("left", "mark", "right")
-        if mark == "­":
-            return left
-        compound = f"{left}-{right}".casefold()
-        keep = (mark != "-" or right[0].isupper() or not (left.isalpha() and right.isalpha())
-                or compound in spellings or left.casefold() in COMPOUND_FIRST
-                or right.casefold() in COMPOUND_SECOND)
-        return left + (mark if keep else "")
-
-    return WRAP.sub(join, text).replace("­", "")
+    return shared_repair(text)
 
 
 def normalize(raw: str, *, space_wraps: bool = True) -> str:
