@@ -25,7 +25,6 @@ from .store import canonical, now, stable_id
 
 STAGE = "convert"
 VERSION = "2"
-PINNED_DOCLING = "2.82.0"
 CONSTRAINTS = Path(__file__).resolve().parents[1] / "constraints-docling.txt"
 
 
@@ -73,6 +72,11 @@ def pinned_dependencies(path: Path = CONSTRAINTS) -> dict[str, str]:
 def dependency_drift(installed: dict[str, str], pins: dict[str, str]) -> dict[str, list]:
     """Packages in the installed closure that are missing from the pins or pinned to another version."""
     return {name: [version, pins.get(name)] for name, version in installed.items() if pins.get(name) != version}
+
+
+# The one place the pinned Docling version is written down is constraints-docling.txt, so an
+# approved upgrade replaces that file (and the matching line in requirements-docling.txt) only.
+PINNED_DOCLING = pinned_dependencies()["docling"]
 
 
 def constraints_text(installed: dict[str, str], *, captured: str) -> str:

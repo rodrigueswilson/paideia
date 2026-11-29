@@ -19,14 +19,14 @@ from test_corpus import DOCLING_JSON, synthetic_store
 
 class VersionGateTest(unittest.TestCase):
     def test_only_pinned_or_the_named_installed_trial_version(self):
-        with patch("corpus.convert.importlib.metadata.version", return_value="2.82.0"):
-            self.assertEqual(convert.docling_version(), "2.82.0")
-        with patch("corpus.convert.importlib.metadata.version", return_value="2.150.1"):
+        with patch("corpus.convert.importlib.metadata.version", return_value=convert.PINNED_DOCLING):
+            self.assertEqual(convert.docling_version(), convert.PINNED_DOCLING)
+        with patch("corpus.convert.importlib.metadata.version", return_value="0.0.1"):
             with self.assertRaises(ValueError):
                 convert.docling_version()
             with self.assertRaises(ValueError):
                 convert.docling_version("2.154.0")
-            self.assertEqual(convert.docling_version("2.150.1"), "2.150.1")
+            self.assertEqual(convert.docling_version("0.0.1"), "0.0.1")
 
     def test_trial_extraction_id_follows_the_shared_formula(self):
         settings = dict(convert.OPTIONS)
@@ -65,7 +65,7 @@ class OfflineGuardTest(unittest.TestCase):
             pdf.write_bytes(synthetic_book_pdf())
             db = connect(Path(folder) / "c.sqlite")
             try:
-                with patch("corpus.convert.importlib.metadata.version", return_value="2.82.0"):
+                with patch("corpus.convert.importlib.metadata.version", return_value=convert.PINNED_DOCLING):
                     with self.assertRaises(NetworkBlocked):
                         convert.convert(db, pdf, "doc", converter=Leaky())
                 self.assertEqual(db.execute("SELECT COUNT(*) FROM extractions").fetchone()[0], 0)
