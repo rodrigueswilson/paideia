@@ -378,3 +378,15 @@ def export_many(db, run_ids: list[str], support_runs: list[str] | None = None) -
             "model_id": models[0] if len(models) == 1 else models, "runs": list(run_ids),
             "support_runs": list(support_runs or []), "approved": False,
             "candidates": [candidate for part in parts for candidate in part["candidates"]]}
+
+
+def record_model_selection(db, choice: dict) -> dict:
+    """Record a D-028 drafter choice (chosen model ID, rule, per-model scores) as a ``model_selection`` run."""
+    if not choice.get("chosen"):
+        raise ValueError("A model selection names the chosen model")
+
+    def recorded(_db, _subject, _params):
+        return {**choice, "output_hash": hash_value(choice)}
+
+    stage = Stage("model_selection", "1", recorded, {"decision": "D-028"}, model_id=choice["chosen"])
+    return run_stage(db, stage, "phase2-drafter", hash_value(choice))
