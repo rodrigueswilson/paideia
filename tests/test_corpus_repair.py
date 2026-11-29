@@ -210,5 +210,25 @@ class RunningHeadJoinTest(unittest.TestCase):
         self.assertEqual(len(self.chain_texts(nodes)), 2)
 
 
+class ClaimSimilarityThresholdTest(unittest.TestCase):
+    """Shared sentences decide a pairing; claim similarity only drops claims with almost no shared words."""
+
+    def test_paraphrase_pairs_and_unrelated_claim_does_not(self):
+        index = scorer.SentenceIndex.from_mapping({"s1": "Spaced retrieval practice improves long-term recall.",
+                                                   "s2": "Sleep consolidates new memories."})
+        reference = {"items": [{"id": "R", "split": "tuning", "claim": "Spaced retrieval practice improves recall.",
+                                "spans": [{"sentence_id": "s1"}], "attribution": {"type": "own"}}]}
+
+        def matched(claim):
+            candidates = {"candidates": [{"id": "C", "claim": claim, "spans": [{"sentence_id": "s1"}],
+                                          "attribution": []}]}
+            return scorer.score(reference, candidates, index)["metrics"]["matched"]
+
+        paraphrase = "Students retain material better with practice spread across days."  # similarity 0.15
+        self.assertLess(scorer.similarity(paraphrase, reference["items"][0]["claim"]), 0.3)
+        self.assertEqual(matched(paraphrase), 1)
+        self.assertEqual(matched("Teachers grade essays on Fridays."), 0)
+
+
 if __name__ == "__main__":
     unittest.main()

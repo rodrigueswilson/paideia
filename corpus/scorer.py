@@ -27,10 +27,13 @@ from book_chapters.sentence_evidence import YEAR as SHARED_YEAR
 from .text import normalize
 
 STAGE = "score"
-VERSION = "2"
+VERSION = "3"
 REFERENCE_SCHEMA = "paideia.corpus.reference/1"
 CANDIDATE_SCHEMA = "paideia.corpus.candidates/1"
-DEFAULT_PARAMS = {"min_claim_similarity": 0.3}
+# Pairing needs shared sentences; claim similarity only ranks pairs and drops claims with almost no
+# shared content words. 0.3 dropped 12 of 16 correct tuning pairs and no wrong one, because drafted
+# claims paraphrase their targets (correct pairs: 0.095-0.40); see the trial report, "Tuning split".
+DEFAULT_PARAMS = {"min_claim_similarity": 0.05}
 
 # ---------------------------------------------------------------- qualifier cues
 _CUE_FORMS = {

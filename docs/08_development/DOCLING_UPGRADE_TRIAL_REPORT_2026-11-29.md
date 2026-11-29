@@ -279,7 +279,7 @@ Each anchor's expected book PDF page was kept for a page check.
 These numbers measure the scoring setup more than the phase 0 methods:
 - **Passages that do not align (11 of 20).** The passages were cut by another pipeline. 3 contain a section heading, which sentences exclude. 5 contain PDF text that Docling placed in no text node. 3 are split differently into sentences.
 - **Aligned passages that do not match.**
-  - 4 `evidence-first` passages contain every anchor of their reference item. Their claims are worded differently from the reference claim, with similarity 0.19–0.26, below the scorer's pairing threshold of 0.3.
+  - 4 `evidence-first` passages contain every anchor of their reference item. Their claims are worded differently from the reference claim, with similarity 0.19–0.26, below the pairing threshold of 0.3 then in use. The tuning split later set it to 0.05 (see below).
   - 4 passages (3 and 1) contain none of the anchors: the drafter chose another passage.
 
 The pairing threshold was not changed, because tuning it on held-out items would contaminate them. Phase 1 candidates will quote corpus sentences directly, so the alignment losses do not carry over. The threshold should be reviewed on the tuning split, which has no candidate runs yet.
@@ -336,12 +336,41 @@ The original requests were:
 2. One upgrade of the shared project environment (`pip install -r requirements-docling.txt`), after that gate change, so that ingest is not broken mid-work.
 3. The `book_chapters` check under `transformers` 5.x.
 
+## Tuning split and the pairing threshold
+
+The phase 0 `final` run drafted a claim for each of the 25 tuning targets. Its passages were rebuilt from the run's own input file, matched by the SHA-256 the run recorded. Candidates and analysis are private, under `data/reference/`.
+
+**Spans.** The passages were cut from the PDF's raw text layer, with line-break hyphens, running heads and wraps. Only 4 of 25 locate verbatim in the corpus sentences, so they were re-anchored by containment: a sentence on the passage's page or a neighbouring page counts as covered when the passage contains all of it. Quotation marks, case and whitespace are folded, and line-break hyphens are dropped; this is analysis only and is not a scorer mode. Each passage then covers a median of 6 sentences. 17 of 25 overlap their own target's anchors, and 16 contain all of them.
+
+**Threshold.** Each candidate's correct reference item is known, so pairings can be checked on the 24 tuning items whose anchors all align (2.154.0 store):
+
+| `min_claim_similarity` | Pairs | Right | Wrong |
+|---|---|---|---|
+| 0.30 (scorer version 2) | 4 | 4 | 0 |
+| 0.20 | 10 | 10 | 0 |
+| 0.10 | 14 | 14 | 0 |
+| **0.05** (scorer version 3) | **16** | **16** | **0** |
+| 0.00 | 16 | 16 | 0 |
+
+Correct pairs have claim similarities of 0.095–0.40. The drafted claims paraphrase their targets, so shared content words are weak evidence, and the shared-sentence requirement is what rules out wrong pairs. The default is now 0.05. It still drops a claim with almost no shared content words, and similarity still ranks competing pairs.
+
+At 0.05, the phase 0 `final` run on the tuning split has:
+- support 15 of 16;
+- attribution 5 of 16;
+- strict qualifier preservation 5 of 16.
+
+**Held-out, re-scored with the new threshold** (an evaluation; the threshold was set on the tuning split). The held-out results had been seen before, so this is not a blind test.
+- `evidence-first`: 4 pairs, up from 0. All 4 are correct, supported and correctly attributed, and 1 of 4 keeps every qualifier.
+- `baseline`: unchanged at 1 correct pair.
+
+Passages that do not align verbatim still count as unmatched.
+
 ## What is needed to continue
 
 1. The three items in "Follow-up trial and adoption: 2.154.0". The next scheduled trial (decision 2) is superseded.
 2. The lead's decision-log entries (decision 7). The `source_ingest` maintainer has replied to F-ARCH-3d6c1b0e (reply R-2d6d4edb-b040-4c11-81dc-34d6548e9ca9), with draft entries.
 3. The sentence map (`map-sentences`, approved by the owner on 2026-11-29) is built; apply it to each store when its sources are re-extracted with 2.154.0.
-4. Candidate runs on the tuning split, to review the scorer's claim-similarity threshold.
+4. Done: the tuning-split review set the pairing threshold to 0.05 ("Tuning split and the pairing threshold"). Phase 1 candidates should quote corpus sentences, because passages cut from the raw PDF text align only by containment.
 
 ## Cleanup when the trial ends
 
