@@ -55,3 +55,5 @@ Frameworks source-expansion application, 2026-11-27: All six owner-approved card
 Frameworks graph overview, 2026-11-27: The overview displays all reviewed claims with concept labels and filters. Claim details use Claim, Evidence, and Reasoning and show the recorded review rationale. All 25 current claims have a rationale. Desktop keyboard and phone layout checks covered the overview and the path to the source, post and card.
 
 Connected map and concept profiles, 2026-11-27: The Frameworks map draws 41 concept-to-claim connections and opens the existing CER view from a claim. All 16 concepts have a source-linked definition and a bilingual classroom suggestion. Nine examples are sourced and seven are labeled illustrative.
+
+Extraction redesign, 2026-11-29: Phase 1 of the redesign proposal (corpus store, structure, sentences, search, scorer and held-out baseline) is merged, with Docling 2.154.0 adopted. The owner delegated questions O1 to O5 to the agent; the answers are recorded as D-028 to D-032, and phase 2 is approved under D-029 (local model only, scored before adoption, no approval or publication by the pipeline). Phases 3 and 4 need separate approval.

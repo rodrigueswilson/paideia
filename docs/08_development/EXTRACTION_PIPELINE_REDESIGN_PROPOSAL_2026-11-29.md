@@ -1,6 +1,6 @@
 # Extraction pipeline redesign — owner decision proposal
 
-Status: **Proposed**, 2026-11-29. Not an approved decision. Implementation requires an owner-approved scope change under AGENTS.md. Task: T-4f8c199d-e112-4849-8455-3e2d8d4a837c.
+Status: **Proposed**, 2026-11-29. Owner decisions recorded 2026-11-29: O1 to O5 in D-028 to D-032, and phase 2 approved in D-029. Phases 3 and 4 still need their own approval. The text below is the proposal as written. Task: T-4f8c199d-e112-4849-8455-3e2d8d4a837c.
 
 Scope: the path from a source PDF to reviewed claims, concepts and study posts. Today this is `source_ingest`, `book_chapters`, `concept_graph` and `anki_evidence` on branch `codex/anki-evidence-plan`. The feed, the reader and Anki review are out of scope, except where they consume the pipeline's output.
 
