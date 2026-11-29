@@ -15,11 +15,13 @@ import json
 import os
 from pathlib import Path
 import sqlite3
+import zlib
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, unquote, urlsplit
 from urllib.request import Request, urlopen
 
 from book_chapters.pipeline import Zotero, digest
+from . import folio_plan, page_map
 
 SCHEMA_VERSION = 1
 OPTIONS = {
@@ -263,10 +265,16 @@ class IngestStore:
                 row_start INTEGER, row_end INTEGER, col_start INTEGER, col_end INTEGER,
                 content TEXT, bbox_json TEXT NOT NULL, PRIMARY KEY(table_id,cell_index)
             );
+            CREATE TABLE IF NOT EXISTS docling_exports (
+                extraction_id TEXT PRIMARY KEY REFERENCES extractions(extraction_id),
+                export_sha256 TEXT NOT NULL, export_zlib BLOB NOT NULL
+            );
             """)
             columns = {row[1] for row in db.execute("PRAGMA table_info(elements)")}
             if "review_status" not in columns:
                 db.execute("ALTER TABLE elements ADD COLUMN review_status TEXT NOT NULL DEFAULT 'unreviewed'")
+            db.execute("BEGIN IMMEDIATE")
+            page_map.create_schema(db)
 
     def connect(self):
         db = sqlite3.connect(self.path)
@@ -292,17 +300,38 @@ class IngestStore:
                     source.get("original_book_item_key"), source.get("original_pdf_start"),
                     source.get("printed_page_start")))
 
-    def link_existing(self, source):
+    def link_existing(self, source, pages, folio_review=None):
         with closing(self.connect()) as db, db:
             self._link_source(db, source)
+            self._store_pages(db, source, pages, folio_review)
 
-    def store(self, source: dict, document, version: str, settings: dict) -> dict:
+    @staticmethod
+    def _store_pages(db, source, pages, folio_review):
+        source_id = stable_id(source["zotero_library_id"], source["zotero_item_key"])
+        document = source["source_sha256"]
+        linked = db.execute("""SELECT zotero_attachment_key,original_book_item_key,original_pdf_start
+                               FROM source_documents WHERE source_id=? AND document_id=?""",
+                            (source_id, document)).fetchone()
+        expected = (source["zotero_attachment_key"], source.get("original_book_item_key"),
+                    source.get("original_pdf_start"))
+        if linked != expected:
+            raise ValueError("Existing attachment linkage differs from the approved intake")
+        page_map.store_records(db, source_id, document, pages)
+        page_map.apply_review(db, source_id, document, folio_review)
+
+    def store(self, source: dict, document, version: str, settings: dict, pages, folio_review=None) -> dict:
         document_id = source["source_sha256"]
         settings_json = json.dumps(settings, sort_keys=True)
         extraction_id = stable_id(document_id, "docling", version, settings_json)
         elements, cells = extracted_rows(document, extraction_id)
+        if any(row[6] is not None and not 1 <= row[6] <= len(pages) for row in elements):
+            raise ValueError("Docling element is outside the stored PDF page range")
         if not any(row[2] == "text" and row[5].strip() for row in elements):
             raise ValueError("No extracted text; OCR or manual handling is required")
+        export_bytes = json.dumps(document.export_to_dict(), ensure_ascii=False, sort_keys=True,
+                                  separators=(",", ":")).encode("utf-8")
+        export_sha256 = sha256(export_bytes).hexdigest()
+        compressed_export = zlib.compress(export_bytes)
         with closing(self.connect()) as db, db:
             self._link_source(db, source)
             db.execute("INSERT OR IGNORE INTO extractions VALUES (?,?,?,?,?,?,?)",
@@ -312,6 +341,9 @@ class IngestStore:
                  bbox_json,caption_refs_json,detail_json,review_status)
                 VALUES (?,?,?,?,?,?,?,?,?,?,?)""", elements)
             db.executemany("INSERT OR IGNORE INTO table_cells VALUES (?,?,?,?,?,?,?,?)", cells)
+            db.execute("INSERT OR IGNORE INTO docling_exports VALUES (?,?,?)",
+                       (extraction_id, export_sha256, compressed_export))
+            self._store_pages(db, source, pages, folio_review)
         return {"source_key": source["zotero_item_key"], "extraction_id": extraction_id,
                 "texts": sum(row[2] == "text" for row in elements),
                 "tables": sum(row[2] == "table" for row in elements),
@@ -323,12 +355,19 @@ class IngestStore:
                     for name in ("sources", "documents", "extractions", "elements", "table_cells")}
 
 
-def ingest(manifest_path: Path, db_path: Path, commit=False, client=None, converter=None):
+def ingest(manifest_path: Path, db_path: Path, commit=False, client=None, converter=None, *, book_manifest=None, folio_plans=()):
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     client = client or Zotero()
     client.connect()
     verified = validate_manifest(manifest, client)
+    plans = folio_plan.load_plans(folio_plans)
+    parent = page_map.ParentBook(book_manifest, plans) if book_manifest else None
+    page_map.check_plan_targets(plans, (source for source, _ in verified), parent)
     if not commit:
+        if parent or plans:
+            for source, path in verified:
+                pages = page_map.records(source, path, parent)
+                page_map.select_review(source, pages, plans, parent)
         return {"ready": len(verified), "local_pdf_bytes": sum(source["source_bytes"] for source, _ in verified)}
     if manifest.get("approved_local_only") is not True:
         raise ValueError("Owner-approved local-only policy must be recorded in manifest before commit")
@@ -339,11 +378,17 @@ def ingest(manifest_path: Path, db_path: Path, commit=False, client=None, conver
     converters = {}
     results = []
     for source, path in verified:
+        pages = page_map.records(source, path, parent)
+        if digest(path) != source["source_sha256"]:
+            raise ValueError("Source PDF changed during page indexing")
+        review = page_map.select_review(source, pages, plans, parent)
         settings = settings_for(source)
         settings_json = json.dumps(settings, sort_keys=True)
         extraction_id = stable_id(source["source_sha256"], "docling", version, settings_json)
         if store.has_extraction(extraction_id):
-            store.link_existing(source)
+            if parent:
+                parent.verify_unchanged()
+            store.link_existing(source, pages, review)
             results.append({"source_key": source["zotero_item_key"], "status": "already_extracted"})
             continue
         mode = source.get("ocr_mode", "none")
@@ -355,7 +400,9 @@ def ingest(manifest_path: Path, db_path: Path, commit=False, client=None, conver
             raise RuntimeError(f"Docling did not complete source {source['zotero_item_key']}: {result.status}")
         if digest(path) != source["source_sha256"]:
             raise ValueError(f"Source PDF changed during conversion for {source['zotero_item_key']}")
-        counts = store.store(source, result.document, version, settings)
+        if parent:
+            parent.verify_unchanged()
+        counts = store.store(source, result.document, version, settings, pages, review)
         results.append({**counts, "status": "ingested"})
     return {"results": results, "database": store.summary()}
 
@@ -371,6 +418,10 @@ def main():
     run.add_argument("manifest", type=Path)
     run.add_argument("--db", type=Path, required=True)
     run.add_argument("--commit", action="store_true")
+    run.add_argument("--book-manifest", type=Path, help="Use the approved parent PDF page labels")
+    run.add_argument("--folio-plan", type=Path, action="append", default=[])
+    page_map.add_commands(sub)
+    folio_plan.add_commands(sub)
     args = parser.parse_args()
     if args.command == "prepare":
         if args.out.exists():
@@ -383,5 +434,10 @@ def main():
                                                for s in manifest["sources"]),
                           "crossref_non_pdf_leads": sum(sum(x["kind"] == "crossref_fulltext_lead" for x in s["alternative_formats"])
                                                         for s in manifest["sources"])}))
+    elif args.command == "ingest":
+        print(json.dumps(ingest(args.manifest, args.db, args.commit, book_manifest=args.book_manifest,
+                                folio_plans=args.folio_plan),
+                         ensure_ascii=False, indent=2))
     else:
-        print(json.dumps(ingest(args.manifest, args.db, args.commit), ensure_ascii=False, indent=2))
+        command = folio_plan if args.command in {"plan-folios", "label-pdf-copy"} else page_map
+        print(json.dumps(command.run_command(args), ensure_ascii=False, indent=2))

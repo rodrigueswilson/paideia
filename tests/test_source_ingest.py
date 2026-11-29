@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+from hashlib import sha256
+import zlib
 from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -47,7 +49,10 @@ def fake_document():
     table = SimpleNamespace(prov=provenance, self_ref="#/tables/0", label="table", captions=[],
                             data=SimpleNamespace(num_rows=1, num_cols=1, table_cells=[cell]))
     figure = SimpleNamespace(prov=provenance, self_ref="#/pictures/0", label="picture", captions=[])
-    return SimpleNamespace(texts=[text], tables=[table], pictures=[figure])
+    export = {"schema_name": "DoclingDocument", "texts": [{"text": "Synthetic passage"}],
+              "pages": {"1": {"size": {"width": 100, "height": 100}}}}
+    return SimpleNamespace(texts=[text], tables=[table], pictures=[figure],
+                           export_to_dict=lambda: export)
 
 
 class FakeConverter:
@@ -99,6 +104,14 @@ class SourceIngestTests(unittest.TestCase):
             self.assertEqual(db.execute("SELECT original_pdf_start FROM source_documents").fetchone()[0], 12)
             self.assertEqual(db.execute("SELECT content FROM table_cells").fetchone()[0], "cell content")
             self.assertEqual(db.execute("SELECT DISTINCT review_status FROM elements").fetchall(), [("unreviewed",)])
+            extraction_id, stored_hash, compressed = db.execute(
+                "SELECT extraction_id, export_sha256, export_zlib FROM docling_exports"
+            ).fetchone()
+            raw = zlib.decompress(compressed)
+            self.assertEqual(extraction_id, first["results"][0]["extraction_id"])
+            self.assertEqual(stored_hash, sha256(raw).hexdigest())
+            self.assertEqual(json.loads(raw), fake_document().export_to_dict())
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM docling_exports").fetchone()[0], 1)
 
     def test_source_change_rejected_before_database_write(self):
         manifest = self.manifest()
