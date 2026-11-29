@@ -245,6 +245,26 @@ The owner delegated these decisions on 2026-11-29: "Make the recommended decisio
 6. **Keep the trial artifacts** (candidate venv, model caches, stores) until the next trial, so it can compare against 2.150.1 as well. Clean up after that decision.
 7. **Decision log and requirements:** these decisions need entries after the lead renumbers the colliding decision IDs. Until then, this section is their record.
 
+### Second delegation (2026-11-29)
+
+The owner delegated the remaining decisions: "Make the recommended decisions for me and proceed. You are authorized to run the necessary commands". The agent decided:
+
+8. **Working corpus.** The 11 chapters with reviewed claims were built with 2.154.0 from the shared venv into a private working store under `data/`, as normal pinned builds with the dependency check enforced. Results:
+   - 14,039 sentences;
+   - every extraction records its closure;
+   - reference-set results identical to the trial's 2.154.0 build: 15 of 15 held-out anchors, all on their pages, and the same held-out pairs.
+
+   That build used the default package set, and the two differ in 5 sentences. The map from 2.82.0 places 14,049 of 14,196 sentences and flags 243 groups for review. No existing ingest store was rewritten.
+9. **Drift refusal in `source_ingest`: enable now** for real conversions, because its precondition is met. Requested from its maintainer (F-ARCH-8a468ded-fe35-4100-a192-7586c33ad78f).
+10. **`transformers`: stay on 4.57.6** until a frozen `book_chapters` benchmark passes under 5.x (same record).
+11. **Cleanup:**
+    - deleted: the 2.150.1 venv, the default 2.154.0 venv, the adopted 2.154.0 venv (the shared venv matches it) and Codex's ignored `transformers` 5 overlay;
+    - kept: the model caches (used by 2.154.0), the `pip-audit` venv and the trial run folders (for the next trial).
+12. **Not decided:**
+    - model-based claim drafting, which is a scope change;
+    - full-paragraph reference annotations, which need a reviewer;
+    - decision-log renumbering, which is the lead's.
+
 ## Held-out scoring and the phase 1 baseline
 
 Decision 5 was carried out the same day. This section keeps aggregate counts and hashes only.
@@ -374,4 +394,8 @@ Passages that do not align verbatim still count as unmatched.
 
 ## Cleanup when the trial ends
 
-Delete the candidate venv (its location is in the private session notes, outside the repository), the trial stores and private difference files under `data/docling-trial/`, the page images in the session scratchpad, the local Docling model cache (`.cache/docling/models` in the user profile; it did not exist before the trial's download), and the Hugging Face cache entry `models--docling-project--docling-layout-heron-onnx`, which the download added. The other Hugging Face cache entries predate the trial and are used by the pinned version, so they stay.
+Done on 2026-11-29 (decision 11): the trial venvs and Codex's `transformers` 5 overlay are deleted. **Keep the model caches:**
+- the local Docling model cache (`.cache/docling/models` in the user profile);
+- the Hugging Face entry `models--docling-project--docling-layout-heron-onnx`.
+
+The trial added them, but the adopted 2.154.0 uses them. The `pip-audit` venv and the run folders under `data/docling-trial/` are kept for the next trial. Delete them, and the page images in the session scratchpad, when that trial no longer needs them.

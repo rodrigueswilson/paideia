@@ -21,6 +21,8 @@ Codex completed the gate change, the shared venv upgrade and a `transformers` 5.
 
 Tuning split: the phase 0 `final` run's 25 tuning candidates were rebuilt from its hashed input and re-anchored by sentence containment. Pairing threshold 0.3 lost 12 of 16 correct pairs and prevented none wrong, so scorer version 3 uses 0.05. Held-out `evidence-first` then has 4 correct pairs, up from 0.
 
+Second delegation (2026-11-29): working corpus built with 2.154.0 (11 chapters, private); drift refusal and the `transformers` benchmark requested from Codex (F-ARCH-8a468ded-fe35-4100-a192-7586c33ad78f); trial venvs deleted. Trial report, decisions 8–12.
+
 ## Blockers / coordination
 The lead decides: merge order of PR #4, PR #5 and `codex/anki-evidence-plan`; decision-log entries; when to enable drift refusal in `source_ingest`; and a frozen `book_chapters` benchmark before `transformers` 5.x. The maintainer has answered F-ARCH-3d6c1b0e-7a52-4f0e-9c8d-5b1f2e4a9c71 (R-2d6d4edb-b040-4c11-81dc-34d6548e9ca9). Owner, 2026-11-29: build a sentence mapping table across extractions after the reference results.
 
