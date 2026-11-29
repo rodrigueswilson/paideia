@@ -27,12 +27,16 @@ class Stage:
     function: Callable  # function(db, subject, params) -> summary dict (must include output_hash)
     params: dict
     output_check: Callable | None = None  # output_check(db, subject) -> hash of the stage's current rows
+    model_id: str | None = None  # recorded in runs.model_id; part of the method hash
 
     def method_hash(self) -> str:
         module = inspect.getmodule(self.function)
         source = inspect.getsource(module) if module else inspect.getsource(self.function)
-        return hash_value({"stage": self.name, "version": self.version, "params": self.params,
-                           "source_sha256": sha256(source.encode()).hexdigest()})
+        value = {"stage": self.name, "version": self.version, "params": self.params,
+                 "source_sha256": sha256(source.encode()).hexdigest()}
+        if self.model_id is not None:  # keeps phase 1 method hashes unchanged
+            value["model_id"] = self.model_id
+        return hash_value(value)
 
 
 def latest_complete(db, stage: str, subject: str):
@@ -60,12 +64,12 @@ def run_stage(db, stage: Stage, subject: str, input_hash: str, *, force: bool = 
     run_id = stable_id("run", stage.name, subject, input_hash, method, started)
     with db:
         db.execute("""INSERT INTO runs (run_id, stage, subject, input_hash, method_hash, model_id, params_json,
-                      status, started_at) VALUES (?,?,?,?,?,NULL,?,'running',?)""",
-                   (run_id, stage.name, subject, input_hash, method, canonical(stage.params), started))
+                      status, started_at) VALUES (?,?,?,?,?,?,?,'running',?)""",
+                   (run_id, stage.name, subject, input_hash, method, stage.model_id, canonical(stage.params), started))
     clock = time.perf_counter()
     try:
         with db:
-            summary = stage.function(db, subject, stage.params)
+            summary = stage.function(db, subject, {**stage.params, "_run_id": run_id})
             output_hash = summary.pop("output_hash")
             db.execute("""UPDATE runs SET status='complete', finished_at=?, duration_ms=?, output_hash=?,
                           summary_json=? WHERE run_id=?""",

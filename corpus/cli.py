@@ -1,4 +1,4 @@
-"""Command line: ``python -m corpus {build,import-ingest,restructure,query,align,score,runs,summary,compare-extractions,time-conversion,check-dependencies,upgrade-trial,upgrade-trial-tally,map-sentences,follow-sentence}``."""
+"""Command line: ``python -m corpus {build,import-ingest,restructure,query,align,score,runs,summary,compare-extractions,time-conversion,check-dependencies,upgrade-trial,upgrade-trial-tally,map-sentences,follow-sentence,candidates,support,export-candidates,paragraphs}``."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ def _print(value):
 
 
 def parser() -> argparse.ArgumentParser:
-    root = argparse.ArgumentParser(prog="python -m corpus", description="Phase 1 corpus store (model-free)")
+    root = argparse.ArgumentParser(prog="python -m corpus", description="Corpus store: phase 1 structure and scorer; phase 2 candidates")
     sub = root.add_subparsers(dest="command", required=True)
 
     run = sub.add_parser("build", help="Build or refresh the store for one PDF")
@@ -124,6 +124,35 @@ def parser() -> argparse.ArgumentParser:
     follow.add_argument("--db", type=Path, required=True)
     follow.add_argument("--sentence-id", required=True)
     follow.add_argument("--to-extraction", required=True)
+
+    draft = sub.add_parser("candidates", help="Phase 2: span-first claim candidates through a local model")
+    draft.add_argument("--db", type=Path, required=True)
+    draft.add_argument("--extraction", required=True)
+    draft.add_argument("--model", required=True, help="Local Ollama model name, e.g. qwen3:14b")
+    draft.add_argument("--ollama-host", default="http://127.0.0.1:11434", help="Loopback only")
+    draft.add_argument("--nodes", type=Path, help="JSON list of paragraph node IDs (default: every paragraph)")
+    draft.add_argument("--think", choices=("off", "on", "default"), default="off")
+    draft.add_argument("--num-ctx", type=int, default=8192)
+    draft.add_argument("--force", action="store_true")
+
+    check = sub.add_parser("support", help="Phase 2: independent support scores for a candidates run")
+    check.add_argument("--db", type=Path, required=True)
+    check.add_argument("--candidates-run", required=True)
+    check.add_argument("--checker", default="minicheck", choices=("minicheck",))
+    check.add_argument("--device", help="cpu or cuda (default: cuda when available)")
+    check.add_argument("--force", action="store_true")
+
+    out = sub.add_parser("export-candidates",
+                         help="Write a candidates run in the paideia.corpus.candidates/1 schema, in queue order")
+    out.add_argument("--db", type=Path, required=True)
+    out.add_argument("--candidates-run", required=True)
+    out.add_argument("--support-run")
+    out.add_argument("--out", type=Path, required=True)
+
+    units = sub.add_parser("paragraphs", help="Count, or list the IDs of, the paragraph units of an extraction")
+    units.add_argument("--db", type=Path, required=True)
+    units.add_argument("--extraction", required=True)
+    units.add_argument("--ids", action="store_true")
 
     info = sub.add_parser("summary", help="Row counts per table")
     info.add_argument("--db", type=Path, required=True)
@@ -278,5 +307,33 @@ def main(argv=None):
             _print(crosswalk.follow(db, args.sentence_id, args.to_extraction))
         elif args.command == "summary":
             _print(summary(db))
+        elif args.command == "candidates":
+            from . import candidates
+            from .models import OllamaModel
+            think = {"off": False, "on": True, "default": None}[args.think]
+            model = OllamaModel(args.model, host=args.ollama_host, think=think, options={"num_ctx": args.num_ctx})
+            nodes = json.loads(args.nodes.read_text(encoding="utf-8")) if args.nodes else None
+            result = candidates.run(db, model, args.extraction, nodes, force=args.force)
+            _print({key: result[key] for key in ("stage", "status", "run_id")} | {"model_id": model.model_id}
+                   | result["summary"])
+        elif args.command == "support":
+            from . import support
+            checker = support.MiniCheck(device=args.device)
+            result = support.run(db, checker, args.candidates_run, force=args.force)
+            _print({key: result[key] for key in ("stage", "status", "run_id")} | {"model_id": checker.model_id}
+                   | result["summary"])
+        elif args.command == "export-candidates":
+            from . import candidates
+            if args.out.exists():
+                raise SystemExit("The --out file already exists; choose a new path")
+            data = candidates.export(db, args.candidates_run, args.support_run)
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            args.out.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+            _print({"written": len(data["candidates"]), "model_id": data["model_id"]})
+        elif args.command == "paragraphs":
+            from . import candidates
+            found = candidates.paragraph_units(db, args.extraction)
+            _print([unit["node_id"] for unit in found] if args.ids else
+                   {"paragraphs": len(found), "sentences": sum(len(unit["sentences"]) for unit in found)})
     finally:
         db.close()
