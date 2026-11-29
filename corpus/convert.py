@@ -1,0 +1,112 @@
+"""Extraction records: run the pinned local Docling, or import a saved Docling JSON export.
+
+Conversion reuses ``source_ingest.pipeline`` exactly: its ``OPTIONS`` (no OCR,
+no remote services, no external plugins), its offline converter and its
+extraction ID formula, so an extraction here has the same ID as the same PDF
+ingested by ``source_ingest``. The Docling export is stored compressed so the
+structure stage can be re-run without converting again.
+"""
+
+from __future__ import annotations
+
+from hashlib import sha256
+import importlib.metadata
+import json
+from pathlib import Path
+import zlib
+
+from book_chapters.pipeline import digest
+from source_ingest.pipeline import OPTIONS, docling_converter
+
+from .store import canonical, now, stable_id
+
+STAGE = "convert"
+VERSION = "1"
+PINNED_DOCLING = "2.82.0"
+
+
+def docling_version() -> str:
+    version = importlib.metadata.version("docling")
+    if version != PINNED_DOCLING:
+        raise ValueError(f"Unreviewed Docling version: {version}")
+    return version
+
+
+def extraction_for_conversion(document_id: str, version: str, settings: dict) -> str:
+    return stable_id(document_id, "docling", version, json.dumps(settings, sort_keys=True))
+
+
+def extraction_for_import(document_id: str, json_sha256: str) -> str:
+    return stable_id(document_id, "docling-json", json_sha256)
+
+
+def _store(db, extraction_id, document_id, origin, settings, version, payload: bytes):
+    db.execute("""INSERT INTO extractions (extraction_id, document_id, engine, origin, settings_json,
+                  docling_version, docling_json_sha256, docling_json, created_at)
+                  VALUES (?,?,?,?,?,?,?,?,?)
+                  ON CONFLICT(extraction_id) DO NOTHING""",
+               (extraction_id, document_id, "docling", origin, canonical(settings), version,
+                sha256(payload).hexdigest(), zlib.compress(payload, 9), now()))
+
+
+def convert(db, path: Path, document_id: str, *, converter=None) -> tuple[str, bool]:
+    """Convert with Docling unless this exact extraction is already stored. Returns (id, converted).
+
+    The caller owns the transaction."""
+    version = docling_version()
+    settings = dict(OPTIONS)
+    extraction_id = extraction_for_conversion(document_id, version, settings)
+    if db.execute("SELECT 1 FROM extractions WHERE extraction_id=?", (extraction_id,)).fetchone():
+        return extraction_id, False
+    result = (converter or docling_converter(settings)).convert(str(path))
+    if getattr(result.status, "value", result.status) != "success":
+        raise RuntimeError(f"Docling did not complete: {result.status}")
+    if digest(path) != document_id:
+        raise ValueError("Source PDF changed during conversion")
+    payload = json.dumps(result.document.export_to_dict(), ensure_ascii=False, sort_keys=True).encode()
+    _store(db, extraction_id, document_id, "converted", settings, version, payload)
+    return extraction_id, True
+
+
+def import_json(db, json_path: Path, document_id: str) -> str:
+    """Register a saved Docling export (``export_to_dict`` JSON) for an already-hashed PDF."""
+    payload = Path(json_path).read_bytes()
+    json.loads(payload)  # must be JSON; DoclingDocument validation happens in the structure stage
+    extraction_id = extraction_for_import(document_id, sha256(payload).hexdigest())
+    _store(db, extraction_id, document_id, "imported_json", {"imported": True}, None, payload)
+    return extraction_id
+
+
+def current_hash(db, document_id: str) -> str:
+    from .store import hash_value
+    return hash_value([list(row) for row in db.execute(
+        """SELECT extraction_id, docling_json_sha256 FROM extractions WHERE document_id=?
+           ORDER BY extraction_id""", (document_id,))])
+
+
+def stage_function(path: Path, *, docling_json: Path | None = None, converter=None):
+    """Return the convert (or import) stage bound to one verified PDF; paths are not recorded."""
+
+    def run(db, document_id, params):
+        if docling_json is not None:
+            extraction_id, converted = import_json(db, docling_json, document_id), False
+        else:
+            extraction_id, converted = convert(db, path, document_id, converter=converter)
+        return {"extraction_id": extraction_id, "converted": converted,
+                "output_hash": current_hash(db, document_id)}
+
+    return run
+
+
+def load_document(db, extraction_id: str):
+    """Rebuild the DoclingDocument from its stored export (requires docling-core)."""
+    from docling_core.types.doc import DoclingDocument
+
+    row = db.execute("SELECT docling_json, docling_json_sha256 FROM extractions WHERE extraction_id=?",
+                     (extraction_id,)).fetchone()
+    if row is None:
+        raise ValueError("Unknown extraction")
+    payload = zlib.decompress(row["docling_json"])
+    if sha256(payload).hexdigest() != row["docling_json_sha256"]:
+        raise ValueError("Stored Docling export does not match its hash")
+    return DoclingDocument.model_validate_json(payload)

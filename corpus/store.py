@@ -1,0 +1,151 @@
+"""Schema and connection helpers for the single-file corpus store."""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from hashlib import sha256
+import json
+from pathlib import Path
+import sqlite3
+
+from source_ingest.pipeline import stable_id  # same content-addressed IDs as the ingest store
+
+SCHEMA_VERSION = 1
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS meta (
+    key TEXT PRIMARY KEY, value TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS documents (
+    document_id TEXT PRIMARY KEY,              -- SHA-256 of the PDF bytes
+    format TEXT NOT NULL,
+    byte_size INTEGER NOT NULL,
+    page_count INTEGER NOT NULL,
+    zotero_library_id INTEGER, zotero_item_key TEXT,
+    first_seen TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS extractions (
+    extraction_id TEXT PRIMARY KEY,
+    document_id TEXT NOT NULL REFERENCES documents(document_id),
+    engine TEXT NOT NULL,
+    origin TEXT NOT NULL CHECK(origin IN ('converted','imported_json')),
+    settings_json TEXT NOT NULL,
+    docling_version TEXT,
+    docling_json_sha256 TEXT NOT NULL,
+    docling_json BLOB,                         -- zlib-compressed export, kept so structure can be rebuilt
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS pages (
+    document_id TEXT NOT NULL REFERENCES documents(document_id),
+    local_page INTEGER NOT NULL CHECK(local_page >= 1),
+    book_pdf_page INTEGER CHECK(book_pdf_page >= 1),
+    printed_page_label TEXT,
+    label_source TEXT NOT NULL CHECK(label_source IN
+        ('attachment_pdf_label','manifest_offset','unavailable')),
+    width REAL, height REAL,
+    pdf_text TEXT NOT NULL,
+    pdf_text_sha256 TEXT NOT NULL,
+    PRIMARY KEY(document_id, local_page)
+);
+CREATE TABLE IF NOT EXISTS nodes (
+    node_id TEXT PRIMARY KEY,
+    extraction_id TEXT NOT NULL REFERENCES extractions(extraction_id),
+    docling_ref TEXT NOT NULL,
+    parent_id TEXT REFERENCES nodes(node_id),
+    ordinal INTEGER NOT NULL,                  -- reading order from iterate_items()
+    depth INTEGER NOT NULL,
+    in_reading_order INTEGER NOT NULL CHECK(in_reading_order IN (0,1)),
+    kind TEXT NOT NULL,
+    label TEXT NOT NULL,
+    content_layer TEXT,
+    is_furniture INTEGER NOT NULL CHECK(is_furniture IN (0,1)),
+    heading_level INTEGER,
+    heading_path TEXT NOT NULL,                -- JSON list of enclosing heading texts
+    text TEXT NOT NULL,                        -- Docling text, verbatim
+    page_first INTEGER, page_last INTEGER,
+    pages_json TEXT NOT NULL,                  -- every provenance page, in order
+    boxes_json TEXT NOT NULL,                  -- [{page, bbox, charspan}] for every provenance entry
+    detail_json TEXT NOT NULL,
+    UNIQUE(extraction_id, docling_ref),
+    UNIQUE(extraction_id, ordinal)
+);
+CREATE INDEX IF NOT EXISTS idx_nodes_parent ON nodes(parent_id);
+CREATE INDEX IF NOT EXISTS idx_nodes_page ON nodes(extraction_id, page_first);
+CREATE TABLE IF NOT EXISTS sentences (
+    sentence_id TEXT PRIMARY KEY,
+    extraction_id TEXT NOT NULL REFERENCES extractions(extraction_id),
+    ordinal INTEGER NOT NULL,
+    node_id TEXT NOT NULL REFERENCES nodes(node_id),
+    char_start INTEGER NOT NULL,               -- offset in nodes.text of node_id
+    end_node_id TEXT NOT NULL REFERENCES nodes(node_id),
+    char_end INTEGER NOT NULL,                 -- exclusive offset in nodes.text of end_node_id
+    node_ids_json TEXT NOT NULL,               -- every node the sentence covers, in order
+    text TEXT NOT NULL,                        -- normalized: line-wrap repair, collapsed whitespace
+    page_first INTEGER, page_last INTEGER,
+    pages_json TEXT NOT NULL,
+    page_basis TEXT NOT NULL CHECK(page_basis IN ('charspan','node_range','none')),
+    crosses_page INTEGER NOT NULL CHECK(crosses_page IN (0,1)),
+    crosses_node INTEGER NOT NULL CHECK(crosses_node IN (0,1)),
+    UNIQUE(extraction_id, ordinal)
+);
+CREATE INDEX IF NOT EXISTS idx_sentences_node ON sentences(node_id);
+CREATE VIRTUAL TABLE IF NOT EXISTS sentence_fts USING fts5(
+    sentence_id UNINDEXED, extraction_id UNINDEXED, text,
+    tokenize='porter unicode61 remove_diacritics 2'
+);
+CREATE TABLE IF NOT EXISTS runs (
+    run_id TEXT PRIMARY KEY,
+    stage TEXT NOT NULL,
+    subject TEXT NOT NULL,                     -- what the stage ran on, e.g. an extraction ID
+    input_hash TEXT NOT NULL,
+    method_hash TEXT NOT NULL,
+    model_id TEXT,                             -- always NULL in phase 1
+    params_json TEXT NOT NULL,
+    status TEXT NOT NULL CHECK(status IN ('running','complete','failed')),
+    started_at TEXT NOT NULL,
+    finished_at TEXT,
+    duration_ms INTEGER,
+    output_hash TEXT,
+    summary_json TEXT,
+    error TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_runs_key ON runs(stage, subject, input_hash, method_hash, status);
+"""
+
+
+def now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def canonical(value) -> str:
+    return json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+
+
+def hash_value(value) -> str:
+    return sha256(canonical(value).encode()).hexdigest()
+
+
+def connect(path) -> sqlite3.Connection:
+    """Open (and create if needed) a corpus store."""
+    path = Path(path)
+    if str(path) != ":memory:":
+        path.parent.mkdir(parents=True, exist_ok=True)
+    db = sqlite3.connect(path)
+    db.row_factory = sqlite3.Row
+    db.execute("PRAGMA foreign_keys=ON")
+    with db:
+        db.executescript(SCHEMA)
+        row = db.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()
+        if row is None:
+            db.execute("INSERT INTO meta VALUES ('schema_version', ?)", (str(SCHEMA_VERSION),))
+        elif int(row[0]) != SCHEMA_VERSION:
+            raise ValueError(f"Unsupported corpus store schema version {row[0]}")
+    return db
+
+
+def summary(db) -> dict:
+    return {name: db.execute(f"SELECT COUNT(*) FROM {name}").fetchone()[0]
+            for name in ("documents", "extractions", "pages", "nodes", "sentences", "runs")}
+
+
+__all__ = ["connect", "stable_id", "hash_value", "canonical", "now", "summary", "SCHEMA_VERSION"]

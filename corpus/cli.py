@@ -1,0 +1,130 @@
+"""Command line: ``python -m corpus {build,restructure,query,align,score,runs,summary}``."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+import sys
+
+from . import build as builder
+from . import scorer, search
+from .runner import history
+from .store import connect, summary
+
+
+def _print(value):
+    sys.stdout.write(json.dumps(value, ensure_ascii=False, indent=2) + "\n")
+
+
+def parser() -> argparse.ArgumentParser:
+    root = argparse.ArgumentParser(prog="python -m corpus", description="Phase 1 corpus store (model-free)")
+    sub = root.add_subparsers(dest="command", required=True)
+
+    run = sub.add_parser("build", help="Build or refresh the store for one PDF")
+    run.add_argument("--db", type=Path, required=True)
+    run.add_argument("--pdf", type=Path, required=True)
+    run.add_argument("--docling-json", type=Path,
+                     help="Import a saved Docling export_to_dict() JSON instead of converting")
+    run.add_argument("--original-pdf-start", type=int, help="Whole-book page of this PDF's first page")
+    run.add_argument("--printed-page-start", type=int, help="Printed folio of this PDF's first page")
+    run.add_argument("--whole-book", action="store_true", help="The PDF is the whole book")
+    run.add_argument("--zotero-library-id", type=int)
+    run.add_argument("--zotero-item-key")
+    run.add_argument("--force", action="store_true", help="Re-run every stage even when unchanged")
+
+    redo = sub.add_parser("restructure", help="Re-run structure, sentences and index for stored extractions")
+    redo.add_argument("--db", type=Path, required=True)
+    redo.add_argument("--extraction", help="One extraction ID (default: all)")
+    redo.add_argument("--force", action="store_true")
+
+    query = sub.add_parser("query", help="Ranked keyword search over sentences (FTS5, BM25)")
+    query.add_argument("--db", type=Path, required=True)
+    query.add_argument("text")
+    query.add_argument("--limit", type=int, default=10)
+    query.add_argument("--any", action="store_true", help="Match any term instead of all terms")
+    query.add_argument("--prefix", action="store_true", help="Treat each term as a prefix")
+    query.add_argument("--extraction")
+
+    align = sub.add_parser("align", help="Check that candidate or legacy claim quotes resolve to sentences")
+    align.add_argument("--db", type=Path, required=True)
+    align.add_argument("--candidates", type=Path, required=True)
+    align.add_argument("--extraction")
+
+    score = sub.add_parser("score", help="Score candidate claims against a reference set")
+    score.add_argument("--reference", type=Path, required=True)
+    score.add_argument("--candidates", type=Path, required=True)
+    score.add_argument("--db", type=Path, help="Corpus store holding the sentences (unless inline)")
+    score.add_argument("--extraction")
+    score.add_argument("--split", help="Score only reference items of this split, e.g. held_out")
+    score.add_argument("--min-claim-similarity", type=float, default=scorer.DEFAULT_PARAMS["min_claim_similarity"])
+    score.add_argument("--record", action="store_true", help="Record the result as a run in --db")
+    score.add_argument("--metrics-only", action="store_true")
+
+    runs = sub.add_parser("runs", help="List recorded stage runs")
+    runs.add_argument("--db", type=Path, required=True)
+    runs.add_argument("--subject")
+
+    info = sub.add_parser("summary", help="Row counts per table")
+    info.add_argument("--db", type=Path, required=True)
+    return root
+
+
+def _existing(path: Path) -> Path:
+    if not path.is_file():
+        raise SystemExit("No corpus store at the given --db path")
+    return path
+
+
+def main(argv=None):
+    args = parser().parse_args(argv)
+    if args.command == "build":
+        _print(builder.build(args.db, args.pdf, docling_json=args.docling_json,
+                             original_pdf_start=args.original_pdf_start, printed_page_start=args.printed_page_start,
+                             is_whole_book=args.whole_book, zotero_library_id=args.zotero_library_id,
+                             zotero_item_key=args.zotero_item_key, force=args.force))
+        return
+    if args.command == "score":
+        db = connect(_existing(args.db)) if args.db else None
+        try:
+            result = scorer.run_score(args.reference, args.candidates, db=db, extraction_id=args.extraction,
+                                      split=args.split, record=args.record,
+                                      params={"min_claim_similarity": args.min_claim_similarity})
+        finally:
+            if db is not None:
+                db.close()
+        if args.metrics_only:
+            result = {key: result[key] for key in ("reference_sha256", "candidates_sha256", "sentences_sha256",
+                                                   "split", "metrics") + (("run",) if "run" in result else ())}
+        _print(result)
+        return
+    db = connect(_existing(args.db))
+    try:
+        if args.command == "restructure":
+            ids = [args.extraction] if args.extraction else [
+                row[0] for row in db.execute("SELECT extraction_id FROM extractions ORDER BY created_at")]
+            _print([{"extraction_id": extraction_id,
+                     "stages": [{key: result[key] for key in ("stage", "status", "run_id")} | result["summary"]
+                                for result in builder.structure_stages(db, extraction_id, force=args.force)]}
+                    for extraction_id in ids])
+        elif args.command == "query":
+            _print(search.search(db, args.text, limit=args.limit, mode="any" if args.any else "all",
+                                 prefix=args.prefix, extraction_id=args.extraction))
+        elif args.command == "align":
+            index = scorer.SentenceIndex.from_store(db, args.extraction)
+            candidates = scorer.load_candidates(args.candidates)["candidates"]
+            report = []
+            for candidate in candidates:
+                found, details = scorer.align_spans(index, candidate.get("spans"))
+                report.append({"id": candidate.get("id"), "sentences": found,
+                               "aligned": bool(details) and all(detail["sentences"] for detail in details),
+                               "modes": [detail["mode"] for detail in details]})
+            _print({"candidates": len(report), "aligned": sum(row["aligned"] for row in report), "rows": report})
+        elif args.command == "runs":
+            _print([{key: row[key] for key in ("run_id", "stage", "subject", "status", "input_hash", "method_hash",
+                                               "started_at", "duration_ms", "output_hash", "summary_json")}
+                    for row in history(db, args.subject)])
+        elif args.command == "summary":
+            _print(summary(db))
+    finally:
+        db.close()
