@@ -83,7 +83,7 @@ python -m corpus upgrade-trial-tally --manual-check data/docling-trial/run-<cand
 | Criterion | Where to read it |
 |---|---|
 | 1 Offline | `totals.network_attempts` must be 0 for both arms. |
-| 2 Licenses and dependencies | Review `candidate-constraints.txt`: new packages, major-version changes, licenses. `pip-audit` needs its own approval. |
+| 2 Licenses and dependencies | Review `candidate-constraints.txt`: new packages, major-version changes, licenses. Run `pip-audit` in the candidate venv (approved for the next trial by the 2026-11-29 delegated decisions; it sends package names and versions only). |
 | 3 Existing claims still locate | `sources[].quotes`: `candidate.aligned` must equal `pinned.aligned`, and `same_pages` must equal the aligned count. List every quote that no longer resolves, with the reason. |
 | 4 Manual check | The tally. The candidate must be right at least as often as the pinned version. `totals.page_agreement.wider_in_b` must be 0, or every case must be explained. |
 | 5 Held-out scoring | `python -m corpus score --split held_out` on both arms' stores, once the reference set exists. |

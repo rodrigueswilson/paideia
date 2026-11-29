@@ -223,12 +223,34 @@ Its report is aggregate only. The manual check and the decision stay with a revi
 
 Timing in that run favoured the candidate (last timed runs 61.7 s against 83.3 s, ratio 0.74), against 1.02 in the trial. Single runs on one machine therefore vary by about a quarter, and the speed criterion should be read with that margin. Of the 20 sampled differences, the PDF text layer alone settled 6 (3 for each arm), so the manual check remains necessary.
 
+## Decisions (agent, under owner delegation)
+
+The owner delegated these decisions on 2026-11-29: "Make the recommended decisions for me (be wise)". The agent made them as follows. The owner can reverse any of them.
+
+1. **Do not adopt 2.150.1. Keep 2.82.0 pinned.** 2.150.1 met every criterion that could be measured, but adopting changes every new extraction ID and means re-linking claims. That should happen once, for the best available version, with held-out scoring done. 2.150.1 is also no longer the newest release.
+2. **Next trial on or after 2026-12-10**, following `DOCLING_UPGRADE_RUNBOOK.md`:
+   - candidate: the newest release that has then been public for 14 days (2.154.0 or later);
+   - sources: the same six;
+   - `pip-audit` is approved for that candidate's venv (it sends only package names and versions to the vulnerability database, no source material).
+
+   Adoption is decided after that trial and held-out scoring. If the reference set is still missing then, adopt only with the owner's explicit yes.
+3. **Dependency pins stay:** `constraints-docling.txt` and the `-c` line in `requirements-docling.txt`. For `source_ingest`, the agent's recommendation to its maintainer:
+   - record the installed closure (its SHA-256 and the full list) with every extraction, starting now;
+   - refuse drift only once ingest runs from an environment that matches the constraints;
+   - keep the extraction ID formula unchanged. Option (b) of F-ARCH-3d6c1b0e is rejected, because it would change every ID and break the link between the two stores. The closure belongs in the recorded provenance.
+
+   The maintainer implements and may object.
+4. **Publish the trial branch** as a draft pull request stacked on the phase 1 pull request, for review by the `source_ingest` maintainer and the lead. Merge only after their review.
+5. **Reference set next.** The phase 0 reference set (25 frozen editorial targets and the 10-target held-back set) is the next work item, because it blocks criterion 5 and the phase 1 baseline.
+6. **Keep the trial artifacts** (candidate venv, model caches, stores) until the next trial, so it can compare against 2.150.1 as well. Clean up after that decision.
+7. **Decision log and requirements:** these decisions need entries after the lead renumbers the colliding decision IDs. Until then, this section is their record.
+
 ## What is needed to continue
 
-1. The phase 0 reference set, for the held-out scoring criterion (5).
-2. The `source_ingest` maintainer's answer on recording or enforcing the dependency pins (feedback record above).
-3. Owner approval for adoption under plan section 9, after item 1.
-4. Optional: approval to install `pip-audit` in the candidate venv.
+1. The `source_ingest` maintainer's answer to F-ARCH-3d6c1b0e-7a52-4f0e-9c8d-5b1f2e4a9c71.
+2. The phase 0 reference set, for the held-out scoring criterion (5).
+3. The next trial after 2026-12-10 (decision 2).
+4. The lead's decision-log entries (decision 7).
 
 ## Cleanup when the trial ends
 
