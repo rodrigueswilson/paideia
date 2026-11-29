@@ -128,17 +128,18 @@ def parser() -> argparse.ArgumentParser:
 
     draft = sub.add_parser("candidates", help="Phase 2: span-first claim candidates through a local model")
     draft.add_argument("--db", type=Path, required=True)
-    draft.add_argument("--extraction", required=True)
+    draft.add_argument("--extraction", help="Extraction ID (or give --nodes as {extraction: [node IDs]})")
     draft.add_argument("--model", required=True, help="Local Ollama model name, e.g. qwen3:14b")
     draft.add_argument("--ollama-host", default="http://127.0.0.1:11434", help="Loopback only")
-    draft.add_argument("--nodes", type=Path, help="JSON list of paragraph node IDs (default: every paragraph)")
+    draft.add_argument("--nodes", type=Path,
+                       help="JSON list of paragraph node IDs, or {extraction ID: [node IDs]} (default: every paragraph)")
     draft.add_argument("--think", choices=("off", "on", "default"), default="off")
     draft.add_argument("--num-ctx", type=int, default=8192)
     draft.add_argument("--force", action="store_true")
 
     check = sub.add_parser("support", help="Phase 2: independent support scores for a candidates run")
     check.add_argument("--db", type=Path, required=True)
-    check.add_argument("--candidates-run", required=True)
+    check.add_argument("--candidates-run", required=True, action="append", help="Repeatable")
     check.add_argument("--checker", default="minicheck", choices=("minicheck",))
     check.add_argument("--device", help="cpu or cuda (default: cuda when available)")
     check.add_argument("--force", action="store_true")
@@ -146,8 +147,8 @@ def parser() -> argparse.ArgumentParser:
     out = sub.add_parser("export-candidates",
                          help="Write a candidates run in the paideia.corpus.candidates/1 schema, in queue order")
     out.add_argument("--db", type=Path, required=True)
-    out.add_argument("--candidates-run", required=True)
-    out.add_argument("--support-run")
+    out.add_argument("--candidates-run", required=True, action="append", help="Repeatable; runs are concatenated")
+    out.add_argument("--support-run", action="append", default=[], help="Repeatable")
     out.add_argument("--out", type=Path, required=True)
 
     units = sub.add_parser("paragraphs", help="Count, or list the IDs of, the paragraph units of an extraction")
@@ -314,20 +315,33 @@ def main(argv=None):
             think = {"off": False, "on": True, "default": None}[args.think]
             model = OllamaModel(args.model, host=args.ollama_host, think=think, options={"num_ctx": args.num_ctx})
             nodes = json.loads(args.nodes.read_text(encoding="utf-8")) if args.nodes else None
-            result = candidates.run(db, model, args.extraction, nodes, force=args.force)
-            _print({key: result[key] for key in ("stage", "status", "run_id")} | {"model_id": model.model_id}
-                   | result["summary"])
+            if isinstance(nodes, dict):
+                jobs = list(nodes.items())
+            elif args.extraction:
+                jobs = [(args.extraction, nodes)]
+            else:
+                raise SystemExit("Give --extraction, or --nodes as {extraction ID: [node IDs]}")
+            out = []
+            for extraction_id, node_ids in jobs:
+                result = candidates.run(db, model, extraction_id, node_ids, force=args.force)
+                out.append({key: result[key] for key in ("stage", "status", "run_id")}
+                           | {"extraction_id": extraction_id, "model_id": model.model_id} | result["summary"])
+                print(f"{extraction_id[:12]} {result['status']} {result['summary'].get('aligned')}", file=sys.stderr)
+            _print(out)
         elif args.command == "support":
             from . import support
             checker = support.MiniCheck(device=args.device)
-            result = support.run(db, checker, args.candidates_run, force=args.force)
-            _print({key: result[key] for key in ("stage", "status", "run_id")} | {"model_id": checker.model_id}
-                   | result["summary"])
+            out = []
+            for run_id in args.candidates_run:
+                result = support.run(db, checker, run_id, force=args.force)
+                out.append({key: result[key] for key in ("stage", "status", "run_id")}
+                           | {"candidates_run": run_id, "model_id": checker.model_id} | result["summary"])
+            _print(out)
         elif args.command == "export-candidates":
             from . import candidates
             if args.out.exists():
                 raise SystemExit("The --out file already exists; choose a new path")
-            data = candidates.export(db, args.candidates_run, args.support_run)
+            data = candidates.export_many(db, args.candidates_run, args.support_run)
             args.out.parent.mkdir(parents=True, exist_ok=True)
             args.out.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
             _print({"written": len(data["candidates"]), "model_id": data["model_id"]})

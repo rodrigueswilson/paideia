@@ -346,3 +346,22 @@ def export(db, run_id: str, support_run: str | None = None) -> dict:
                             "qualifier_flags": row["qualifier_flags"], "attribution_flags": row["attribution_flags"],
                             "support": row["support"], "queue_rank": row["queue_rank"]}
                            for row in queue(db, run_id, support_run)]}
+
+
+def export_many(db, run_ids: list[str], support_runs: list[str] | None = None) -> dict:
+    """Several runs (e.g. one per chapter) in one candidates file; each run keeps its own queue order.
+
+    A support run applies to the candidates run it scored.
+    """
+    support_for = {}
+    for support_run in support_runs or []:
+        row = db.execute("SELECT params_json FROM runs WHERE run_id=? AND stage='support'", (support_run,)).fetchone()
+        if row is None:
+            raise LookupError("No support run with that ID")
+        support_for[json.loads(row[0])["candidates_run"]] = support_run
+    parts = [export(db, run_id, support_for.get(run_id)) for run_id in run_ids]
+    models = sorted({part["model_id"] for part in parts})
+    return {"schema": CANDIDATE_SCHEMA, "method": f"{STAGE}/{VERSION}",
+            "model_id": models[0] if len(models) == 1 else models, "runs": list(run_ids),
+            "support_runs": list(support_runs or []), "approved": False,
+            "candidates": [candidate for part in parts for candidate in part["candidates"]]}
