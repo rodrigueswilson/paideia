@@ -15,6 +15,10 @@
   that opens with a pronoun, a demonstrative or a discourse connective
   ("These can be measured...", "He then...", "Thus, ...") still depends on
   its paragraph.
+- ``context_sources`` (proposal W3): the claim's words that are not in its
+  own spans are traced to another sentence of the paragraph, the heading
+  path or a neighbouring paragraph; words found nowhere are listed as
+  ``unsourced`` (flag ``unsourced_terms:<word>``).
 
 Flags sort the review queue. They never approve or reject a claim's content.
 """
@@ -23,7 +27,7 @@ from __future__ import annotations
 
 import re
 
-from .scorer import NOT_SURNAMES, YEAR, attribution_keys, citation_key, qualifier_check, typographic
+from .scorer import NOT_SURNAMES, YEAR, attribution_keys, citation_key, content_words, qualifier_check, typographic
 from .text import normalize
 
 
@@ -136,4 +140,70 @@ def context_flags(claim: str) -> list[str]:
     return []
 
 
-__all__ = ["locate", "qualifier_flags", "callouts", "attribution_flags", "context_flags"]
+# ---------------------------------------------------------------- context sources (proposal W3)
+_SUFFIXES = ("ingly", "edly", "ing", "ies", "ied", "es", "ed", "ly", "s")
+
+
+def fold(word: str) -> str:
+    """A light suffix fold, so "learners" meets "learner", "studied" meets "study" and "spaced" meets "space"."""
+    word = word.casefold().replace("’", "'")
+    if word.endswith("'s"):
+        word = word[:-2]
+    for suffix in _SUFFIXES:
+        if word.endswith(suffix) and len(word) - len(suffix) >= 3:
+            word = word[:-len(suffix)] + ("y" if suffix in ("ies", "ied") else "")
+            break
+    return word[:-1] if word.endswith("e") and len(word) > 3 else word
+
+
+def _terms(text: str) -> dict[str, str]:
+    """Folded content words of ``text``, each mapped to its first form as written (case-folded)."""
+    out: dict[str, str] = {}
+    for token in content_words(normalize(text)):
+        if len(token) < 3 and not token[0].isdigit():
+            continue
+        out.setdefault(fold(token), token)
+    return out
+
+
+def context_sources(claim: str, span_text: str, sentences, span_sentence_ids, heading_path, previous: str = "",
+                    following: str = "") -> dict:
+    """Where the claim's words that are not in its own spans came from.
+
+    For each content word of the claim missing from its span text (after the
+    normalization and a light suffix fold), look in the paragraph's other
+    sentences (in reading order), then the heading path, then the
+    neighbouring paragraphs the model saw. ``terms`` records each traced word
+    with its source (a sentence ID, ``"heading"`` or ``"neighbour"``);
+    ``unsourced`` lists the words found nowhere (as written in the claim): a paraphrase or an addition,
+    for the reviewer to look at. Neither is a rejection.
+    """
+    own = set(_terms(span_text))
+    others = [(sentence_id, set(_terms(text))) for sentence_id, text in sentences
+              if sentence_id not in set(span_sentence_ids)]
+    heading = set(_terms(" ".join(heading_path or [])))
+    neighbours = set(_terms(f"{previous} {following}"))
+    traced, unsourced = [], []
+    for term, written in _terms(claim).items():
+        if term in own:
+            continue
+        source = next((sentence_id for sentence_id, words in others if term in words), None)
+        if source is None and term in heading:
+            source = "heading"
+        if source is None and term in neighbours:
+            source = "neighbour"
+        if source is None:
+            unsourced.append(written)
+        else:
+            traced.append({"term": written, "source": source})
+    return {"terms": traced, "unsourced": unsourced,
+            "sentence_ids": list(dict.fromkeys(item["source"] for item in traced
+                                               if item["source"] not in ("heading", "neighbour")))}
+
+
+def unsourced_flags(sources: dict) -> list[str]:
+    return [f"unsourced_terms:{term}" for term in (sources or {}).get("unsourced", [])]
+
+
+__all__ = ["locate", "qualifier_flags", "callouts", "attribution_flags", "context_flags", "context_sources",
+           "unsourced_flags", "fold"]

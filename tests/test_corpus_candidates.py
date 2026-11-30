@@ -297,8 +297,23 @@ class StoreUpgradeTest(unittest.TestCase):
                 db.execute("UPDATE meta SET value='3' WHERE key='schema_version'")
             db.close()
             db = connect(path)
-            self.assertEqual(db.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()[0], "4")
+            self.assertEqual(db.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()[0], "5")
             self.assertEqual(db.execute("SELECT COUNT(*) FROM candidates").fetchone()[0], 0)
+            db.close()
+
+    def test_version_4_store_gains_skipped_units_and_context_sources(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "old.sqlite"
+            db = connect(path)
+            with db:
+                db.execute("DROP TABLE skipped_units")
+                db.execute("ALTER TABLE candidates DROP COLUMN context_sources_json")
+                db.execute("UPDATE meta SET value='4' WHERE key='schema_version'")
+            db.close()
+            db = connect(path)
+            self.assertEqual(db.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()[0], "5")
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM skipped_units").fetchone()[0], 0)
+            self.assertIn("context_sources_json", {row[1] for row in db.execute("PRAGMA table_info(candidates)")})
             db.close()
 
 

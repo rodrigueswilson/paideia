@@ -2,6 +2,8 @@
 
 Status: **Proposed**, 2026-11-29. Nothing here is a decision. Task T-5517a8ae-d1d6-4cb1-ac74-7bd14c890af0, branch `claude/improvement-review-7f26bd`, baseline `c584898` (tip of the D-035 comparison branch, draft PR #8 on draft PR #7). This is a review: no product code was changed, no model was run, and no private `data/` file was opened. Every number comes from a committed report or from code reading, except the triage simulation in W5, which the lead session measured and relayed. It is not yet in a committed report.
 
+Implementation note (later the same day, task T-ccc8b40c-a1b8-42fe-9a66-166706796fe2): at the owner's request, C1, C2, W1 and W3 were implemented and measured on the stored runs. See `RULES_PREFILTER_CONTEXT_2026-11-29.md`. The pre-filter is off by default, and adoption is still the lead's decision. The proposal text below is unchanged.
+
 Each proposal gives the problem and its evidence, the change, its cost and risk, the requirement or decision it touches, and whether it needs the owner. "Lead" means the extraction redesign lead under D-032. "Within scope" means the lead can do it under an existing decision and the adoption rule (proposal section 6: adopt only on a held-out improvement without a meaningful drop in support or qualifier preservation). "Owner" means it needs a new owner decision.
 
 ## 1. The main finding
