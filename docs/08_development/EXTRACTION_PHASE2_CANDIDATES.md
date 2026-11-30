@@ -97,7 +97,7 @@ No Python dependency was added to the repository. The schema check in `models.py
 - Attribution misses are mostly "own" claims whose sentence ends with a parenthetical citation. The attribution flag catches the reverse case (a cited claim without its callout) but not this one. Phase 3 links callouts to references.
 - Callout detection is a heuristic and English only, like the qualifier cues.
 - Not built here: a run over whole books, the review screen (phase 4, D-030), references, concepts (phase 3).
-- Next: a bounded comparison with a hosted Claude Code agent as drafter on the same paragraphs and one chapter (D-035), run in its own session. The drafter changes only by a later owner decision.
+- Next: a bounded comparison with a hosted Claude Code agent as drafter on the same paragraphs and one chapter (D-035), run in its own session. The drafter changes only by a later owner decision. Result: `HOSTED_DRAFTER_COMPARISON_2026-11-29.md` (recommendation only; the drafter is unchanged).
 
 ## Tests
 
