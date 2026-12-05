@@ -19,6 +19,10 @@ from urllib.request import Request, urlopen
 from pypdf import PdfReader, PdfWriter
 
 API = "http://127.0.0.1:23119/api"
+# Zotero remembers an "Always Allow" grant per app name (D-033). Every Paideia
+# writer must use this one name so a single grant covers all of them; changing
+# it makes Zotero prompt again.
+ZOTERO_APP_NAME = "Paideia reviewed paper additions"
 KEY_ALPHABET = "23456789ABCDEFGHIJKLMNPQRSTUVWXYZ"
 MAX_PDF_BYTES = 200 * 1024 * 1024
 
@@ -155,7 +159,7 @@ class Zotero:
     def connect(self):
         self.server_id = self.request("/")[2]["Zotero-Server-ID"]
 
-    def authorize(self, app_name="Paideia reviewed book chapters"):
+    def authorize(self, app_name=ZOTERO_APP_NAME):
         payload = json.dumps({"appName": app_name}).encode()
         result = self.request("/local/authorize", "POST", payload,
                               {"Content-Type": "application/json"})[1]

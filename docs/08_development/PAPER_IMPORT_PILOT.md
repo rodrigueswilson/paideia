@@ -15,3 +15,15 @@ The owner supplied Esteban-Guitart and Moll (2014), “Funds of Identity: A new 
 Docling 2.82.0 stored 171 text elements and 7 candidate figures, with no detected tables. The source database now has 12 sources, 12 document hashes, 12 extractions, 2,451 elements and 363 table cells. Its SQLite integrity check was OK and foreign-key check empty. Repeat ingestion returned `already_extracted` without count changes. A new candidate-only graph projection examined 2,391 text elements and produced 455 passage nodes and 500 mention edges; its repeat run returned the same counts. The graph's integrity and foreign-key checks passed. Existing external-entity candidates remain in the prior graph database and were not promoted or copied into the new projection.
 
 The rendered PDF was spot-checked on pages 1, 9 and 10. The seven figure detections and all extracted passages still need page-level validation before quotation, claim support, a feed post or an Anki card. Synthetic importer coverage checks approval, readback, idempotency and changed-byte rejection. The full local test suite passed (19 tests); these checks do not measure extraction accuracy.
+
+## Metadata-only references through the Web API (D-034)
+
+For references without a PDF, use `source_ingest.reference_import`. It uses the Zotero Web API with `ZOTERO_WEB_API_KEY`, read at runtime from the ignored `.env`, so Zotero shows no local dialog.
+
+```powershell
+python -m source_ingest.reference_import --env-file <ignored-env> plan --records data/zotero_refs/records.json --out data/zotero_refs/manifest.json
+# review the manifest, set "approved": true
+python -m source_ingest.reference_import --env-file <ignored-env> apply data/zotero_refs/manifest.json --commit
+```
+
+Records are Zotero JSON (`journalArticle`, `book` or `bookSection`) with a verified DOI or ISBN. For a book or chapter, put the DOI in `extra` as `DOI: ...`. A record is a duplicate if it shares a DOI or ISBN, or if it has the same normalized title and item type, unless the two editions differ. Apply skips duplicates, writes once with the planned keys, reads each item back, and records `resolved_key` in the manifest. Reapplying is idempotent. PDFs still go through `paper_import` and the local API.
