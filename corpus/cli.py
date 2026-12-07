@@ -1,4 +1,4 @@
-"""Command line: ``python -m corpus {build,import-ingest,restructure,query,align,score,runs,summary,compare-extractions,time-conversion,check-dependencies,upgrade-trial,upgrade-trial-tally,map-sentences,follow-sentence,candidates,support,export-candidates,paragraphs}``."""
+"""Command line: ``python -m corpus {build,import-ingest,restructure,query,align,score,runs,summary,compare-extractions,time-conversion,check-dependencies,upgrade-trial,upgrade-trial-tally,map-sentences,follow-sentence,candidates,support,export-candidates,paragraphs,agent-requests,agent-answers}``."""
 
 from __future__ import annotations
 
@@ -129,7 +129,9 @@ def parser() -> argparse.ArgumentParser:
     draft = sub.add_parser("candidates", help="Phase 2: span-first claim candidates through a local model")
     draft.add_argument("--db", type=Path, required=True)
     draft.add_argument("--extraction", help="Extraction ID (or give --nodes as {extraction: [node IDs]})")
-    draft.add_argument("--model", required=True, help="Local Ollama model name, e.g. qwen3:14b")
+    drafter = draft.add_mutually_exclusive_group(required=True)
+    drafter.add_argument("--model", help="Local Ollama model name, e.g. qwen3:14b")
+    drafter.add_argument("--agent", help="Agent model ID whose answers were imported, e.g. claude-code:claude-opus-5-5")
     draft.add_argument("--ollama-host", default="http://127.0.0.1:11434", help="Loopback only")
     draft.add_argument("--nodes", type=Path,
                        help="JSON list of paragraph node IDs, or {extraction ID: [node IDs]} (default: every paragraph)")
@@ -150,6 +152,18 @@ def parser() -> argparse.ArgumentParser:
     out.add_argument("--candidates-run", required=True, action="append", help="Repeatable; runs are concatenated")
     out.add_argument("--support-run", action="append", default=[], help="Repeatable")
     out.add_argument("--out", type=Path, required=True)
+
+    asks = sub.add_parser("agent-requests", help="Phase 2 (D-035): export the next unanswered request per paragraph")
+    asks.add_argument("--db", type=Path, required=True)
+    asks.add_argument("--agent", required=True, help="Agent model ID, e.g. claude-code:claude-opus-5-5")
+    asks.add_argument("--extraction")
+    asks.add_argument("--nodes", type=Path, help="As for candidates")
+    asks.add_argument("--out", type=Path, required=True, help="New file under the Git-ignored data/")
+
+    answers = sub.add_parser("agent-answers", help="Phase 2 (D-035): import schema-checked agent answers")
+    answers.add_argument("--db", type=Path, required=True)
+    answers.add_argument("--requests", type=Path, required=True)
+    answers.add_argument("--answers", type=Path, required=True)
 
     units = sub.add_parser("paragraphs", help="Count, or list the IDs of, the paragraph units of an extraction")
     units.add_argument("--db", type=Path, required=True)
@@ -202,6 +216,15 @@ def _map_sentences(db, args) -> list[dict]:
     finally:
         if source is not None:
             source.close()
+
+
+def _jobs(args) -> list[tuple[str, list | None]]:
+    nodes = json.loads(args.nodes.read_text(encoding="utf-8")) if args.nodes else None
+    if isinstance(nodes, dict):
+        return list(nodes.items())
+    if args.extraction:
+        return [(args.extraction, nodes)]
+    raise SystemExit("Give --extraction, or --nodes as {extraction ID: [node IDs]}")
 
 
 def main(argv=None):
@@ -309,18 +332,34 @@ def main(argv=None):
             _print(crosswalk.follow(db, args.sentence_id, args.to_extraction))
         elif args.command == "summary":
             _print(summary(db))
+        elif args.command in ("agent-requests", "agent-answers"):
+            from . import agent
+            if args.command == "agent-answers":
+                _print(agent.import_answers(db, args.requests, args.answers))
+                return
+            model = agent.AgentModel(args.agent)
+            batches = [agent.pending_requests(db, model, extraction_id, node_ids)
+                       for extraction_id, node_ids in _jobs(args)]
+            try:
+                written = agent.write_requests(args.out, model, batches)
+            except FileExistsError:
+                raise SystemExit("The --out file already exists; choose a new path")
+            _print({"paragraphs": sum(b["paragraphs"] for b in batches),
+                    "complete": sum(b["complete"] for b in batches), **written})
         elif args.command == "candidates":
             from . import candidates
-            from .models import OllamaModel
-            think = {"off": False, "on": True, "default": None}[args.think]
-            model = OllamaModel(args.model, host=args.ollama_host, think=think, options={"num_ctx": args.num_ctx})
-            nodes = json.loads(args.nodes.read_text(encoding="utf-8")) if args.nodes else None
-            if isinstance(nodes, dict):
-                jobs = list(nodes.items())
-            elif args.extraction:
-                jobs = [(args.extraction, nodes)]
+            if args.agent:
+                from . import agent
+                model = agent.AgentModel(args.agent)
+                waiting = sum(len(agent.pending_requests(db, model, extraction_id, node_ids)["requests"])
+                              for extraction_id, node_ids in _jobs(args))
+                if waiting:
+                    raise SystemExit(f"{waiting} agent request(s) are unanswered; run agent-requests first")
             else:
-                raise SystemExit("Give --extraction, or --nodes as {extraction ID: [node IDs]}")
+                from .models import OllamaModel
+                think = {"off": False, "on": True, "default": None}[args.think]
+                model = OllamaModel(args.model, host=args.ollama_host, think=think, options={"num_ctx": args.num_ctx})
+            jobs = _jobs(args)
             out = []
             for extraction_id, node_ids in jobs:
                 result = candidates.run(db, model, extraction_id, node_ids, force=args.force)
