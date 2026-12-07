@@ -294,9 +294,11 @@ def _rate(numerator: int, denominator: int):
 
 
 def score(reference: dict, candidates: dict, index: SentenceIndex, *, split: str | None = None,
-          params: dict | None = None) -> dict:
+          params: dict | None = None, kind: str | None = None) -> dict:
+    """Score candidates against the reference items of ``split`` (and ``kind``, e.g. ``paragraph_claim``)."""
     params = {**DEFAULT_PARAMS, **(params or {})}
-    items = [item for item in reference["items"] if split is None or item.get("split") == split]
+    items = [item for item in reference["items"] if (split is None or item.get("split") == split)
+             and (kind is None or item.get("kind") == kind)]
     refs = []
     for item in items:
         support = list(item.get("support") or [])
@@ -361,7 +363,7 @@ def score(reference: dict, candidates: dict, index: SentenceIndex, *, split: str
         "candidates_with_span_qualifier_flags": sum(bool(row["span_qualifier_flags"]) for row in rows),
     }
     return {
-        "split": split, "params": params, "metrics": metrics, "matches": matches,
+        "split": split, **({"kind": kind} if kind else {}), "params": params, "metrics": metrics, "matches": matches,
         "unmatched_references": [ref["item"]["id"] for index_, ref in enumerate(refs) if index_ not in used_r],
         "unmatched_candidates": [row["candidate"].get("id") for index_, row in enumerate(rows) if index_ not in used_c],
         "unaligned_candidates": [row["candidate"].get("id") for row in rows if not row["aligned"]],
@@ -371,7 +373,7 @@ def score(reference: dict, candidates: dict, index: SentenceIndex, *, split: str
 
 
 def run_score(reference_path, candidates_path, *, db=None, extraction_id=None, split=None, record=False,
-              params=None) -> dict:
+              params=None, kind=None) -> dict:
     """Load both files, score, and optionally record the result as a ``score`` run in the store."""
     reference = load_reference(reference_path)
     candidates = load_candidates(candidates_path)
@@ -386,7 +388,7 @@ def run_score(reference_path, candidates_path, *, db=None, extraction_id=None, s
     hashes = {"reference_sha256": file_sha256(reference_path), "candidates_sha256": file_sha256(candidates_path),
               "sentences_sha256": sha256(index.joined.encode()).hexdigest()}
     result = {**hashes, "sentence_source": sentence_source, "method": candidates.get("method"),
-              **score(reference, candidates, index, split=split, params=params)}
+              **score(reference, candidates, index, split=split, params=params, kind=kind)}
     if record:
         if db is None:
             raise ValueError("Recording a score run needs a corpus store")
@@ -394,10 +396,12 @@ def run_score(reference_path, candidates_path, *, db=None, extraction_id=None, s
         from .store import hash_value
 
         def recorded(_db, _subject, _params):
-            return {"metrics": result["metrics"], "split": split, "method": candidates.get("method"),
+            return {"metrics": result["metrics"], "split": split, **({"kind": kind} if kind else {}),
+                    "method": candidates.get("method"),
                     **hashes, "output_hash": hash_value(result["metrics"])}
 
-        stage = Stage(STAGE, VERSION, recorded, {**DEFAULT_PARAMS, **(params or {}), "split": split})
+        stage = Stage(STAGE, VERSION, recorded, {**DEFAULT_PARAMS, **(params or {}), "split": split,
+                                                 **({"kind": kind} if kind else {})})
         # The subject names the reference set and the candidates together, so scoring several
         # candidate files against one reference set reuses each earlier run.
         subject = hash_value({"reference": hashes["reference_sha256"], "candidates": hashes["candidates_sha256"]})

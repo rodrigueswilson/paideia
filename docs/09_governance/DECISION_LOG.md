@@ -33,6 +33,9 @@
 | D-030 | Confirmed | Authorize REUSE_POLICY review of the redesign components; build the review screen in the existing loopback app |
 | D-031 | Confirmed | Migrate existing claims and posts by import with their hashes and history; do not rebuild them |
 | D-032 | Confirmed | Claude Code leads the extraction redesign; main's decision numbering is canonical and other branches renumber before merging |
+| D-033 | Confirmed | Accept phase 2 of the extraction redesign; `qwen3:14b` is the local drafter; the support shortfall (0.978 against 1.000) is accepted as no meaningful drop |
+| D-034 | Confirmed | Agent sessions may read owner-selected source passages in-session for annotation, evaluation and editorial review; pipeline stages stay local; agent-written references need an owner spot-check before they decide a model choice |
+| D-035 | Confirmed | Bounded hosted-model comparison (D-028 option b): a Claude Code agent drafts claims for the annotated paragraphs and one chapter of the trial textbook; the drafter changes only by a later decision |
 | D-036 | Confirmed | Zotero trusts Paideia's local writers by default through one standing "Always Allow" grant; per-write D-020 checks still apply |
 | D-037 | Confirmed | Metadata-only Zotero references are written through the Zotero Web API with the owner's key, so no prompt is needed; PDFs stay on the local route |
 
@@ -106,6 +109,44 @@ For future decisions record ID, status, date, approver, context, alternatives, e
 - Later evidence (2026-12-05): A fourth authorization call, about an hour later, did not return within 180 s and timed out; no item was written. The grant may not persist reliably, or Zotero may have shown a dialog that nobody answered. Until this is resolved, writers should expect a possible prompt and fail safely without writing. Do not treat silent authorization as guaranteed.
 - Affected requirements: REQ-03/10/13.
 - Superseded decision: None. Operates within D-020.
+
+## D-035 — bounded hosted-model comparison for the drafter
+
+- Status/date/approver: Confirmed, 2026-11-29, owner. The owner delegated the choice to the agent ("Make the recommended decisions and update the documents") and asked for the comparison to run in a new session ("run you online model/agent and compare with the locals").
+- Context: D-028 option (b), owner-consented external processing for named sources, needs its own decision. The owner expects a hosted agent to be more reliable than the phase 2 local drafter (D-033) and wants the difference measured on one chapter before choosing.
+- Alternatives considered: keep local-only processing; send whole books to a hosted API; a bounded comparison on named passages (recommended).
+- Consequence:
+  - Named sources: the trial textbook already in the private corpus store, limited to (1) the 32 annotated paragraphs of the D-033 reference set and (2) one chapter chosen by the comparison session.
+  - Hosted processor: a Claude Code agent session, the same channel as D-034. No other external service receives source text, and no batch API job is submitted.
+  - The agent drafts independently from the same paragraph inputs as the local stage. It does not see the local candidates or the reference claims while drafting.
+  - Its output is grounded, checked and scored by the same `corpus` code, and stored only under the Git-ignored `data/`.
+  - Tuning-split adjustments only; held-out is scored once.
+  - A change of drafter, or any wider external processing, needs a later owner decision on the results. The owner's spot-check under D-034 must come first.
+- Affected requirements: REQ-04, REQ-12, REQ-13.
+- Superseded decision: None. D-017 and D-028 stay in force outside this bounded comparison.
+
+## D-034 — agent reading of source passages for evaluation work
+
+- Status/date/approver: Confirmed, 2026-11-29, owner. The owner delegated the choice to the agent ("Make the recommended decisions and update the documents").
+- Context: D-017 forbids sending source content to external services. Agent sessions have nonetheless read source pages and passages in-session for editorial review (D-023, D-024), for the frozen evaluation targets, and in phase 2 for the full-paragraph reference annotations (`EXTRACTION_PHASE2_CANDIDATES.md`). The practice was never recorded as a decision.
+- Alternatives considered: forbid it, so annotations and reviews would be owner-only; allow it for evaluation, annotation and editorial work in sessions the owner runs (recommended); allow general hosted processing of sources.
+- Consequence:
+  - Agent sessions the owner runs in this repository may read owner-selected source passages in-session to annotate, evaluate, review and edit. This confirms the phase 2 annotation and the earlier practice.
+  - Automated pipeline stages stay local under D-017 and D-028.
+  - No source text, titles, personal names or machine paths go into commits, shared packets or review files.
+  - References written by an agent are marked as such. Before such a reference set decides a model choice involving a model of the annotator's own family, the owner spot-checks a random sample of at least 20 of its claims against the pages, and the result is recorded.
+- Affected requirements: REQ-10, REQ-13.
+- Superseded decision: None. Clarifies D-017 for in-session agent work.
+
+## D-033 — phase 2 acceptance and drafter
+
+- Status/date/approver: Confirmed, 2026-11-29, owner ("Accept phase 2").
+- Context: D-029 acceptance test on the held-out full-paragraph annotations (`EXTRACTION_PHASE2_CANDIDATES.md`). With `qwen3:14b`, coverage was 0.841 against a baseline of 0.047, and strict qualifier preservation was 0.867 against 0.333; both criteria were met. Support by span containment was 0.978 (88 of 90) against the baseline's 1.000 (5 of 5), so the literal "at least baseline" was missed by two matches. In both, the model split a two-sentence reference claim into two correct claims. The 95% intervals overlap (0.92–0.99 against 0.57–1.00).
+- Alternatives considered: accept phase 2 with the support result read as no statistically meaningful drop (the proposal's adoption rule); hold phase 2 until support reaches 1.000 on held-out.
+- Consequence: Phase 2 is accepted. `qwen3:14b` (Ollama digest `bdbd181c33f2`, chosen on the tuning split under D-028 and recorded as a `model_selection` run) is the local drafter, and MiniCheck-Flan-T5-Large is the support checker. Candidates remain unapproved review items; nothing is published or written to Anki, Zotero or editorial stores. Phases 3 and 4 still need their own approval (D-029).
+- Not decided here: whether the agent's in-session reading of source paragraphs to write reference annotations is acceptable under D-017, and the planned comparison with a hosted model, which needs a change to D-017/D-028.
+- Affected requirements: REQ-04, REQ-13 (implementation evidence only).
+- Superseded decision: None.
 
 ## D-032 — extraction redesign lead and decision numbering
 
