@@ -1,0 +1,105 @@
+"""Offline checks for review-gated Zotero Web API reference imports."""
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+from source_ingest.reference_import import ZoteroWeb, apply, is_duplicate, plan, validate
+
+
+class FakeWeb:
+    server_id = "web:fixture"
+
+    def __init__(self, items=None):
+        self.items = {k: {"key": k, "version": 1, "data": d} for k, d in (items or {}).items()}
+        self.writes = 0
+
+    def connect(self):
+        pass
+
+    def request(self, path):
+        q = parse_qs(urlsplit(path).query).get("q", [""])[0].casefold()
+        return 200, [i for i in self.items.values() if q in json.dumps(i["data"]).casefold()], {}
+
+    def item(self, key):
+        return self.items.get(key)
+
+    def create(self, records):
+        self.writes += 1
+        assert all(r.get("version") == 0 for r in records), "new keyed items need version 0"
+        for r in records:
+            r = dict(r)
+            self.items[r.pop("key")] = {"version": 2, "data": r, "key": "?"}
+
+
+ARTICLE = {"itemType": "journalArticle", "title": "Linguistic interdependence", "date": "1979",
+           "DOI": "10.3102/00346543049002222",
+           "creators": [{"firstName": "Jim", "lastName": "Cummins", "creatorType": "author"}]}
+BOOK = {"itemType": "book", "title": "The foundations of dual language instruction", "date": "2013",
+        "edition": "6", "ISBN": "9780132685160",
+        "creators": [{"firstName": "Judith", "lastName": "Lessow-Hurley", "creatorType": "author"}]}
+
+
+class ReferenceImportTests(unittest.TestCase):
+    def manifest(self, client, records):
+        folder = Path(tempfile.mkdtemp())
+        path = folder / "m.json"
+        path.write_text(json.dumps(plan(records, client)), encoding="utf-8")
+        return path
+
+    def test_requires_identifier_and_rejects_book_doi_field(self):
+        with self.assertRaises(ValueError):
+            validate({**ARTICLE, "DOI": ""})
+        with self.assertRaises(ValueError):
+            validate({**BOOK, "DOI": "10.1/x"})
+        validate({**BOOK, "ISBN": "", "extra": "DOI: 10.4324/x"})
+
+    def test_edition_aware_duplicates(self):
+        sixth = {"itemType": "book", "title": "The Foundations of Dual Language Instruction",
+                 "edition": "6th ed", "ISBN": "978-0-13-292968-4"}
+        fifth = {**sixth, "edition": "5th ed", "ISBN": "978-0-205-59327-9"}
+        self.assertTrue(is_duplicate(sixth, BOOK))       # same title, same edition number
+        self.assertFalse(is_duplicate(fifth, BOOK))      # different edition is not a duplicate
+        self.assertTrue(is_duplicate({"itemType": "book", "title": "Other", "ISBN": "9780132685160"}, BOOK))
+        self.assertTrue(is_duplicate({"itemType": "journalArticle", "title": "x",
+                                      "DOI": "https://doi.org/10.3102/00346543049002222"}, ARTICLE))
+
+    def test_approval_gate_readback_and_idempotency(self):
+        client = FakeWeb()
+        path = self.manifest(client, [ARTICLE])
+        self.assertEqual(apply(path, client)[0]["status"], "will_create")
+        with self.assertRaises(ValueError):
+            apply(path, client, commit=True)
+        self.assertEqual(client.writes, 0)
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["approved"] = True
+        path.write_text(json.dumps(data), encoding="utf-8")
+        self.assertEqual(apply(path, client, commit=True)[0]["status"], "created_verified")
+        self.assertEqual(apply(path, client, commit=True)[0]["status"], "already_written")
+        self.assertEqual(client.writes, 1)
+
+    def test_existing_record_is_skipped_and_changed_record_blocked(self):
+        client = FakeWeb({"AAAA2222": {"itemType": "book", "title": BOOK["title"], "edition": "6th ed",
+                                       "ISBN": "978-0-13-292968-4"}})
+        path = self.manifest(client, [BOOK])
+        data = json.loads(path.read_text(encoding="utf-8"))
+        self.assertIsNone(data["entries"][0]["planned_key"])
+        data["approved"] = True
+        path.write_text(json.dumps(data), encoding="utf-8")
+        self.assertEqual(apply(path, client, commit=True)[0]["status"], "duplicate_skipped")
+        data["entries"][0]["record"]["title"] = "Changed"
+        path.write_text(json.dumps(data), encoding="utf-8")
+        with self.assertRaises(ValueError):
+            apply(path, client, commit=True)
+        self.assertEqual(client.writes, 0)
+
+    def test_client_requires_key_and_hides_it(self):
+        with self.assertRaises(ValueError):
+            ZoteroWeb("")
+        self.assertNotIn("secret-key", repr(ZoteroWeb("secret-key")))
+
+
+if __name__ == "__main__":
+    unittest.main()
