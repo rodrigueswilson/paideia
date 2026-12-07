@@ -16,8 +16,15 @@ that the local runtime enforces during generation:
 
 Code then aligns every quote with the stored sentence text
 (``corpus.checks.locate``) and rejects a claim when any quote does not align
-or names a sentence outside the paragraph. Aligned claims get the qualifier
-and attribution flags. Rejected claims are kept with their reason, for audit.
+or names a sentence outside the paragraph. Aligned claims get the qualifier,
+attribution and context flags, and their context sources: where the words
+that are not in their own spans came from (``corpus.checks.context_sources``).
+Rejected claims are kept with their reason, for audit.
+
+With ``prefilter`` set, ``corpus.prefilter`` first skips paragraph units that
+are clearly not claim text (reference entries, instructions, answer options,
+quoted examples). Skipped units get no model call and are recorded with their
+reason in ``skipped_units``.
 
 Nothing here approves, publishes or writes outside the corpus store. All
 model calls are made before the stage writes its rows (see
@@ -28,7 +35,9 @@ from __future__ import annotations
 
 import json
 
-from . import checks
+from book_chapters import sentence_evidence
+
+from . import checks, prefilter, scorer, text
 from .models import CachedModel
 from .runner import Stage, latest_complete, run_stage
 from .scorer import CANDIDATE_SCHEMA
@@ -37,7 +46,12 @@ from .store import canonical, hash_value, stable_id
 STAGE = "candidates"
 VERSION = "1"  # prompt variant 2 (standalone, single-proposition wording) lost qualifiers on tuning; not adopted
 PARAGRAPH_LABELS = ("text", "list_item")
-DEFAULT_PARAMS = {"paragraph_labels": list(PARAGRAPH_LABELS), "neighbour_chars": 700, "steps": "claimify-3"}
+DEFAULT_PARAMS = {"paragraph_labels": list(PARAGRAPH_LABELS), "neighbour_chars": 700, "steps": "claimify-3",
+                  "prefilter": "off"}
+PREFILTERS = ("off", prefilter.VERSION)
+# The deterministic rules this stage applies live in other modules. Their source is part of the method hash,
+# so editing a qualifier cue, the citation year pattern or a pre-filter rule invalidates earlier runs.
+RULE_MODULES = (checks, scorer, text, sentence_evidence, prefilter)
 
 SYSTEM = ("You extract checkable claims from one paragraph of a textbook for a private study system. "
           "Work only from the text you are given. Never add facts, examples or citations that are not in it. "
@@ -91,17 +105,18 @@ spans: for each claim, give one or more quotes copied character for character fr
 # ---------------------------------------------------------------- paragraph units
 def paragraph_units(db, extraction_id: str, labels=PARAGRAPH_LABELS) -> list[dict]:
     """Prose nodes in reading order, each with the sentences that start in it."""
-    rows = db.execute(f"""SELECT n.node_id, n.ordinal, n.heading_path, s.sentence_id, s.text
+    rows = db.execute(f"""SELECT n.node_id, n.ordinal, n.heading_path, n.label, s.sentence_id, s.text
                           FROM nodes n JOIN sentences s ON s.node_id = n.node_id
                           WHERE n.extraction_id=? AND n.is_furniture=0 AND n.in_reading_order=1
                             AND n.label IN ({",".join("?" * len(labels))})
                           ORDER BY n.ordinal, s.ordinal""", (extraction_id, *labels)).fetchall()
     units, by_node = [], {}
-    for node_id, _ordinal, heading_path, sentence_id, text in rows:
+    for node_id, _ordinal, heading_path, label, sentence_id, sentence in rows:
         if node_id not in by_node:
-            by_node[node_id] = {"node_id": node_id, "heading_path": json.loads(heading_path), "sentences": []}
+            by_node[node_id] = {"node_id": node_id, "heading_path": json.loads(heading_path), "label": label,
+                                "sentences": []}
             units.append(by_node[node_id])
-        by_node[node_id]["sentences"].append((sentence_id, text))
+        by_node[node_id]["sentences"].append((sentence_id, sentence))
     return units
 
 
@@ -132,6 +147,26 @@ def contexts(units: list[dict], node_ids=None, neighbour_chars: int = 700) -> li
         missing = wanted - {item["node_id"] for item in out}
         raise ValueError(f"{len(missing)} requested node(s) are not paragraph units of this extraction")
     return out
+
+
+def plan(db, extraction_id: str, node_ids=None, params: dict | None = None) -> tuple[list[dict], list[dict]]:
+    """The contexts to draft and the units the pre-filter skips (``[{node_id, reason}]``), in reading order.
+
+    Skipped units still appear as neighbours in other units' contexts, so the
+    prompts of the drafted units do not change.
+    """
+    params = {**DEFAULT_PARAMS, **(params or {})}
+    if params["prefilter"] not in PREFILTERS:
+        raise ValueError(f"Unknown pre-filter {params['prefilter']!r}; known: {', '.join(PREFILTERS)}")
+    units = paragraph_units(db, extraction_id, tuple(params["paragraph_labels"]))
+    chosen = contexts(units, node_ids, params["neighbour_chars"])
+    if params["prefilter"] == "off":
+        return chosen, []
+    wanted = {context["node_id"] for context in chosen}
+    reasons = prefilter.classify([unit for unit in units if unit["node_id"] in wanted])
+    return ([context for context in chosen if context["node_id"] not in reasons],
+            [{"node_id": context["node_id"], "reason": reasons[context["node_id"]]}
+             for context in chosen if context["node_id"] in reasons])
 
 
 def _context_block(context: dict) -> str:
@@ -213,12 +248,16 @@ def ground(context: dict, steps: dict) -> list[dict]:
         sentence_ids = sorted({span["sentence_id"] for span in spans}, key=order.get)
         span_text = " ".join(span["quote"] for span in spans)
         aligned = reason is None
+        sources = (checks.context_sources(text, span_text, sentences, sentence_ids, context.get("heading_path"),
+                                          context.get("previous", ""), context.get("next", ""))
+                   if aligned else {})
         rows.append({
             "claim": text, "status": "aligned" if aligned else "rejected", "reject_reason": reason,
             "sentence_ids": sentence_ids, "spans": spans, "attribution": attribution,
             "qualifier_flags": checks.qualifier_flags(text, span_text) if aligned else [],
             "attribution_flags": checks.attribution_flags(attribution, span_text) if aligned else [],
             "context_flags": checks.context_flags(text) if aligned else [],
+            "context_sources": sources,
             "trace": {"sentences": numbers,
                       "select": [trace["select"].get(n) for n in numbers if n in trace["select"]],
                       "disambiguate": [trace["disambiguate"].get(n) for n in numbers if n in trace["disambiguate"]],
@@ -229,17 +268,25 @@ def ground(context: dict, steps: dict) -> list[dict]:
 
 # ---------------------------------------------------------------- the stage
 def _source_sha256(module) -> str:
-    """The rules live in another module; their source is part of this stage's method hash."""
+    """The SHA-256 of one module's source."""
     import inspect
     from hashlib import sha256
     return sha256(inspect.getsource(module).encode()).hexdigest()
 
 
-def _row_hash_values(db, run_id: str) -> list:
-    return [[row["node_id"], row["claim"], row["status"], row["reject_reason"], row["spans_json"],
+def rules_sha256(modules=None) -> dict[str, str]:
+    """Source hashes of the rule modules (``RULE_MODULES``), by module name; part of the method hash."""
+    return {module.__name__: _source_sha256(module) for module in (RULE_MODULES if modules is None else modules)}
+
+
+def _row_hash_values(db, run_id: str) -> dict:
+    rows = [[row["node_id"], row["claim"], row["status"], row["reject_reason"], row["spans_json"],
              row["attribution_json"], row["qualifier_flags_json"], row["attribution_flags_json"],
-             row["context_flags_json"]]
+             row["context_flags_json"], row["context_sources_json"]]
             for row in db.execute("SELECT * FROM candidates WHERE run_id=? ORDER BY ordinal", (run_id,))]
+    skipped = [list(row) for row in db.execute(
+        "SELECT node_id, reason FROM skipped_units WHERE run_id=? ORDER BY node_id", (run_id,))]
+    return {"candidates": rows, "skipped": skipped}
 
 
 def output_check(db, subject: str) -> str | None:
@@ -247,56 +294,69 @@ def output_check(db, subject: str) -> str | None:
     return hash_value(_row_hash_values(db, previous["run_id"])) if previous else None
 
 
-def make_stage(db, model, extraction_id: str, node_ids=None, params: dict | None = None) -> tuple[Stage, str, list]:
+def make_stage(db, model, extraction_id: str, node_ids=None,
+               params: dict | None = None) -> tuple[Stage, str, list, list]:
     params = {**DEFAULT_PARAMS, **(params or {})}
-    units = paragraph_units(db, extraction_id, tuple(params["paragraph_labels"]))
-    selected = contexts(units, node_ids, params["neighbour_chars"])
-    selection = hash_value(sorted(item["node_id"] for item in selected))
+    selected, skipped = plan(db, extraction_id, node_ids, params)
+    selection = hash_value(sorted([item["node_id"] for item in selected] + [item["node_id"] for item in skipped]))
     stage_params = {**params, "extraction_id": extraction_id, "selection_sha256": selection,
-                    "model": model.describe(), "checks_sha256": _source_sha256(checks)}
+                    "model": model.describe(), "rules_sha256": rules_sha256()}
 
     def function(db, _subject, run_params):
-        return _run(db, CachedModel(model, db), extraction_id, selected, run_params["_run_id"])
+        return _run(db, CachedModel(model, db), extraction_id, selected, run_params["_run_id"], skipped)
 
     stage = Stage(STAGE, VERSION, function, stage_params, output_check=output_check, model_id=model.model_id)
     subject = hash_value({"extraction_id": extraction_id, "model_id": model.model_id, "selection": selection})
-    return stage, subject, selected
+    return stage, subject, selected, skipped
 
 
-def _run(db, model, extraction_id: str, selected: list[dict], run_id: str) -> dict:
+def _run(db, model, extraction_id: str, selected: list[dict], run_id: str, skipped=()) -> dict:
     drafted = []
     for context in selected:  # every model call happens before any row is written
         drafted.append((context, ground(context, draft(model, context))))
     ordinal = 0
     counts = {"paragraphs": len(selected), "aligned": 0, "rejected": 0, "with_qualifier_flags": 0,
-              "with_attribution_flags": 0, "with_context_flags": 0, "model_cache_hits": model.hits, "model_calls": model.misses}
+              "with_attribution_flags": 0, "with_context_flags": 0, "with_context_sources": 0,
+              "with_unsourced_terms": 0, "model_cache_hits": model.hits, "model_calls": model.misses}
     reasons: dict[str, int] = {}
+    skip_reasons: dict[str, int] = {}
+    for item in skipped:
+        db.execute("INSERT INTO skipped_units (run_id, node_id, reason) VALUES (?,?,?)",
+                   (run_id, item["node_id"], item["reason"]))
+        skip_reasons[item["reason"]] = skip_reasons.get(item["reason"], 0) + 1
     for context, rows in drafted:
         for row in rows:
             candidate_id = stable_id("candidate", run_id, ordinal)
             db.execute("""INSERT INTO candidates (candidate_id, run_id, extraction_id, node_id, ordinal, claim,
                           status, reject_reason, sentence_ids_json, spans_json, attribution_json, qualifier_flags_json,
-                          attribution_flags_json, trace_json, context_flags_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                          attribution_flags_json, trace_json, context_flags_json, context_sources_json)
+                          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                        (candidate_id, run_id, extraction_id, context["node_id"], ordinal, row["claim"],
                         row["status"], row["reject_reason"], canonical(row["sentence_ids"]), canonical(row["spans"]),
                         canonical(row["attribution"]), canonical(row["qualifier_flags"]),
-                        canonical(row["attribution_flags"]), canonical(row["trace"]), canonical(row["context_flags"])))
+                        canonical(row["attribution_flags"]), canonical(row["trace"]), canonical(row["context_flags"]),
+                        canonical(row["context_sources"])))
             ordinal += 1
             counts[row["status"]] += 1
             counts["with_qualifier_flags"] += bool(row["qualifier_flags"])
             counts["with_attribution_flags"] += bool(row["attribution_flags"])
             counts["with_context_flags"] += bool(row["context_flags"])
+            counts["with_context_sources"] += bool(row["context_sources"].get("terms"))
+            counts["with_unsourced_terms"] += bool(row["context_sources"].get("unsourced"))
             if row["reject_reason"]:
                 reasons[row["reject_reason"]] = reasons.get(row["reject_reason"], 0) + 1
     counts["model_cache_hits"], counts["model_calls"] = model.hits, model.misses
+    if skipped:
+        counts["skipped_paragraphs"], counts["skip_reasons"] = len(skipped), skip_reasons
     return {**counts, "reject_reasons": reasons, "output_hash": hash_value(_row_hash_values(db, run_id))}
 
 
 def run(db, model, extraction_id: str, node_ids=None, params: dict | None = None, *, force: bool = False) -> dict:
     """Run (or reuse) the candidates stage for the given paragraphs (default: every paragraph)."""
-    stage, subject, selected = make_stage(db, model, extraction_id, node_ids, params)
-    input_hash = hash_value([{key: item[key] for key in ("node_id", "heading_path", "previous", "next",
-                                                         "sentences")} for item in selected])
+    stage, subject, selected, skipped = make_stage(db, model, extraction_id, node_ids, params)
+    value = [{key: item[key] for key in ("node_id", "heading_path", "previous", "next", "sentences")}
+             for item in selected]
+    input_hash = hash_value({"drafted": value, "skipped": skipped} if skipped else value)
     return run_stage(db, stage, subject, input_hash, force=force)
 
 
@@ -314,22 +374,60 @@ def load(db, run_id: str, *, status: str | None = "aligned") -> list[dict]:
                     "attribution": json.loads(row["attribution_json"]),
                     "qualifier_flags": json.loads(row["qualifier_flags_json"]),
                     "attribution_flags": json.loads(row["attribution_flags_json"]),
-                    "context_flags": json.loads(row["context_flags_json"])})
+                    "context_flags": json.loads(row["context_flags_json"]),
+                    "context_sources": json.loads(row["context_sources_json"])})
     return out
 
 
-def support_scores(db, run_id: str, support_run: str | None = None) -> dict[str, float]:
-    sql = """SELECT k.candidate_id, k.score, k.run_id FROM candidate_checks k JOIN candidates c USING(candidate_id)
-             WHERE c.run_id=? AND k.check_name='support'"""
-    args = [run_id]
+def skipped_units(db, run_id: str) -> list[dict]:
+    """The paragraph units a run's pre-filter skipped, with their reasons."""
+    return [{"node_id": row[0], "reason": row[1]} for row in db.execute(
+        "SELECT node_id, reason FROM skipped_units WHERE run_id=? ORDER BY node_id", (run_id,))]
+
+
+def support_run_for(db, run_id: str, support_run: str | None = None) -> str | None:
+    """The support run whose scores a candidates run's queue uses.
+
+    A named support run must be a complete support run of this candidates run.
+    Without one: the latest complete support run, when every support run of
+    this candidates run used the same checker; None when there is none. When
+    different checkers have scored the run, the caller must name one, so
+    scores never come silently from whichever ran last.
+    """
+    rows = [row for row in db.execute(
+        "SELECT run_id, model_id, params_json FROM runs WHERE stage='support' AND status='complete' "
+        "ORDER BY finished_at, rowid") if json.loads(row["params_json"]).get("candidates_run") == run_id]
     if support_run:
-        sql += " AND k.run_id=?"
-        args.append(support_run)
-    return {row[0]: row[1] for row in db.execute(sql + " ORDER BY k.rowid", args)}
+        if support_run not in {row["run_id"] for row in rows}:
+            raise LookupError("That support run did not score this candidates run, or it is not complete")
+        return support_run
+    if not rows:
+        return None
+    checkers = sorted({row["model_id"] for row in rows})
+    if len(checkers) > 1:
+        raise ValueError(f"{len(checkers)} support checkers scored this candidates run "
+                         f"({', '.join(checkers)}); name the support run to use")
+    return rows[-1]["run_id"]
+
+
+def support_scores(db, run_id: str, support_run: str | None = None) -> dict[str, float]:
+    chosen = support_run_for(db, run_id, support_run)
+    if chosen is None:
+        return {}
+    return {row[0]: row[1] for row in db.execute(
+        """SELECT k.candidate_id, k.score FROM candidate_checks k JOIN candidates c USING(candidate_id)
+           WHERE c.run_id=? AND k.check_name='support' AND k.run_id=?""", (run_id, chosen))}
+
+
+def _review_key(row: dict):
+    rules = len(row["qualifier_flags"]) + len(row["attribution_flags"]) + len(row["context_flags"])
+    unsourced = len(row["context_sources"].get("unsourced", []))
+    return rules, unsourced, -(row["support"] if row["support"] is not None else -1.0)
 
 
 def queue(db, run_id: str, support_run: str | None = None) -> list[dict]:
-    """Aligned candidates in review order: fewest rule flags first, then highest support score.
+    """Aligned candidates in review order: fewest rule flags first, then fewest unsourced words, then
+    highest support score.
 
     The order is advisory. Nothing in the queue is approved.
     """
@@ -337,8 +435,7 @@ def queue(db, run_id: str, support_run: str | None = None) -> list[dict]:
     rows = load(db, run_id)
     for row in rows:
         row["support"] = scores.get(row["candidate_id"])
-    rows.sort(key=lambda row: (len(row["qualifier_flags"]) + len(row["attribution_flags"]) + len(row["context_flags"]),
-                               -(row["support"] if row["support"] is not None else -1.0)))
+    rows.sort(key=_review_key)
     for rank, row in enumerate(rows, 1):
         row["queue_rank"] = rank
     return rows
@@ -349,15 +446,20 @@ def export(db, run_id: str, support_run: str | None = None) -> dict:
     run_row = db.execute("SELECT * FROM runs WHERE run_id=? AND stage=?", (run_id, STAGE)).fetchone()
     if run_row is None:
         raise LookupError("No candidates run with that ID")
+    support_run = support_run_for(db, run_id, support_run)
     return {"schema": CANDIDATE_SCHEMA, "method": f"{STAGE}/{VERSION}", "model_id": run_row["model_id"],
-            "run_id": run_id, "approved": False,
+            "run_id": run_id, "support_run": support_run, "approved": False,
+            "skipped_units": skipped_units(db, run_id),
             "candidates": [{"id": row["candidate_id"], "claim": row["claim"], "node_id": row["node_id"],
                             "spans": [{"sentence_id": span["sentence_id"], "quote": span["quote"]}
                                       for span in row["spans"]],
                             "attribution": row["attribution"]["citations"],
                             "attribution_type": row["attribution"]["type"],
                             "qualifier_flags": row["qualifier_flags"], "attribution_flags": row["attribution_flags"],
-                            "context_flags": row["context_flags"], "support": row["support"], "queue_rank": row["queue_rank"]}
+                            "context_flags": row["context_flags"],
+                            "context_sources": row["context_sources"].get("terms", []),
+                            "unsourced_terms": row["context_sources"].get("unsourced", []),
+                            "support": row["support"], "queue_rank": row["queue_rank"]}
                            for row in queue(db, run_id, support_run)]}
 
 
@@ -376,7 +478,8 @@ def export_many(db, run_ids: list[str], support_runs: list[str] | None = None) -
     models = sorted({part["model_id"] for part in parts})
     return {"schema": CANDIDATE_SCHEMA, "method": f"{STAGE}/{VERSION}",
             "model_id": models[0] if len(models) == 1 else models, "runs": list(run_ids),
-            "support_runs": list(support_runs or []), "approved": False,
+            "support_runs": [part["support_run"] for part in parts if part["support_run"]], "approved": False,
+            "skipped_units": [item for part in parts for item in part["skipped_units"]],
             "candidates": [candidate for part in parts for candidate in part["candidates"]]}
 
 

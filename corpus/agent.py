@@ -75,11 +75,10 @@ def step_of(schema: dict) -> str:
 
 def pending_requests(db, model: AgentModel, extraction_id: str, node_ids=None, params: dict | None = None) -> dict:
     """The next unanswered request of every selected paragraph, without writing anything."""
-    params = {**candidates.DEFAULT_PARAMS, **(params or {})}
-    units = candidates.paragraph_units(db, extraction_id, tuple(params["paragraph_labels"]))
+    selected, skipped = candidates.plan(db, extraction_id, node_ids, params)
     cached = CachedModel(model, db)
     requests, done = [], 0
-    for context in candidates.contexts(units, node_ids, params["neighbour_chars"]):
+    for context in selected:  # units the pre-filter skips get no request
         try:
             candidates.draft(cached, context)
             done += 1
@@ -87,7 +86,7 @@ def pending_requests(db, model: AgentModel, extraction_id: str, node_ids=None, p
             requests.append({"key": pending.key, "extraction_id": extraction_id, "node_id": context["node_id"],
                              "step": step_of(pending.schema), "messages": pending.messages, "schema": pending.schema})
     return {"model_id": model.model_id, "paragraphs": done + len(requests), "complete": done,
-            "requests": requests, "answered_calls": cached.hits}
+            "skipped": len(skipped), "requests": requests, "answered_calls": cached.hits}
 
 
 def write_requests(path: Path, model: AgentModel, batches: list[dict]) -> dict:

@@ -17,6 +17,9 @@ def _print(value):
     sys.stdout.write(json.dumps(value, ensure_ascii=False, indent=2) + "\n")
 
 
+PREFILTER_CHOICES = ("off", "1")
+
+
 def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(prog="python -m corpus", description="Corpus store: phase 1 structure and scorer; phase 2 candidates")
     sub = root.add_subparsers(dest="command", required=True)
@@ -137,6 +140,8 @@ def parser() -> argparse.ArgumentParser:
                        help="JSON list of paragraph node IDs, or {extraction ID: [node IDs]} (default: every paragraph)")
     draft.add_argument("--think", choices=("off", "on", "default"), default="off")
     draft.add_argument("--num-ctx", type=int, default=8192)
+    draft.add_argument("--prefilter", choices=PREFILTER_CHOICES, default="off",
+                       help="Skip reference entries, instructions and other non-claim units first (proposal W1)")
     draft.add_argument("--force", action="store_true")
 
     check = sub.add_parser("support", help="Phase 2: independent support scores for a candidates run")
@@ -150,7 +155,8 @@ def parser() -> argparse.ArgumentParser:
                          help="Write a candidates run in the paideia.corpus.candidates/1 schema, in queue order")
     out.add_argument("--db", type=Path, required=True)
     out.add_argument("--candidates-run", required=True, action="append", help="Repeatable; runs are concatenated")
-    out.add_argument("--support-run", action="append", default=[], help="Repeatable")
+    out.add_argument("--support-run", action="append", default=[],
+                     help="Repeatable; required for a candidates run that several checkers scored")
     out.add_argument("--out", type=Path, required=True)
 
     asks = sub.add_parser("agent-requests", help="Phase 2 (D-035): export the next unanswered request per paragraph")
@@ -158,6 +164,7 @@ def parser() -> argparse.ArgumentParser:
     asks.add_argument("--agent", required=True, help="Agent model ID, e.g. claude-code:claude-opus-5-5")
     asks.add_argument("--extraction")
     asks.add_argument("--nodes", type=Path, help="As for candidates")
+    asks.add_argument("--prefilter", choices=PREFILTER_CHOICES, default="off", help="As for candidates")
     asks.add_argument("--out", type=Path, required=True, help="New file under the Git-ignored data/")
 
     answers = sub.add_parser("agent-answers", help="Phase 2 (D-035): import schema-checked agent answers")
@@ -169,6 +176,8 @@ def parser() -> argparse.ArgumentParser:
     units.add_argument("--db", type=Path, required=True)
     units.add_argument("--extraction", required=True)
     units.add_argument("--ids", action="store_true")
+    units.add_argument("--prefilter", choices=PREFILTER_CHOICES, default="off",
+                       help="Also count (or, with --ids, list) the units the pre-filter would skip, by reason")
 
     info = sub.add_parser("summary", help="Row counts per table")
     info.add_argument("--db", type=Path, required=True)
@@ -338,20 +347,22 @@ def main(argv=None):
                 _print(agent.import_answers(db, args.requests, args.answers))
                 return
             model = agent.AgentModel(args.agent)
-            batches = [agent.pending_requests(db, model, extraction_id, node_ids)
+            batches = [agent.pending_requests(db, model, extraction_id, node_ids, {"prefilter": args.prefilter})
                        for extraction_id, node_ids in _jobs(args)]
             try:
                 written = agent.write_requests(args.out, model, batches)
             except FileExistsError:
                 raise SystemExit("The --out file already exists; choose a new path")
             _print({"paragraphs": sum(b["paragraphs"] for b in batches),
-                    "complete": sum(b["complete"] for b in batches), **written})
+                    "complete": sum(b["complete"] for b in batches),
+                    "skipped": sum(b["skipped"] for b in batches), **written})
         elif args.command == "candidates":
             from . import candidates
+            params = {"prefilter": args.prefilter}
             if args.agent:
                 from . import agent
                 model = agent.AgentModel(args.agent)
-                waiting = sum(len(agent.pending_requests(db, model, extraction_id, node_ids)["requests"])
+                waiting = sum(len(agent.pending_requests(db, model, extraction_id, node_ids, params)["requests"])
                               for extraction_id, node_ids in _jobs(args))
                 if waiting:
                     raise SystemExit(f"{waiting} agent request(s) are unanswered; run agent-requests first")
@@ -362,7 +373,7 @@ def main(argv=None):
             jobs = _jobs(args)
             out = []
             for extraction_id, node_ids in jobs:
-                result = candidates.run(db, model, extraction_id, node_ids, force=args.force)
+                result = candidates.run(db, model, extraction_id, node_ids, params, force=args.force)
                 out.append({key: result[key] for key in ("stage", "status", "run_id")}
                            | {"extraction_id": extraction_id, "model_id": model.model_id} | result["summary"])
                 print(f"{extraction_id[:12]} {result['status']} {result['summary'].get('aligned')}", file=sys.stderr)
@@ -380,14 +391,29 @@ def main(argv=None):
             from . import candidates
             if args.out.exists():
                 raise SystemExit("The --out file already exists; choose a new path")
-            data = candidates.export_many(db, args.candidates_run, args.support_run)
+            try:
+                data = candidates.export_many(db, args.candidates_run, args.support_run)
+            except (LookupError, ValueError) as error:
+                raise SystemExit(str(error))
             args.out.parent.mkdir(parents=True, exist_ok=True)
             args.out.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
             _print({"written": len(data["candidates"]), "model_id": data["model_id"]})
         elif args.command == "paragraphs":
             from . import candidates
             found = candidates.paragraph_units(db, args.extraction)
-            _print([unit["node_id"] for unit in found] if args.ids else
-                   {"paragraphs": len(found), "sentences": sum(len(unit["sentences"]) for unit in found)})
+            if args.prefilter == "off":
+                _print([unit["node_id"] for unit in found] if args.ids else
+                       {"paragraphs": len(found), "sentences": sum(len(unit["sentences"]) for unit in found)})
+                return
+            from . import prefilter
+            reasons = prefilter.classify(found)
+            if args.ids:
+                _print([{"node_id": unit["node_id"], "skip_reason": reasons.get(unit["node_id"])} for unit in found])
+                return
+            counts: dict[str, int] = {}
+            for reason in reasons.values():
+                counts[reason] = counts.get(reason, 0) + 1
+            _print({"paragraphs": len(found), "sentences": sum(len(unit["sentences"]) for unit in found),
+                    "skipped": len(reasons), "skip_reasons": dict(sorted(counts.items()))})
     finally:
         db.close()
