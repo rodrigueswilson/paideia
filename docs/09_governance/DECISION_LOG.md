@@ -33,8 +33,8 @@
 | D-030 | Confirmed | Authorize REUSE_POLICY review of the redesign components; build the review screen in the existing loopback app |
 | D-031 | Confirmed | Migrate existing claims and posts by import with their hashes and history; do not rebuild them |
 | D-032 | Confirmed | Claude Code leads the extraction redesign; main's decision numbering is canonical and other branches renumber before merging |
-| D-033 | Confirmed | Zotero trusts Paideia's local writers by default through one standing "Always Allow" grant; per-write D-020 checks still apply |
-| D-034 | Confirmed | Metadata-only Zotero references are written through the Zotero Web API with the owner's key, so no prompt is needed; PDFs stay on the local route |
+| D-036 | Confirmed | Zotero trusts Paideia's local writers by default through one standing "Always Allow" grant; per-write D-020 checks still apply |
+| D-037 | Confirmed | Metadata-only Zotero references are written through the Zotero Web API with the owner's key, so no prompt is needed; PDFs stay on the local route |
 
 For future decisions record ID, status, date, approver, context, alternatives, evidence, consequence, affected requirements and superseded decision. Do not rewrite history.
 
@@ -83,20 +83,22 @@ For future decisions record ID, status, date, approver, context, alternatives, e
 - Affected requirements: REQ-10/11/18 and governance of all public project files.
 - Superseded decision: None.
 
-## D-034 — Zotero Web API for metadata-only references
+## D-037 — Zotero Web API for metadata-only references
 
 - Status/date/approver: Confirmed, 2026-12-05, owner ("Yes, switch").
-- Context: D-033's local grant did not persist. A later authorization call reopened Zotero's dialog (the owner confirmed it appeared) and timed out. The owner's ignored `.env` already holds `ZOTERO_WEB_API_KEY`. A permission check that did not print the key showed personal-library read, write, notes and files access.
+- Numbering: Recorded on its branch as D-034. Renumbered to D-037 under D-032 before merging, because open PRs #7, #8 and #9 already use D-033 to D-035.
+- Context: D-036's local grant did not persist. A later authorization call reopened Zotero's dialog (the owner confirmed it appeared) and timed out. The owner's ignored `.env` already holds `ZOTERO_WEB_API_KEY`. A permission check that did not print the key showed personal-library read, write, notes and files access.
 - Alternatives considered: Accept a local prompt for every session; or write bibliographic metadata through the Web API, which needs no prompt, while keeping PDFs local.
 - Scope: `source_ingest.reference_import` plans references, checks for duplicates (by DOI, ISBN, and normalized title plus item type, so a different edition is not a duplicate), requires `approved: true`, rechecks before writing, creates items with planned keys, and reads each back. The key is read at runtime and never written to manifests. Records contain only bibliographic fields; no file, abstract or private text is sent. PDF attachments still use `paper_import` through the local API, with its prompt, because D-020 forbids uploading private PDFs to the Web API.
 - Risk: The `.env` key is a standing write credential for the whole library. The owner can revoke it at zotero.org. New items reach the desktop library on the next sync.
 - Evidence: 5 synthetic tests (identifier requirement, edition-aware duplicates, approval gate, readback, idempotency, changed-record block). A live read-only plan found the existing items `7CHXFHGN` and `T66VCZWP` and wrote nothing. No live Web API write had been made when this was recorded. First live use, the same day: the first apply was rejected with HTTP 428, because key-based creates must carry `version: 0`; nothing was written. After the fix, seven owner-approved framework references were created and read back (9489KYBM, YDN5M24Z, U2PMKI6C, Z4Y5UQDW, 8C3RXVVV, THDZUXL6, GVRZAMRG). A repeat apply reported `already_written` for all seven, and all seven were visible in the desktop library through the local API.
 - Affected requirements: REQ-03/10/13.
-- Superseded decision: Replaces D-033's mechanism for metadata writes. D-033 still applies to local PDF writes, which prompt.
+- Superseded decision: Replaces D-036's mechanism for metadata writes. D-036 still applies to local PDF writes, which prompt.
 
-## D-033 — standing Zotero trust for Paideia
+## D-036 — standing Zotero trust for Paideia
 
 - Status/date/approver: Confirmed, 2026-12-05, owner ("The two apps should trust each other by default").
+- Numbering: Recorded on its branch as D-033. Renumbered to D-036 under D-032 before merging, because open PRs #7, #8 and #9 already use D-033 to D-035.
 - Context: Zotero 10's loopback API asks the owner to approve each new app name at `/local/authorize`. On 2026-12-05 the owner chose Always Allow for `Paideia reviewed paper additions`. Three follow-up authorization calls then returned `remember: true` in 1.3–2.1 s with no dialog. The book-chapter importer used a different name and could still trigger a prompt.
 - Alternatives considered: Keep the per-session prompt; store a long-lived write key in Paideia's ignored `.env`; or rely on Zotero's remembered grant under one shared app name. The third option keeps the grant in Zotero, where the owner can revoke it, and stores no new secret in Paideia.
 - Scope: All Paideia Zotero writers use `book_chapters.pipeline.ZOTERO_APP_NAME`. Reads already need no authorization. The grant removes only the dialog. D-020 limits stay the same: owner-selected sources only, duplicate check, no bulk import, write log and readback.

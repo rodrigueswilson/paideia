@@ -19,7 +19,7 @@ from urllib.request import Request, urlopen
 from pypdf import PdfReader, PdfWriter
 
 API = "http://127.0.0.1:23119/api"
-# Zotero remembers an "Always Allow" grant per app name (D-033). Every Paideia
+# Zotero remembers an "Always Allow" grant per app name (D-036). Every Paideia
 # writer must use this one name so a single grant covers all of them; changing
 # it makes Zotero prompt again.
 ZOTERO_APP_NAME = "Paideia reviewed paper additions"

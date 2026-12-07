@@ -1,6 +1,6 @@
 """Review-gated, metadata-only Zotero reference import through the Zotero Web API.
 
-Under D-034 bibliographic references (no files) are written with the owner's
+Under D-037 bibliographic references (no files) are written with the owner's
 Web API key, so no local Zotero dialog is needed. PDFs stay on the local
 loopback route in ``paper_import`` (D-020 forbids uploading private PDFs to
 the Web API). Every write is planned, duplicate-checked, approved, rechecked

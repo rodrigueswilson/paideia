@@ -16,7 +16,7 @@ Docling 2.82.0 stored 171 text elements and 7 candidate figures, with no detecte
 
 The rendered PDF was spot-checked on pages 1, 9 and 10. The seven figure detections and all extracted passages still need page-level validation before quotation, claim support, a feed post or an Anki card. Synthetic importer coverage checks approval, readback, idempotency and changed-byte rejection. The full local test suite passed (19 tests); these checks do not measure extraction accuracy.
 
-## Metadata-only references through the Web API (D-034)
+## Metadata-only references through the Web API (D-037)
 
 For references without a PDF, use `source_ingest.reference_import`. It uses the Zotero Web API with `ZOTERO_WEB_API_KEY`, read at runtime from the ignored `.env`, so Zotero shows no local dialog.
 
