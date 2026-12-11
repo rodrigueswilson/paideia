@@ -110,8 +110,10 @@ def validate(record):
         raise ValueError(f"Unsupported item type: {record.get('itemType')}")
     if any(not record.get(key) for key in ("title", "date", "creators")):
         raise ValueError("Title, date and creators are required")
-    if any(not c.get("lastName") or not c.get("creatorType") for c in record["creators"]):
-        raise ValueError("Each creator needs lastName and creatorType")
+    # A person has lastName (and usually firstName); an organisation uses Zotero's single-field "name".
+    if any(not (c.get("lastName") or c.get("name")) or not c.get("creatorType")
+           or (c.get("name") and (c.get("lastName") or c.get("firstName"))) for c in record["creators"]):
+        raise ValueError("Each creator needs creatorType and either lastName or a single-field name")
     if "DOI" in record and record["itemType"] != "journalArticle":
         raise ValueError("Store a non-article DOI in extra as 'DOI: ...'")
     if "key" in record or "version" in record:

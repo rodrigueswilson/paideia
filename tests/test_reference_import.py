@@ -79,6 +79,14 @@ class ReferenceImportTests(unittest.TestCase):
         path.write_text(json.dumps(data), encoding="utf-8")
         self.assertEqual(apply(path, client, commit=True)[0]["status"], "created_verified")
 
+    def test_organisation_author_uses_single_field_name(self):
+        record = {"itemType": "book", "title": "Report", "date": "1997", "ISBN": "0-642-26954-8",
+                  "creators": [{"name": "Human Rights and Equal Opportunity Commission", "creatorType": "author"}]}
+        validate(record)
+        mixed = dict(record, creators=[{"name": "Commission", "lastName": "X", "creatorType": "author"}])
+        with self.assertRaises(ValueError):
+            validate(mixed)
+
     def test_edition_aware_duplicates(self):
         sixth = {"itemType": "book", "title": "The Foundations of Dual Language Instruction",
                  "edition": "6th ed", "ISBN": "978-0-13-292968-4"}
