@@ -56,6 +56,64 @@ class ReferenceImportTests(unittest.TestCase):
             validate({**BOOK, "DOI": "10.1/x"})
         validate({**BOOK, "ISBN": "", "extra": "DOI: 10.4324/x"})
 
+    def test_oclc_identifier_for_books_and_chapters(self):
+        chapter = {"itemType": "bookSection", "title": "Culture and language as factors in learning and education",
+                   "date": "1974", "bookTitle": "Cultural factors in learning and education",
+                   "extra": "OCLC: 2966647",
+                   "creators": [{"firstName": "Wallace E.", "lastName": "Lambert", "creatorType": "author"}]}
+        validate(chapter)
+        for bad in ({**chapter, "extra": "OCLC: ocm2966647"}, {**ARTICLE, "DOI": "", "extra": "OCLC: 2966647"},
+                    {**chapter, "extra": ""}):
+            with self.assertRaises(ValueError):
+                validate(bad)
+        sibling = {**chapter, "title": "Another chapter in the same volume"}
+        self.assertFalse(is_duplicate(sibling, chapter))  # shared volume OCLC is not a duplicate chapter
+        self.assertTrue(is_duplicate({**chapter, "extra": ""}, chapter))  # same title and type
+        volume = {"itemType": "book", "title": "Cultural factors", "date": "1974", "extra": "OCLC: 2966647",
+                  "creators": [{"lastName": "Aboud", "creatorType": "editor"}]}
+        self.assertTrue(is_duplicate({**volume, "title": "Other title"}, volume))
+        client = FakeWeb()
+        path = self.manifest(client, [chapter])
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["approved"] = True
+        path.write_text(json.dumps(data), encoding="utf-8")
+        self.assertEqual(apply(path, client, commit=True)[0]["status"], "created_verified")
+
+    def test_case_citation_and_official_report_url(self):
+        case = {"itemType": "case", "caseName": "Lau v. Nichols", "dateDecided": "1974-01-21",
+                "court": "Supreme Court of the United States", "reporter": "U.S.",
+                "reporterVolume": "414", "firstPage": "563"}
+        validate(case)
+        for bad in ({**case, "firstPage": ""}, {**case, "title": "Lau v. Nichols"}):
+            with self.assertRaises(ValueError):
+                validate(bad)
+        self.assertTrue(is_duplicate({**case, "caseName": "Lau et al. v. Nichols et al.", "reporter": "U. S."}, case))
+        self.assertFalse(is_duplicate({**case, "caseName": "Other v. Board", "firstPage": "1"}, case))
+        report = {"itemType": "report", "title": "Federal Indian boarding school initiative investigative report",
+                  "date": "2022-05", "institution": "U.S. Department of the Interior",
+                  "url": "https://www.bia.gov/sites/default/files/report.pdf",
+                  "creators": [{"firstName": "Bryan", "lastName": "Newland", "creatorType": "author"}]}
+        validate(report)
+        for bad in ({**report, "url": "https://example.org/report.pdf"}, {**report, "url": "http://www.bia.gov/r.pdf"},
+                    {**report, "institution": ""}, {**report, "itemType": "book"}):
+            with self.assertRaises(ValueError):
+                validate(bad)
+        self.assertTrue(is_duplicate({**report, "title": "Other title", "url": "https://WWW.BIA.GOV/sites/default/files/report.pdf/"}, report))
+        client = FakeWeb()
+        path = self.manifest(client, [case, report])
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["approved"] = True
+        path.write_text(json.dumps(data), encoding="utf-8")
+        self.assertEqual([r["status"] for r in apply(path, client, commit=True)], ["created_verified"] * 2)
+
+    def test_organisation_author_uses_single_field_name(self):
+        record = {"itemType": "book", "title": "Report", "date": "1997", "ISBN": "0-642-26954-8",
+                  "creators": [{"name": "Human Rights and Equal Opportunity Commission", "creatorType": "author"}]}
+        validate(record)
+        mixed = dict(record, creators=[{"name": "Commission", "lastName": "X", "creatorType": "author"}])
+        with self.assertRaises(ValueError):
+            validate(mixed)
+
     def test_edition_aware_duplicates(self):
         sixth = {"itemType": "book", "title": "The Foundations of Dual Language Instruction",
                  "edition": "6th ed", "ISBN": "978-0-13-292968-4"}
