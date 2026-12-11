@@ -10,11 +10,13 @@ from source_ingest.attach_pdf import attach
 from tests.test_paper_import import FakeZotero
 
 
-def make_pdf(folder, pages=2):
+def make_pdf(folder, pages=2, owner_password=None):
     writer = PdfWriter()
     for _ in range(pages):
         writer.add_blank_page(width=200, height=200)
-    path = Path(folder) / "paper.pdf"
+    if owner_password:
+        writer.encrypt(user_password="", owner_password=owner_password, algorithm="RC4-128")
+    path = Path(folder) / ("locked.pdf" if owner_password else "paper.pdf")
     with path.open("wb") as stream:
         writer.write(stream)
     return path
@@ -43,6 +45,16 @@ class AttachPdfTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 attach(key, self.pdf, title, commit=True, zotero=self.client)
         self.assertEqual(self.client.writes, 0)
+
+    def test_encrypted_pdf_needs_owner_approval_and_is_uploaded_unchanged(self):
+        locked = make_pdf(tempfile.mkdtemp(), pages=3, owner_password="owner")
+        with self.assertRaises(ValueError):
+            attach("PARENT22", locked, "Full text", commit=True, zotero=self.client)
+        self.assertEqual(self.client.writes, 0)
+        result = attach("PARENT22", locked, "Full text", commit=True, zotero=self.client,
+                        owner_approved_encrypted=True)
+        self.assertEqual((result["status"], result["encrypted"], result["pdf_pages"]),
+                         ("attached_verified", True, 3))
 
 
 if __name__ == "__main__":
