@@ -25,6 +25,10 @@ The tool does not infer chapter authors or edit the parent book's bibliographic 
 
 Label the whole book before planning: `python -m source_ingest plan-folios <book.pdf> --out data/.../folios.json`, review every page (`verified` with its printed folio, or `unprinted`), then `python -m source_ingest label-pdf-copy <book.pdf> --folio-plan data/.../folios.json --out data/.../<book>-labelled.pdf`, and plan chapters from the labelled copy. Its bookmarks survive, `printed_pages` comes from the labels, and each split chapter PDF keeps its pages' printed labels (verified after writing), so the Zotero reader shows print page numbers. A source without labels splits as before.
 
+## Keep the whole book
+
+Splitting does not replace the book. The book item keeps the complete labelled PDF, so the whole text can be opened, searched and quoted in one place. After a successful apply, attach the labelled copy to the book item if it is not already there: `python -m source_ingest.attach_pdf <book-item-key> data/.../<book>-labelled.pdf --title "Full book PDF (printed page labels)" --commit`. It reports `already_attached` when the same file is present. An unlabelled whole-book PDF already on the item may then go to the Zotero trash after checking it has no annotations of its own; never trash the labelled full book.
+
 ## Validation and limits
 
 Second real book, 2026-12-10: *The handbook of bilingualism* (Bhatia & Ritchie, 2006). 31 chapters were checked against the printed contents and Crossref; 28 were created (three already existed and were linked to the book instead). The first `--commit` timed out waiting for Zotero's authorization dialog and wrote nothing. On the second, a forked session ran the same manifest at the same time; the planned keys kept the items single, but one create got HTTP 400 (UNIQUE key) for an item the other run had just written. A repeat apply found all 28 and verified them. Run one apply at a time. The labelled book PDF then replaced the unlabelled whole-book attachment (original moved to the Zotero trash).
