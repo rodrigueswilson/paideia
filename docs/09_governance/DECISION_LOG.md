@@ -39,6 +39,7 @@
 | D-036 | Confirmed | Zotero trusts Paideia's local writers by default through one standing "Always Allow" grant; per-write D-020 checks still apply |
 | D-037 | Confirmed | Metadata-only Zotero references are written through the Zotero Web API with the owner's key, so no prompt is needed; PDFs stay on the local route |
 | D-038 | Confirmed | `reference_import` accepts a verified OCLC number for book and chapter records that have no DOI or ISBN |
+| D-039 | Confirmed | `reference_import` accepts court cases identified by their reporter citation, and government reports identified by their official https URL |
 
 For future decisions record ID, status, date, approver, context, alternatives, evidence, consequence, affected requirements and superseded decision. Do not rewrite history.
 
@@ -98,6 +99,16 @@ For future decisions record ID, status, date, approver, context, alternatives, e
 - Evidence: 5 synthetic tests (identifier requirement, edition-aware duplicates, approval gate, readback, idempotency, changed-record block). A live read-only plan found the existing items `7CHXFHGN` and `T66VCZWP` and wrote nothing. No live Web API write had been made when this was recorded. First live use, the same day: the first apply was rejected with HTTP 428, because key-based creates must carry `version: 0`; nothing was written. After the fix, seven owner-approved framework references were created and read back (9489KYBM, YDN5M24Z, U2PMKI6C, Z4Y5UQDW, 8C3RXVVV, THDZUXL6, GVRZAMRG). A repeat apply reported `already_written` for all seven, and all seven were visible in the desktop library through the local API.
 - Affected requirements: REQ-03/10/13.
 - Superseded decision: Replaces D-036's mechanism for metadata writes. D-036 still applies to local PDF writes, which prompt.
+
+## D-039 — court cases and government reports without catalog numbers
+
+- Status/date/approver: Confirmed, 2026-12-10, owner ("Add the US boarding school report and Lau too", after being told both needed a rule change).
+- Context: For the READ 520 table on punishing and supporting home languages, the owner chose the US Department of the Interior's *Federal Indian Boarding School Initiative Investigative Report* (May 2022) and *Lau v. Nichols*, 414 U.S. 563 (1974). The report has no DOI, ISBN or OCLC number that could be verified, and a court case has none of these; D-037/D-038 refused both.
+- Alternatives considered: Accept an official identifier in the tool; write the two records outside the tool as logged exceptions; or leave them out.
+- Scope: A `case` record is identified by its reporter citation (`reporterVolume` `reporter` `firstPage`) and must also carry `caseName`, `dateDecided` and `court`; creators are optional. A `report` record may be identified by its official https URL when the host is a government domain (`.gov`, `.gov.au`, `.gc.ca`, `.govt.nz`, `.gov.uk`) and `institution` is set. Duplicates are found by the same citation or URL, or by title and type as before. Approval, recheck and readback are unchanged. Citations and URLs must still be verified against the official publication before planning.
+- Evidence: One new synthetic test (case and report validation, duplicate matching across formatting differences, approved write and readback); full suite run before commit.
+- Affected requirements: REQ-03/13.
+- Superseded decision: None; extends D-037 and D-038.
 
 ## D-038 — OCLC number as a reference identifier
 

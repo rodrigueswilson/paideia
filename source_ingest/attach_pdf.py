@@ -49,7 +49,7 @@ def attach(parent_key, pdf, title, commit=False, zotero=None, owner_approved_enc
         raise ValueError("Attach to a regular item, not an attachment, note or annotation")
     md5 = digest(pdf, "md5")
     pdfs = [c for c in client.children(parent_key) if c["data"].get("contentType") == "application/pdf"]
-    summary = {"parent_key": parent_key, "parent_title": parent["data"].get("title"),
+    summary = {"parent_key": parent_key, "parent_title": parent["data"].get("title") or parent["data"].get("caseName"),
                "parent_type": parent["data"].get("itemType"), "existing_pdfs": len(pdfs),
                "pdf_pages": pages, "encrypted": encrypted, "pdf_bytes": pdf.stat().st_size,
                "pdf_sha256": digest(pdf)}

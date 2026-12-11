@@ -22,7 +22,10 @@ from scholarly_discovery.pipeline import read_secret
 
 WEB_API = "https://api.zotero.org"
 KEY_NAME = "ZOTERO_WEB_API_KEY"
-TYPES = ("journalArticle", "book", "bookSection", "report")
+TYPES = ("journalArticle", "book", "bookSection", "report", "case")
+# Official government hosts whose report URL may identify a report with no DOI, ISBN or OCLC (D-039).
+GOV_HOSTS = (".gov", ".gov.au", ".gc.ca", ".govt.nz", ".gov.uk")
+CASE_FIELDS = ("caseName", "dateDecided", "court", "reporter", "reporterVolume", "firstPage")
 SKIP_TYPES = ("attachment", "note", "annotation")
 
 
@@ -94,25 +97,44 @@ def _extra(record, label):
     return match.group(1) if match else ""
 
 
+def title_of(record):
+    return record.get("title") or record.get("caseName") or ""
+
+
+def official(record):
+    """A court case's reporter citation, or a government report's official URL (D-039)."""
+    if record.get("itemType") == "case" and all(record.get(f) for f in ("reporterVolume", "reporter", "firstPage")):
+        cite = f"{record['reporterVolume']} {record['reporter']} {record['firstPage']}"
+        return "cite:" + re.sub(r"[\s.]", "", cite).lower()
+    match = re.match(r"https://([^/?#]+)(/[^?#]*)?", record.get("url") or "")
+    if record.get("itemType") == "report" and match and match.group(1).lower().endswith(GOV_HOSTS):
+        return "url:" + (match.group(1) + (match.group(2) or "")).lower().rstrip("/")
+    return ""
+
+
 def identifier(record):
-    """DOI (journal article or extra field), ISBN, or OCLC number in extra; one is required.
+    """DOI (journal article or extra field), ISBN, OCLC number in extra, or official id; one is required.
 
     OCLC (D-038) is for book or chapter records with no DOI or ISBN, typically
-    older volumes. It is written in ``extra`` as ``OCLC: <digits>``.
+    older volumes. It is written in ``extra`` as ``OCLC: <digits>``. The official
+    id (D-039) is a case's reporter citation or a government report's https URL.
     """
     oclc = _extra(record, "OCLC")
     return (_doi(record.get("DOI") or _extra(record, "DOI")), _isbns(record.get("ISBN")),
-            oclc if oclc.isdigit() else "")
+            oclc if oclc.isdigit() else "", official(record))
 
 
 def validate(record):
     if record.get("itemType") not in TYPES:
         raise ValueError(f"Unsupported item type: {record.get('itemType')}")
-    if any(not record.get(key) for key in ("title", "date", "creators")):
+    if record["itemType"] == "case":
+        if any(not record.get(key) for key in CASE_FIELDS) or "title" in record:
+            raise ValueError("A case needs caseName, dateDecided, court, reporter, reporterVolume and firstPage")
+    elif any(not record.get(key) for key in ("title", "date", "creators")):
         raise ValueError("Title, date and creators are required")
     # A person has lastName (and usually firstName); an organisation uses Zotero's single-field "name".
     if any(not (c.get("lastName") or c.get("name")) or not c.get("creatorType")
-           or (c.get("name") and (c.get("lastName") or c.get("firstName"))) for c in record["creators"]):
+           or (c.get("name") and (c.get("lastName") or c.get("firstName"))) for c in record.get("creators", [])):
         raise ValueError("Each creator needs creatorType and either lastName or a single-field name")
     if "DOI" in record and record["itemType"] != "journalArticle":
         raise ValueError("Store a non-article DOI in extra as 'DOI: ...'")
@@ -122,8 +144,10 @@ def validate(record):
         raise ValueError("An OCLC number in extra must be digits only")
     if identifier(record)[2] and record["itemType"] not in ("book", "bookSection"):
         raise ValueError("OCLC identifies a book; use it only for book or bookSection")
+    if record["itemType"] == "report" and official(record) and not record.get("institution"):
+        raise ValueError("A report identified by its official URL needs its institution")
     if not any(identifier(record)):
-        raise ValueError(f"A verified DOI, ISBN or OCLC number is required: {record['title']}")
+        raise ValueError(f"A verified DOI, ISBN, OCLC number or official id is required: {title_of(record)}")
     return record
 
 
@@ -131,14 +155,14 @@ def is_duplicate(existing, record):
     """Same identifier, or same title and type without a differing edition."""
     if existing.get("itemType") in SKIP_TYPES:
         return False
-    doi, isbns, oclc = identifier(record)
-    old_doi, old_isbns, old_oclc = identifier(existing)
-    if (doi and doi == old_doi) or (isbns & old_isbns):
+    doi, isbns, oclc, ident = identifier(record)
+    old_doi, old_isbns, old_oclc, old_ident = identifier(existing)
+    if (doi and doi == old_doi) or (isbns & old_isbns) or (ident and ident == old_ident):
         return True
     # A chapter's OCLC names its whole volume, so it marks a duplicate only between books.
     if oclc and oclc == old_oclc and record["itemType"] == existing.get("itemType") == "book":
         return True
-    if normalized(existing.get("title", "")) != normalized(record["title"]):
+    if normalized(title_of(existing)) != normalized(title_of(record)):
         return False
     if existing.get("itemType") != record["itemType"]:
         return False
@@ -147,8 +171,9 @@ def is_duplicate(existing, record):
 
 
 def find_existing(client, record):
-    doi, isbns, oclc = identifier(record)
-    queries = [(record["title"], "titleCreatorYear")] + [(q, "everything") for q in [doi, *isbns, oclc] if q]
+    doi, isbns, oclc, _ = identifier(record)
+    queries = ([(title_of(record), "titleCreatorYear")] +
+               [(q, "everything") for q in [doi, *isbns, oclc, record.get("url", "") if official(record) else ""] if q])
     found = {}
     for q, mode in queries:
         rows = client.request("/users/0/items?" + urlencode({"q": q, "qmode": mode, "limit": 100}))[1]
@@ -156,7 +181,7 @@ def find_existing(client, record):
             raise ValueError("Zotero search limit reached; review duplicates manually")
         for item in rows:
             if is_duplicate(item.get("data", {}), record):
-                found[item["key"]] = item["data"].get("title", "")
+                found[item["key"]] = title_of(item["data"])
     return found
 
 
@@ -197,18 +222,18 @@ def apply(manifest_path, client, commit=False):
     for entry in manifest["entries"]:
         record = validate(entry["record"])
         if _hash(record) != entry["record_sha256"]:
-            raise ValueError(f"Record changed since planning: {record['title']}")
+            raise ValueError(f"Record changed since planning: {title_of(record)}")
         if entry.get("resolved_key"):
-            summary.append({"title": record["title"], "status": "already_written", "key": entry["resolved_key"]})
+            summary.append({"title": title_of(record), "status": "already_written", "key": entry["resolved_key"]})
             continue
         existing = find_existing(client, record)
         if existing:
-            summary.append({"title": record["title"], "status": "duplicate_skipped", "existing": existing})
+            summary.append({"title": title_of(record), "status": "duplicate_skipped", "existing": existing})
             continue
         if client.item(entry["planned_key"]) is not None:
             raise ValueError(f"Planned key is already used: {entry['planned_key']}")
         pending.append(entry)
-        summary.append({"title": record["title"], "status": "will_create", "key": entry["planned_key"]})
+        summary.append({"title": title_of(record), "status": "will_create", "key": entry["planned_key"]})
     if not commit or not pending:
         return summary
     if manifest.get("approved") is not True:
@@ -218,9 +243,9 @@ def apply(manifest_path, client, commit=False):
     for entry in pending:
         item = client.item(entry["planned_key"])
         data = (item or {}).get("data", {})
-        if (not item or data.get("title") != entry["record"]["title"] or
+        if (not item or title_of(data) != title_of(entry["record"]) or
                 identifier(data) != identifier(entry["record"])):
-            raise RuntimeError(f"Readback failed for {entry['record']['title']}")
+            raise RuntimeError(f"Readback failed for {title_of(entry['record'])}")
         entry["resolved_key"] = entry["planned_key"]
         entry["resolved_version"] = item.get("version")
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -249,7 +274,7 @@ def main():
         manifest = plan(records, client)
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
-        print(json.dumps([{"title": e["record"]["title"], "existing": e["existing"]}
+        print(json.dumps([{"title": title_of(e["record"]), "existing": e["existing"]}
                           for e in manifest["entries"]], ensure_ascii=False, indent=1))
     else:
         print(json.dumps(apply(args.manifest, client, commit=args.commit), ensure_ascii=False, indent=1))

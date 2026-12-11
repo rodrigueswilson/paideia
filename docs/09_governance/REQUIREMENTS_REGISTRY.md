@@ -67,3 +67,5 @@ D-028 to D-032 record the owner decisions on the extraction pipeline redesign (`
 D-036 and D-037 change how Zotero writes are authorized, not what may be written (REQ-03/10/13). D-037 sends owner-approved, metadata-only references through the Zotero Web API with duplicate checks and readback; PDFs stay local under D-020. This is implementation evidence for REQ-03 connectors and REQ-13 provenance gates. No requirement changes status. See `docs/08_development/PAPER_IMPORT_PILOT.md`.
 
 D-038 lets a verified OCLC number identify a book or chapter that has no DOI or ISBN. It widens which references can be imported, not what may be written; duplicate checks, approval and readback still apply (REQ-03/13). No requirement changes status.
+
+D-039 lets a reporter citation identify a court case, and an official government https URL identify a report with no other identifier. Like D-038 it widens which references can be imported, not what may be written (REQ-03/13). No requirement changes status.
