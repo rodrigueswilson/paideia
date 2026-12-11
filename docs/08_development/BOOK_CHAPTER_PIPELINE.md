@@ -27,7 +27,7 @@ Label the whole book before planning: `python -m source_ingest plan-folios <book
 
 ## Keep the whole book
 
-Splitting does not replace the book. The book item keeps the complete labelled PDF, so the whole text can be opened, searched and quoted in one place. After a successful apply, attach the labelled copy to the book item if it is not already there: `python -m source_ingest.attach_pdf <book-item-key> data/.../<book>-labelled.pdf --title "Full book PDF (printed page labels)" --commit`. It reports `already_attached` when the same file is present. An unlabelled whole-book PDF already on the item may then go to the Zotero trash after checking it has no annotations of its own; never trash the labelled full book.
+Splitting does not replace the book. `apply --commit` also attaches the complete source PDF to the book item as "Full book PDF (printed page labels)", so the whole text can be opened, searched and quoted in one place, and verifies its MD5. The dry run reports `book_pdf` as `present` or `will_attach`; a rerun leaves an identical attachment alone, and the planned key (`book_attachment_key`) is stored in the manifest so an interrupted upload resumes. `--commit` refuses a source PDF without printed page labels, so both the whole book and its chapters always show print page numbers. An older unlabelled whole-book PDF on the item is not touched; trash it by hand after checking it has no annotations of its own. Never trash the labelled full book.
 
 ## Validation and limits
 

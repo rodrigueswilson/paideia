@@ -67,6 +67,8 @@ class BookChapterTests(unittest.TestCase):
         writer.add_outline_item(title="1.1 Internal heading", page_number=2, parent=first)
         writer.add_outline_item(title="Chapter 2: Second", page_number=3)
         writer.add_outline_item(title="References", page_number=5)
+        writer.set_page_label(0, 0, style="/r")
+        writer.set_page_label(1, 5, style="/D", start=1)
         with self.pdf.open("wb") as stream:
             writer.write(stream)
         self.manifest_path = self.root / "manifest.json"
@@ -88,7 +90,8 @@ class BookChapterTests(unittest.TestCase):
         manifest = self.reviewed_manifest()
         fake = FakeZotero()
         preview = apply(self.manifest_path, zotero=fake)
-        self.assertEqual(preview, {"selected": 2, "existing_sections": 0, "new_sections": 2})
+        self.assertEqual(preview, {"selected": 2, "existing_sections": 0, "new_sections": 2,
+                                   "book_pdf": "will_attach"})
         self.assertEqual(fake.write_count, 0)
         with self.assertRaisesRegex(ValueError, "approved"):
             apply(self.manifest_path, commit=True, zotero=fake)
@@ -96,11 +99,17 @@ class BookChapterTests(unittest.TestCase):
         self.manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
         first = apply(self.manifest_path, commit=True, zotero=fake)
         self.assertEqual(first["verified"], 2)
+        self.assertEqual(first["book_pdf"], "attached")
         self.assertEqual(len(fake.book_sections()), 2)
-        self.assertEqual(len([x for x in fake.items.values() if x["data"]["itemType"] == "attachment"]), 2)
+        self.assertEqual(len([x for x in fake.items.values() if x["data"]["itemType"] == "attachment"]), 3)
+        whole = fake.children("BOOK1234")
+        self.assertEqual(len(whole), 1)
+        self.assertEqual(whole[0]["data"]["md5"], hashlib.md5(self.pdf.read_bytes()).hexdigest())
+        self.assertEqual(whole[0]["data"]["title"], "Full book PDF (printed page labels)")
         writes = fake.write_count
         second = apply(self.manifest_path, commit=True, zotero=fake)
         self.assertEqual(second["existing_sections"], 2)
+        self.assertEqual(second["book_pdf"], "present")
         self.assertEqual(fake.write_count, writes)
 
     def test_split_keeps_reviewed_page_labels(self):
@@ -148,7 +157,38 @@ class BookChapterTests(unittest.TestCase):
         result = apply(self.manifest_path, commit=True, zotero=fake)
         self.assertEqual(result["verified"], 2)
         self.assertEqual(len(fake.book_sections()), 2)
-        self.assertEqual(len([x for x in fake.items.values() if x["data"]["itemType"] == "attachment"]), 2)
+        self.assertEqual(len([x for x in fake.items.values() if x["data"]["itemType"] == "attachment"]), 3)
+
+    def test_unlabelled_source_is_refused(self):
+        manifest = self.reviewed_manifest()
+        manifest["approved"] = True
+        unlabelled = self.root / "unlabelled.pdf"
+        writer = PdfWriter()
+        for _ in range(6):
+            writer.add_blank_page(width=612, height=792)
+        with unlabelled.open("wb") as stream:
+            writer.write(stream)
+        manifest["source_pdf"] = str(unlabelled)
+        manifest["source_sha256"] = hashlib.sha256(unlabelled.read_bytes()).hexdigest()
+        self.manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        fake = FakeZotero()
+        with self.assertRaisesRegex(ValueError, "printed page labels"):
+            apply(self.manifest_path, commit=True, zotero=fake)
+        self.assertEqual(fake.write_count, 0)
+
+    def test_book_already_holding_the_pdf_is_left_alone(self):
+        manifest = self.reviewed_manifest()
+        manifest["approved"] = True
+        self.manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        fake = FakeZotero()
+        fake.items["WHOLE123"] = {"key": "WHOLE123", "version": 1, "library": {"id": 123},
+                                  "data": {"itemType": "attachment", "parentItem": "BOOK1234",
+                                           "contentType": "application/pdf",
+                                           "md5": hashlib.md5(self.pdf.read_bytes()).hexdigest()}}
+        self.assertEqual(apply(self.manifest_path, zotero=fake)["book_pdf"], "present")
+        result = apply(self.manifest_path, commit=True, zotero=fake)
+        self.assertEqual(result["book_pdf"], "present")
+        self.assertEqual(len(fake.children("BOOK1234")), 1)
 
 
 if __name__ == "__main__":

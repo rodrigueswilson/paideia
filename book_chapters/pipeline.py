@@ -279,6 +279,22 @@ def split_chapter(reader, chapter, destination):
         raise RuntimeError("Split page label verification failed")
 
 
+def book_pdf_status(client, book_key, pdf: Path, planned_key=None):
+    """Whether the book item already holds this exact source PDF (the whole book is kept beside its chapters)."""
+    md5 = digest(pdf, "md5")
+    for child in client.children(book_key):
+        data = child["data"]
+        if data.get("contentType") == "application/pdf" and not data.get("deleted"):
+            if data.get("md5") == md5:
+                return "present", child["key"]
+            if child["key"] == planned_key and data.get("md5") is None:
+                return "resume", child["key"]
+    return "missing", None
+
+
+FULL_BOOK_TITLE = "Full book PDF (printed page labels)"
+
+
 def apply(path: Path, commit=False, zotero=None):
     manifest, pdf = read_manifest(path)
     chapters = selected_chapters(manifest)
@@ -293,7 +309,9 @@ def apply(path: Path, commit=False, zotero=None):
     sections = client.book_sections()
     existing = [matching_section(chapter, book, sections) for chapter in chapters]
     summary = {"selected": len(chapters), "existing_sections": sum(bool(x) for x in existing),
-               "new_sections": sum(not x for x in existing)}
+               "new_sections": sum(not x for x in existing),
+               "book_pdf": {"present": "present", "resume": "will_attach", "missing": "will_attach"}[
+                   book_pdf_status(client, book["key"], pdf, manifest.get("book_attachment_key"))[0]]}
     if not commit:
         return summary
     if manifest.get("approved") is not True:
@@ -304,13 +322,17 @@ def apply(path: Path, commit=False, zotero=None):
     for chapter in chapters:
         creators(chapter["authors"], "author")
     reader = check_pdf(pdf)
+    if "/PageLabels" not in reader.root_object:
+        raise ValueError("Source PDF has no printed page labels; run plan-folios and label-pdf-copy first")
     split_dir = path.parent / (path.stem + "_chapters")
     split_dir.mkdir(exist_ok=True)
     for number, chapter in enumerate(chapters, 1):
         split_chapter(reader, chapter, split_dir / f"chapter-{number:03d}.pdf")
         chapter.setdefault("item_key", item_key(client))
         chapter.setdefault("attachment_key", item_key(client))
-    if len({chapter[k] for chapter in chapters for k in ("item_key", "attachment_key")}) != 2 * len(chapters):
+    manifest.setdefault("book_attachment_key", item_key(client))
+    planned = [chapter[k] for chapter in chapters for k in ("item_key", "attachment_key")] + [manifest["book_attachment_key"]]
+    if len(set(planned)) != len(planned):
         raise ValueError("Duplicate planned item keys")
     path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
     client.authorize()
@@ -365,6 +387,20 @@ def apply(path: Path, commit=False, zotero=None):
     merged = list(dict.fromkeys(current + targets))
     if merged != current:
         client.patch(book["key"], book["version"], {"relations": {**relations, "dc:relation": merged}})
+    status, _ = book_pdf_status(client, book["key"], pdf, manifest["book_attachment_key"])
+    if status != "present":
+        key = manifest["book_attachment_key"]
+        attachment = client.item(key)
+        if attachment is None:
+            client.create([{"key": key, "itemType": "attachment", "title": FULL_BOOK_TITLE,
+                           "parentItem": book["key"], "linkMode": "imported_file",
+                           "contentType": "application/pdf", "filename": pdf.name}])
+        elif attachment["data"].get("parentItem") != book["key"]:
+            raise ValueError("Planned book attachment key belongs to another item")
+        client.upload(key, pdf)
+        summary["book_pdf"] = "attached"
+    if book_pdf_status(client, book["key"], pdf)[0] != "present":
+        raise RuntimeError("Full book PDF readback verification failed")
     for chapter in chapters:
         item = client.item(chapter["resolved_item_key"])
         if item["data"]["itemType"] != "bookSection" or len(client.children(item["key"])) < 1:
