@@ -264,11 +264,19 @@ def split_chapter(reader, chapter, destination):
     writer = PdfWriter()
     for page in range(chapter["start_page"] - 1, chapter["end_page"]):
         writer.add_page(reader.pages[page])
+    # Carry reviewed printed-page labels (source_ingest label-pdf-copy) into the chapter.
+    labels = (reader.page_labels[chapter["start_page"] - 1:chapter["end_page"]]
+              if "/PageLabels" in reader.root_object else None)
+    for index, label in enumerate(labels or []):
+        writer.set_page_label(index, index, prefix=label)
     writer.add_metadata({"/Title": chapter["title"]})
     with destination.open("wb") as stream:
         writer.write(stream)
-    if len(PdfReader(destination).pages) != chapter["end_page"] - chapter["start_page"] + 1:
+    written = PdfReader(destination)
+    if len(written.pages) != chapter["end_page"] - chapter["start_page"] + 1:
         raise RuntimeError("Split page count verification failed")
+    if labels is not None and written.page_labels != labels:
+        raise RuntimeError("Split page label verification failed")
 
 
 def apply(path: Path, commit=False, zotero=None):

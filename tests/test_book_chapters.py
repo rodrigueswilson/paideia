@@ -8,7 +8,9 @@ from pathlib import Path
 
 from pypdf import PdfWriter
 
-from book_chapters.pipeline import apply, make_manifest, read_manifest, selected_chapters
+from pypdf import PdfReader
+
+from book_chapters.pipeline import apply, make_manifest, read_manifest, selected_chapters, split_chapter
 
 
 class FakeZotero:
@@ -100,6 +102,20 @@ class BookChapterTests(unittest.TestCase):
         second = apply(self.manifest_path, commit=True, zotero=fake)
         self.assertEqual(second["existing_sections"], 2)
         self.assertEqual(fake.write_count, writes)
+
+    def test_split_keeps_reviewed_page_labels(self):
+        writer = PdfWriter(clone_from=PdfReader(self.pdf))
+        for index, label in enumerate(["", "i", "7", "8", "9", "10"]):
+            writer.set_page_label(index, index, prefix=label)
+        labelled = self.root / "labelled.pdf"
+        with labelled.open("wb") as stream:
+            writer.write(stream)
+        out = self.root / "chapter.pdf"
+        split_chapter(PdfReader(labelled), {"title": "Second", "start_page": 3, "end_page": 5}, out)
+        self.assertEqual(PdfReader(out).page_labels, ["7", "8", "9"])
+        plain = self.root / "plain.pdf"
+        split_chapter(PdfReader(self.pdf), {"title": "Second", "start_page": 3, "end_page": 5}, plain)
+        self.assertEqual(len(PdfReader(plain).pages), 3)
 
     def test_changed_source_and_overlap_are_rejected(self):
         manifest = self.reviewed_manifest()

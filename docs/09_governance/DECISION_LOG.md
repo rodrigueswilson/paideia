@@ -38,6 +38,7 @@
 | D-035 | Confirmed | Bounded hosted-model comparison (D-028 option b): a Claude Code agent drafts claims for the annotated paragraphs and one chapter of the trial textbook; the drafter changes only by a later decision |
 | D-036 | Confirmed | Zotero trusts Paideia's local writers by default through one standing "Always Allow" grant; per-write D-020 checks still apply |
 | D-037 | Confirmed | Metadata-only Zotero references are written through the Zotero Web API with the owner's key, so no prompt is needed; PDFs stay on the local route |
+| D-038 | Confirmed | `reference_import` accepts a verified OCLC number for book and chapter records that have no DOI or ISBN |
 
 For future decisions record ID, status, date, approver, context, alternatives, evidence, consequence, affected requirements and superseded decision. Do not rewrite history.
 
@@ -97,6 +98,16 @@ For future decisions record ID, status, date, approver, context, alternatives, e
 - Evidence: 5 synthetic tests (identifier requirement, edition-aware duplicates, approval gate, readback, idempotency, changed-record block). A live read-only plan found the existing items `7CHXFHGN` and `T66VCZWP` and wrote nothing. No live Web API write had been made when this was recorded. First live use, the same day: the first apply was rejected with HTTP 428, because key-based creates must carry `version: 0`; nothing was written. After the fix, seven owner-approved framework references were created and read back (9489KYBM, YDN5M24Z, U2PMKI6C, Z4Y5UQDW, 8C3RXVVV, THDZUXL6, GVRZAMRG). A repeat apply reported `already_written` for all seven, and all seven were visible in the desktop library through the local API.
 - Affected requirements: REQ-03/10/13.
 - Superseded decision: Replaces D-036's mechanism for metadata writes. D-036 still applies to local PDF writes, which prompt.
+
+## D-038 — OCLC number as a reference identifier
+
+- Status/date/approver: Confirmed, 2026-12-10, owner (chose "Allow OCLC" when asked how to import Lambert, 1974).
+- Context: The owner asked for Lambert (1974), "Culture and language as factors in learning and education", a chapter in Aboud & Meade (Eds.), *Cultural factors in learning and education* (pp. 91–122). The volume is a 1974 symposium proceedings with no DOI or ISBN; its catalog record is OCLC 2966647. D-037's tool refused any record without a DOI or ISBN.
+- Alternatives considered: Accept a verified OCLC number in the tool; write this one record outside the tool as a logged exception; or have the owner add it by hand.
+- Scope: A `book` or `bookSection` record may carry `OCLC: <digits>` in `extra` as its identifier. The OCLC number is searched during duplicate checks. Because a chapter's OCLC number names the whole volume, a shared OCLC number marks a duplicate only between two `book` records; chapters still need a title and type match. Other D-037 checks (approval, recheck, readback) are unchanged. The number must still be verified against a catalog record and the citing sources before planning.
+- Evidence: One new synthetic test (OCLC validation, chapter versus volume duplicates, approved write and readback); full suite 145 tests passed, 5 skipped. Live use: plan found no duplicate; approved apply created `3W6HNY88` and read it back; a repeat apply reported `already_written`; the item was visible in the desktop library through the local API. Identity was checked against two reference lists in the library (García & Wei 2015; García & Kleifgen) and the Open Library catalog record (OCLC 2966647); ERIC ED096820 is the 1973 symposium-paper version.
+- Affected requirements: REQ-03/13.
+- Superseded decision: None; extends D-037.
 
 ## D-036 — standing Zotero trust for Paideia
 

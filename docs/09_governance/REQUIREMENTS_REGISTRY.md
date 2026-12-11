@@ -65,3 +65,5 @@ D-027 uses those reviewed concept profiles in private study posts and proposed A
 D-028 to D-032 record the owner decisions on the extraction pipeline redesign (`docs/08_development/EXTRACTION_PIPELINE_REDESIGN_PROPOSAL_2026-11-29.md`). D-029 approves phase 2, span-first extraction with independent checks, as implementation evidence for REQ-04/09/13/14; D-028 keeps extraction local (REQ-12). No requirement changes status.
 
 D-036 and D-037 change how Zotero writes are authorized, not what may be written (REQ-03/10/13). D-037 sends owner-approved, metadata-only references through the Zotero Web API with duplicate checks and readback; PDFs stay local under D-020. This is implementation evidence for REQ-03 connectors and REQ-13 provenance gates. No requirement changes status. See `docs/08_development/PAPER_IMPORT_PILOT.md`.
+
+D-038 lets a verified OCLC number identify a book or chapter that has no DOI or ISBN. It widens which references can be imported, not what may be written; duplicate checks, approval and readback still apply (REQ-03/13). No requirement changes status.

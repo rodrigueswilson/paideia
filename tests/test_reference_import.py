@@ -56,6 +56,29 @@ class ReferenceImportTests(unittest.TestCase):
             validate({**BOOK, "DOI": "10.1/x"})
         validate({**BOOK, "ISBN": "", "extra": "DOI: 10.4324/x"})
 
+    def test_oclc_identifier_for_books_and_chapters(self):
+        chapter = {"itemType": "bookSection", "title": "Culture and language as factors in learning and education",
+                   "date": "1974", "bookTitle": "Cultural factors in learning and education",
+                   "extra": "OCLC: 2966647",
+                   "creators": [{"firstName": "Wallace E.", "lastName": "Lambert", "creatorType": "author"}]}
+        validate(chapter)
+        for bad in ({**chapter, "extra": "OCLC: ocm2966647"}, {**ARTICLE, "DOI": "", "extra": "OCLC: 2966647"},
+                    {**chapter, "extra": ""}):
+            with self.assertRaises(ValueError):
+                validate(bad)
+        sibling = {**chapter, "title": "Another chapter in the same volume"}
+        self.assertFalse(is_duplicate(sibling, chapter))  # shared volume OCLC is not a duplicate chapter
+        self.assertTrue(is_duplicate({**chapter, "extra": ""}, chapter))  # same title and type
+        volume = {"itemType": "book", "title": "Cultural factors", "date": "1974", "extra": "OCLC: 2966647",
+                  "creators": [{"lastName": "Aboud", "creatorType": "editor"}]}
+        self.assertTrue(is_duplicate({**volume, "title": "Other title"}, volume))
+        client = FakeWeb()
+        path = self.manifest(client, [chapter])
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["approved"] = True
+        path.write_text(json.dumps(data), encoding="utf-8")
+        self.assertEqual(apply(path, client, commit=True)[0]["status"], "created_verified")
+
     def test_edition_aware_duplicates(self):
         sixth = {"itemType": "book", "title": "The Foundations of Dual Language Instruction",
                  "edition": "6th ed", "ISBN": "978-0-13-292968-4"}

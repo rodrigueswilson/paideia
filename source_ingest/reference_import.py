@@ -89,10 +89,20 @@ def _edition(value):
     return re.sub(r"\D", "", value or "")
 
 
+def _extra(record, label):
+    match = re.search(rf"^{label}:\s*(\S+)", record.get("extra", ""), re.M | re.I)
+    return match.group(1) if match else ""
+
+
 def identifier(record):
-    """DOI (journal article or extra field) or ISBN; one is required."""
-    match = re.search(r"^DOI:\s*(\S+)", record.get("extra", ""), re.M)
-    return _doi(record.get("DOI") or (match.group(1) if match else "")), _isbns(record.get("ISBN"))
+    """DOI (journal article or extra field), ISBN, or OCLC number in extra; one is required.
+
+    OCLC (D-038) is for book or chapter records with no DOI or ISBN, typically
+    older volumes. It is written in ``extra`` as ``OCLC: <digits>``.
+    """
+    oclc = _extra(record, "OCLC")
+    return (_doi(record.get("DOI") or _extra(record, "DOI")), _isbns(record.get("ISBN")),
+            oclc if oclc.isdigit() else "")
 
 
 def validate(record):
@@ -106,9 +116,12 @@ def validate(record):
         raise ValueError("Store a non-article DOI in extra as 'DOI: ...'")
     if "key" in record or "version" in record:
         raise ValueError("Keys are assigned by the planner")
-    doi, isbns = identifier(record)
-    if not doi and not isbns:
-        raise ValueError(f"A verified DOI or ISBN is required: {record['title']}")
+    if _extra(record, "OCLC") and not identifier(record)[2]:
+        raise ValueError("An OCLC number in extra must be digits only")
+    if identifier(record)[2] and record["itemType"] not in ("book", "bookSection"):
+        raise ValueError("OCLC identifies a book; use it only for book or bookSection")
+    if not any(identifier(record)):
+        raise ValueError(f"A verified DOI, ISBN or OCLC number is required: {record['title']}")
     return record
 
 
@@ -116,9 +129,12 @@ def is_duplicate(existing, record):
     """Same identifier, or same title and type without a differing edition."""
     if existing.get("itemType") in SKIP_TYPES:
         return False
-    doi, isbns = identifier(record)
-    old_doi, old_isbns = identifier(existing)
+    doi, isbns, oclc = identifier(record)
+    old_doi, old_isbns, old_oclc = identifier(existing)
     if (doi and doi == old_doi) or (isbns & old_isbns):
+        return True
+    # A chapter's OCLC names its whole volume, so it marks a duplicate only between books.
+    if oclc and oclc == old_oclc and record["itemType"] == existing.get("itemType") == "book":
         return True
     if normalized(existing.get("title", "")) != normalized(record["title"]):
         return False
@@ -129,8 +145,8 @@ def is_duplicate(existing, record):
 
 
 def find_existing(client, record):
-    doi, isbns = identifier(record)
-    queries = [(record["title"], "titleCreatorYear")] + [(q, "everything") for q in [doi, *isbns] if q]
+    doi, isbns, oclc = identifier(record)
+    queries = [(record["title"], "titleCreatorYear")] + [(q, "everything") for q in [doi, *isbns, oclc] if q]
     found = {}
     for q, mode in queries:
         rows = client.request("/users/0/items?" + urlencode({"q": q, "qmode": mode, "limit": 100}))[1]
