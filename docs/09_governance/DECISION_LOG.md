@@ -44,6 +44,7 @@
 | D-043 | Confirmed | OpenAlex stays a D-019 resolver within its free daily allowance; confirm and record its per-call cost before the next live use; no paid plan without the owner |
 | D-044 | Confirmed | Provisional graph-engine threshold: reopen engine evaluation only if a measured SQLite query or required algorithm fails the stated bar; evaluate embedded engines before any server |
 | D-045 | Confirmed | REQ-09 stays as written (Neo4j remains a candidate) and D-005 stays proposed; D-044 governs when the candidate is evaluated |
+| D-046 | Confirmed | Add `causes` (efficient cause) and `for_the_sake_of` (final cause) to the D-042 relation types, as attributed assertions that need an explicit source span |
 
 For future decisions record ID, status, date, approver, context, alternatives, evidence, consequence, affected requirements and superseded decision. Do not rewrite history.
 
@@ -91,6 +92,24 @@ For future decisions record ID, status, date, approver, context, alternatives, e
 - Consequence: Commit and publish only reviewed nonprivate files. Keep local setup notes, credentials, databases and private source/learner material ignored. A public repository does not resolve the open source license decision.
 - Affected requirements: REQ-10/11/18 and governance of all public project files.
 - Superseded decision: None.
+
+## D-046 — causal and final-cause relations
+
+- Status/date/approver: Confirmed, 2026-12-12, owner ("Can we include cause and final cause?").
+- Numbering: Follows D-045 in the same series. Renumber under D-032 if main differs at merge.
+- Context: D-042 has no causal type. `implies` is a logical relation between claims; it cannot say that one thing brings about another, or that something exists or is done for the sake of an end. Both are needed for philosophy sources (REQ-16), including Aristotle's account of causes, and for history and science.
+- Alternatives considered: express causes through `implies` or `associated_with` (loses the meaning); add all four Aristotelian causes now; add efficient and final cause now and leave material and formal cause until a source needs them (chosen).
+- Consequence: Two types are added to D-042.
+  - `causes` (efficient cause). X brings about Y. It is directed from cause to effect, and holds between concepts, events, states or processes.
+  - `for_the_sake_of` (final cause). X exists or is done for the sake of Y, its end or purpose. It is directed from the means or thing to its end. It is displayed as "final cause: Y".
+  - Evidence rule (both types): an aligned source span that states the causal or teleological relation explicitly. Temporal order, correlation or co-mention is not enough; neither is a model's inference.
+  - Every such relation records whose assertion it is (the source and author), so "Aristotle holds that X is for the sake of Y" is never shown as Paideia's own claim. A reviewer rationale is required, as for `contradicts`.
+  - Machine-proposed causal relations stay `candidate` until a `decisions` row exists, as D-042 requires.
+  - Neither type has a CiTO equivalent; both export as Paideia-local types (D-040).
+  - The D-041 fixture gains one `causes` edge, one `for_the_sake_of` edge, and one machine-proposed `causes` edge based only on temporal order, which must be rejected. A pass/fail check asserts that the rejected edge is absent from current-graph queries.
+  - Material and formal cause can be added by a later decision when a source needs them.
+- Affected requirements: REQ-09, REQ-13, REQ-16.
+- Superseded decision: Amends D-042 (adds two types; its other rules are unchanged).
 
 ## D-045 — REQ-09 wording and D-005 status
 
