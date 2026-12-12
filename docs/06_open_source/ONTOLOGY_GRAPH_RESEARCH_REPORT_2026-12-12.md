@@ -230,3 +230,38 @@ Update, 2026-12-12: the owner delegated these six decisions to the agent. They a
 - Whether LinkML's SQL generator can express content-addressed primary keys, CHECK constraints and FTS5 tables (needs the experiment).
 - Whether Cytoscape.js layouts are usable on a phone for argument maps (needs a check at phone width).
 - The 300 ms and 50,000-passage threshold numbers are proposals with no measurement behind them.
+
+## 7. Addendum: internal reuse from the owner's lesson-planning project (LP2)
+
+Added 2026-12-12 at the owner's request, after a read-only review of LP2's design documents. No LP2 code, data or configuration was read or changed. Under REUSE_POLICY, reuse of internal work ranks above every external candidate in this report.
+
+**What LP2 has.** All of it is design; none is implemented.
+- `docs/roadmap/kge-ontology-ground.md` (v0.1, May 2026). A lesson-planning ontology grounded in Heidegger's *Um-zu* (in-order-to) and *Worumwillen* (for-the-sake-of-which), with Plan, Do, Review read as Heideggerian temporality, Porphyry's tree for navigation and a rhizome for alignments.
+- `ADR-009` (accepted 2026-08-30). It defers that design and keeps only an in-order-to relational layer over LP2's existing lesson schema, with deterministic checks first.
+- `LESSON_ONTOLOGY_REFINEMENT.md` (approved 2026-09-07). It splits in-order-to into fifteen typed relations, each with a cardinality and a validation boundary. Edges carry provenance, revision and review status. It also notes that the reference documents do not validate every philosophical attribution in the original design.
+- `kge-tech-selection.md` (draft). It proposes a NetworkX graph persisted as SQLite node and edge tables, with no graph server.
+
+**What this confirms.** LP2 reached D-040 and D-044's position independently: typed, reviewed edges in SQLite and no graph engine until a measured query needs one. Its retreat from Heidegger-as-schema to Heidegger-as-lens supports keeping Paideia's data model neutral and holding philosophical ontologies as attributed content.
+
+**What Paideia lacks and LP2 supplies.** D-042 and D-046 type relations between knowledge items (claims, concepts, works). They do not type relations between study material and learning goals: Objective, LearningObject, criteria and evidence of learning. LP2's refinement defines these for instructional design. The lesson-plan-specific and WIDA-specific relations are excluded. A Paideia adaptation of the rest:
+
+| LP2 relation | Paideia adaptation | Endpoints |
+|---|---|---|
+| `contributes_to` | `contributes_to` | Objective → Pathway or broader Objective |
+| `criterion_for` | `criterion_for` | success criterion → exactly one Objective |
+| `evidence_for` | `evidence_for` | learning event or attempt type → criterion |
+| `provides_opportunity_for` | `practises` | LearningObject (post, card, exercise) → Objective |
+| `rehearses` | `rehearses` | review item (for example an Anki card) → earlier taught Objective |
+| `addresses` | `addresses` | support or explanation → a named difficulty or misconception |
+| `concerns` | `concerns` | finding → element, relation or revision |
+| `responds_to` | `responds_to` | revision → finding or input change |
+
+LP2's lesson about purpose relations applies to D-046. A single "in order to" relation proved too broad to validate, and was split into specific ones. Paideia's `for_the_sake_of` should stay a source-attributed relation between things the sources discuss. It should not become a catch-all link between learning objects and goals; the relations above serve that purpose.
+
+**Labels.**
+- *Experiment candidate:* add one `practises`, one `criterion_for` and one `evidence_for` edge to the D-041 fixture. Add a pass/fail check that a card linked to an Objective can be traced to its criterion and to the claim it teaches.
+- *Research:* whether LP2 and Paideia should share one relation vocabulary file, or keep separate vocabularies with a documented mapping.
+
+Adopting these relations needs an owner decision, because D-042's list can grow only by decision. Nothing here is recorded as one.
+
+**Limits.** The LP2 documents are design records for a classroom setting, and they were not compared with LP2's code. Their relation names fit lesson plans. Paideia's single-learner context may need different cardinalities; for example, a self-study Objective may have no formal criterion.
