@@ -262,6 +262,6 @@ LP2's lesson about purpose relations applies to D-046. A single "in order to" re
 - *Experiment candidate:* add one `practises`, one `criterion_for` and one `evidence_for` edge to the D-041 fixture. Add a pass/fail check that a card linked to an Objective can be traced to its criterion and to the claim it teaches.
 - *Research:* whether LP2 and Paideia should share one relation vocabulary file, or keep separate vocabularies with a documented mapping.
 
-Adopting these relations needs an owner decision, because D-042's list can grow only by decision. Nothing here is recorded as one.
+Update, 2026-12-12: the owner adopted these eight relations as D-047, with authored-design evidence rules and the cardinality change noted below.
 
 **Limits.** The LP2 documents are design records for a classroom setting, and they were not compared with LP2's code. Their relation names fit lesson plans. Paideia's single-learner context may need different cardinalities; for example, a self-study Objective may have no formal criterion.

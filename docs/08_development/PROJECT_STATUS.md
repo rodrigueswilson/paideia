@@ -63,3 +63,5 @@ Zotero reference route, 2026-12-05 to 2026-12-06: Metadata-only references now g
 Ontology and graph research, 2026-12-12: The [research report](../06_open_source/ONTOLOGY_GRAPH_RESEARCH_REPORT_2026-12-12.md) recommends keeping SQLite as the only store, with standard vocabularies as the export layer. The owner delegated its six open decisions to the agent, recorded as D-040 to D-045. A fictional-data experiment is approved as a separate task (D-041) and has not started. No dependency is adopted. Neo4j remains a candidate under REQ-09, and D-005 remains proposed.
 
 Relation types, 2026-12-12: The owner added efficient and final cause (D-046), bringing the relation types to nine. Causal relations need a source span that states them and are attributed to their source.
+
+Learning relations, 2026-12-12: The owner approved eight relations linking objectives, study objects, criteria and evidence (D-047), adapted from the LP2 project's design. Paideia now has seventeen relation types. None is implemented yet; the D-041 experiment will exercise them on fictional data.

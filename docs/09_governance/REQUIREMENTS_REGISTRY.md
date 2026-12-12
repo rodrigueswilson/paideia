@@ -71,3 +71,5 @@ D-036 and D-037 change how Zotero writes are authorized, not what may be written
 D-040 to D-045 follow the [ontology and graph research report](../06_open_source/ONTOLOGY_GRAPH_RESEARCH_REPORT_2026-12-12.md). The owner delegated them to the agent. D-040 sets a standards mapping rule for the future concept, claim and relation tables (REQ-09/13/14). D-041 approves a fictional-data experiment with test-only libraries (REQ-09/10/13). D-042 fixes relation types and their evidence rules (REQ-09/13). D-043 keeps OpenAlex within its free allowance (REQ-03/10). D-044 sets a provisional graph-engine threshold (REQ-09/14/18). D-045 leaves REQ-09 and D-005 unchanged. No requirement changes status.
 
 D-046 (owner) adds `causes` (efficient cause) and `for_the_sake_of` (final cause) to the D-042 relation types, with an explicit-span and attribution rule (REQ-09/13/16). No requirement changes status.
+
+D-047 (owner) adds eight learning relations, adapted from the owner's LP2 project, for Objective, LearningObject and review records (REQ-05/06/08/09). No requirement changes status.

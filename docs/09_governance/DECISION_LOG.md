@@ -45,6 +45,7 @@
 | D-044 | Confirmed | Provisional graph-engine threshold: reopen engine evaluation only if a measured SQLite query or required algorithm fails the stated bar; evaluate embedded engines before any server |
 | D-045 | Confirmed | REQ-09 stays as written (Neo4j remains a candidate) and D-005 stays proposed; D-044 governs when the candidate is evaluated |
 | D-046 | Confirmed | Add `causes` (efficient cause) and `for_the_sake_of` (final cause) to the D-042 relation types, as attributed assertions that need an explicit source span |
+| D-047 | Confirmed | Add eight learning relations adapted from LP2 (contributes_to, criterion_for, evidence_for, practises, rehearses, addresses, concerns, responds_to) for Objective, LearningObject and review records; `for_the_sake_of` stays a source-attributed relation |
 
 For future decisions record ID, status, date, approver, context, alternatives, evidence, consequence, affected requirements and superseded decision. Do not rewrite history.
 
@@ -92,6 +93,33 @@ For future decisions record ID, status, date, approver, context, alternatives, e
 - Consequence: Commit and publish only reviewed nonprivate files. Keep local setup notes, credentials, databases and private source/learner material ignored. A public repository does not resolve the open source license decision.
 - Affected requirements: REQ-10/11/18 and governance of all public project files.
 - Superseded decision: None.
+
+## D-047 — learning relations adapted from LP2
+
+- Status/date/approver: Confirmed, 2026-12-12, owner ("Yes, record D-047").
+- Numbering: Follows D-046 in the same series. Renumber under D-032 if main differs at merge.
+- Context: D-042 and D-046 type relations between knowledge items. Paideia's Objective, Pathway and LearningObject entities had no typed links to each other or to evidence of learning. The owner's lesson-planning project (LP2) has an approved but unimplemented relation vocabulary for instructional design. It replaced a single Heidegger-grounded in-order-to relation that proved too broad to validate. See section 7 of `docs/06_open_source/ONTOLOGY_GRAPH_RESEARCH_REPORT_2026-12-12.md`.
+- Alternatives considered: overload `for_the_sake_of` for learning links; design a new vocabulary; adapt LP2's (chosen, as internal reuse under REUSE_POLICY).
+- Consequence: Eight relation types are added.
+  - `contributes_to`: Objective → Pathway or broader Objective.
+  - `criterion_for`: success criterion → exactly one Objective.
+  - `evidence_for`: learning event or attempt type → criterion.
+  - `practises`: LearningObject (post, card, exercise) → Objective.
+  - `rehearses`: review item → earlier taught Objective.
+  - `addresses`: support or explanation → a named difficulty or misconception.
+  - `concerns`: finding → element, relation or revision.
+  - `responds_to`: revision → finding or input change.
+  - Evidence and review rules:
+    - These are design relations that Paideia authors. They are not claims about what sources say, so they need no source span.
+    - Each records its author (owner, agent or pipeline), its revision and a review state.
+    - Machine-proposed links stay `candidate` until a `decisions` row exists, as in D-042.
+    - A link resolving to a valid ID does not prove pedagogical fit. Fit is judged in review, as LP2's refinement requires.
+  - Cardinality differs from LP2 for a single self-directed learner: a self-study Objective may have no formal criterion. `criterion_for` still targets exactly one Objective.
+  - `for_the_sake_of` (D-046) stays a source-attributed relation and is not used for these links.
+  - The D-041 fixture gains one `practises`, one `criterion_for` and one `evidence_for` edge. A pass/fail check traces a card to its Objective, the Objective's criterion, and the claim the card teaches.
+  - These types are Paideia-local on export (D-040). Whether LP2 and Paideia should share one vocabulary file is left open. No LP2 code or data is used, and LP2 is not changed.
+- Affected requirements: REQ-05, REQ-06, REQ-08, REQ-09 (no status change).
+- Superseded decision: Amends D-042 (adds eight types; its rules for knowledge relations are unchanged).
 
 ## D-046 — causal and final-cause relations
 
