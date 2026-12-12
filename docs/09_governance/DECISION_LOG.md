@@ -38,6 +38,12 @@
 | D-035 | Confirmed | Bounded hosted-model comparison (D-028 option b): a Claude Code agent drafts claims for the annotated paragraphs and one chapter of the trial textbook; the drafter changes only by a later decision |
 | D-036 | Confirmed | Zotero trusts Paideia's local writers by default through one standing "Always Allow" grant; per-write D-020 checks still apply |
 | D-037 | Confirmed | Metadata-only Zotero references are written through the Zotero Web API with the owner's key, so no prompt is needed; PDFs stay on the local route |
+| D-040 | Confirmed | Phase 3–4 concept, claim and relation tables keep Paideia IDs primary and map to SKOS, Web Annotation selectors, PROV-O and CiTO-style relation types for export; no dependency adopted |
+| D-041 | Confirmed | Approve the synthetic ontology/graph experiment as a bounded task: fictional data only, LinkML, RDFLib, pySHACL and pyoxigraph in a test-only environment after REUSE_POLICY checks |
+| D-042 | Confirmed | Relation types are supports, contradicts, qualifies, implies, prerequisite_of, historically_influenced and associated_with, each with a stated evidence rule; machine-proposed relations stay candidates until a decision row exists |
+| D-043 | Confirmed | OpenAlex stays a D-019 resolver within its free daily allowance; confirm and record its per-call cost before the next live use; no paid plan without the owner |
+| D-044 | Confirmed | Provisional graph-engine threshold: reopen engine evaluation only if a measured SQLite query or required algorithm fails the stated bar; evaluate embedded engines before any server |
+| D-045 | Confirmed | REQ-09 stays as written (Neo4j remains a candidate) and D-005 stays proposed; D-044 governs when the candidate is evaluated |
 
 For future decisions record ID, status, date, approver, context, alternatives, evidence, consequence, affected requirements and superseded decision. Do not rewrite history.
 
@@ -84,6 +90,75 @@ For future decisions record ID, status, date, approver, context, alternatives, e
 - Evidence: Owner instruction and pre-publication file review. No repository publication is claimed by this decision record alone.
 - Consequence: Commit and publish only reviewed nonprivate files. Keep local setup notes, credentials, databases and private source/learner material ignored. A public repository does not resolve the open source license decision.
 - Affected requirements: REQ-10/11/18 and governance of all public project files.
+- Superseded decision: None.
+
+## D-045 — REQ-09 wording and D-005 status
+
+- Status/date/approver: Confirmed, 2026-12-12, owner. The owner delegated the choice to the agent ("Make these decisions for me.") after reading the six open decisions in section 5 of `docs/06_open_source/ONTOLOGY_GRAPH_RESEARCH_REPORT_2026-12-12.md`.
+- Numbering: D-038 and D-039 are used by open PR #12, so these start at D-040. Renumber under D-032 if main differs at merge.
+- Context: Report decision 6. REQ-09 (confirmed) names Neo4j as a candidate; D-005 (proposed) says SQLite first, Neo4j later.
+- Alternatives considered: reword REQ-09 to drop Neo4j; mark D-005 confirmed; leave both unchanged.
+- Consequence: Both unchanged. Changing a confirmed requirement is not needed, because "candidate" already permits not choosing Neo4j, and the agent should not rewrite a confirmed requirement on a delegated decision. D-044 now states when the candidate is evaluated. D-005 stays proposed until the D-041 experiment and any D-044 measurement report.
+- Affected requirements: REQ-09, REQ-18 (no status change).
+- Superseded decision: None.
+
+## D-044 — provisional graph-engine threshold
+
+- Status/date/approver: Confirmed, 2026-12-12, owner. The owner delegated the choice to the agent ("Make these decisions for me.") after reading the six open decisions in section 5 of `docs/06_open_source/ONTOLOGY_GRAPH_RESEARCH_REPORT_2026-12-12.md`.
+- Numbering: D-038 and D-039 are used by open PR #12, so these start at D-040. Renumber under D-032 if main differs at merge.
+- Context: Report decision 5 and recommendation R5. `CONCEPT_EVIDENCE_GRAPH_PILOT.md` named the measures (query complexity, three-hop traversal time, update behaviour, operational cost) but no bar.
+- Alternatives considered: no threshold (decide case by case); adopt a graph engine now; a measurable provisional bar (chosen).
+- Consequence: Graph queries are written as SQLite recursive queries. Engine evaluation reopens only if, on the Windows host with a synthetic corpus of at least 50,000 passages, 5,000 concepts and 20,000 relations, an interactive three-hop query or a prerequisite closure takes more than 300 ms (median, warm cache), or a required graph algorithm cannot reasonably be written in SQL. Embedded engines (for example Oxigraph, DuckDB property-graph queries, maintained Kùzu successors) are evaluated before any server. The numbers are provisional: the D-041 experiment measures the real baseline, and the lead may propose new numbers from that measurement for owner approval.
+- Affected requirements: REQ-09, REQ-14, REQ-18 (no status change).
+- Superseded decision: None. Refines how D-005 is tested.
+
+## D-043 — OpenAlex usage under metered pricing
+
+- Status/date/approver: Confirmed, 2026-12-12, owner. The owner delegated the choice to the agent ("Make these decisions for me.") after reading the six open decisions in section 5 of `docs/06_open_source/ONTOLOGY_GRAPH_RESEARCH_REPORT_2026-12-12.md`.
+- Numbering: D-038 and D-039 are used by open PR #12, so these start at D-040. Renumber under D-032 if main differs at merge.
+- Context: Report decision 4. As checked on 2026-12-12, OpenAlex issues an API key per account and meters usage, with $1 of free usage per day; paid plans start at $5,000 a year. The per-call cost was not checked. D-019 uses OpenAlex for read-only metadata lookups.
+- Alternatives considered: stop using OpenAlex; continue without checking; continue within the free allowance after confirming cost (chosen).
+- Consequence: Before the next live D-019 OpenAlex request, the agent reads OpenAlex's current per-call costs and records them in `SCHOLARLY_DISCOVERY_PILOT.md`. Usage stays within the free daily allowance. Any paid plan or prepaid credit needs the owner. If the free allowance cannot cover typical lookups, Crossref and Wikidata are the fallbacks. OpenAlex topics never become Paideia concepts.
+- Affected requirements: REQ-03, REQ-10.
+- Superseded decision: None. Operates within D-019.
+
+## D-042 — relation types and evidence rules
+
+- Status/date/approver: Confirmed, 2026-12-12, owner. The owner delegated the choice to the agent ("Make these decisions for me.") after reading the six open decisions in section 5 of `docs/06_open_source/ONTOLOGY_GRAPH_RESEARCH_REPORT_2026-12-12.md`.
+- Numbering: D-038 and D-039 are used by open PR #12, so these start at D-040. Renumber under D-032 if main differs at merge.
+- Context: Report decision 3. The domain model lists support, contradiction, implication, historical influence, association and prerequisite. The report's proposed list omitted implication and added qualification.
+- Alternatives considered: the report's six types; the domain model's six; the union of both (chosen), so the domain model is not narrowed.
+- Consequence: Relation types and their minimum evidence:
+  - `supports`, `contradicts`, `qualifies`, `implies` (between claims): aligned source spans for both ends. `contradicts` and `qualifies` also need a reviewer rationale naming the point of disagreement or limit.
+  - `historically_influenced` (between concepts, works or people): an aligned source span that states the influence; inference from dates alone is not enough.
+  - `prerequisite_of` (between concepts or objectives): either an aligned source span or a recorded pedagogical rationale labelled as inference, never presented as a source statement.
+  - `associated_with`: may come from an Obsidian link, a co-mention or a topic assignment without spans; it is never shown as support.
+  Every relation has a review state. A machine-proposed relation stays `candidate` until a `decisions` row records a reviewer's acceptance of its exact revision. Types map to CiTO terms on export where they fit (D-040); the list can grow only by a later decision.
+- Affected requirements: REQ-09, REQ-13.
+- Superseded decision: None.
+
+## D-041 — synthetic ontology/graph experiment
+
+- Status/date/approver: Confirmed, 2026-12-12, owner. The owner delegated the choice to the agent ("Make these decisions for me.") after reading the six open decisions in section 5 of `docs/06_open_source/ONTOLOGY_GRAPH_RESEARCH_REPORT_2026-12-12.md`.
+- Numbering: D-038 and D-039 are used by open PR #12, so these start at D-040. Renumber under D-032 if main differs at merge.
+- Context: Report decision 2 and section 4.
+- Alternatives considered: no experiment, deciding from documentation only; the experiment on real sources; the experiment on fictional data (chosen).
+- Consequence: A bounded task may build the section 4 experiment:
+  - Data: fictional fixture only. No Zotero, Anki, Obsidian or real PDFs, and no external network calls.
+  - Dependencies: LinkML, RDFLib, pySHACL and pyoxigraph may be installed in a test-only environment, not in `requirements.txt`, after each passes a REUSE_POLICY check (exact version, licence, dependencies, security, maintenance) recorded in the component registry.
+  - Acceptance: the nine pass/fail checks in report section 4, plus the D-044 measurement.
+  - Not approved by this decision: adoption of any of the four libraries in product code; extraction phases 3 and 4 (D-029); any change to existing stores.
+- Affected requirements: REQ-09, REQ-10, REQ-13 (implementation evidence only).
+- Superseded decision: None.
+
+## D-040 — standards mapping rule for concept, claim and relation tables
+
+- Status/date/approver: Confirmed, 2026-12-12, owner. The owner delegated the choice to the agent ("Make these decisions for me.") after reading the six open decisions in section 5 of `docs/06_open_source/ONTOLOGY_GRAPH_RESEARCH_REPORT_2026-12-12.md`.
+- Numbering: D-038 and D-039 are used by open PR #12, so these start at D-040. Renumber under D-032 if main differs at merge.
+- Context: Report decision 1 and recommendation R1. Phases 3–4 of the extraction redesign propose `concepts`, `concept_aliases`, `claims`, `claim_revisions` and `decisions`; no relation table is designed yet.
+- Alternatives considered: no rule (design ad hoc); an RDF store as the primary store; SQLite with a standards mapping (chosen).
+- Consequence: When those tables are designed, Paideia's own IDs stay primary and each table documents its export mapping: concepts and aliases to SKOS (at most one preferred label per language; `exactMatch` only for verified external IDs, with rejected matches kept), passage evidence to Web Annotation selectors (document hash, page, exact quote and offsets, extraction version), runs, revisions and review decisions to PROV-O, and relation types to CiTO where they fit. Any RDF or graph store is a disposable projection, never edited directly. No dependency is adopted, and phases 3 and 4 still need their own approval under D-029.
+- Affected requirements: REQ-09, REQ-13, REQ-14.
 - Superseded decision: None.
 
 ## D-037 — Zotero Web API for metadata-only references

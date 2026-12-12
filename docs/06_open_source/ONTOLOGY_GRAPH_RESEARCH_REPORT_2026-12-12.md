@@ -1,6 +1,6 @@
 # Ontology and knowledge-graph reuse — research report
 
-Status: Phase 0 research, 2026-12-12. Answers revision 2 of `ONTOLOGY_GRAPH_RESEARCH_BRIEF.md`. Task T-ee19871e; audit F-ARCH-03d2f4cf. **Nothing here is approved.** Each recommendation is labelled *research*, *experiment candidate* or *adoption proposal*. Owner decisions are listed in section 5.
+Status: Phase 0 research, 2026-12-12. Answers revision 2 of `ONTOLOGY_GRAPH_RESEARCH_BRIEF.md`. Task T-ee19871e; audit F-ARCH-03d2f4cf. **The report itself approves nothing;** the decisions taken on it are D-040 to D-045. Each recommendation is labelled *research*, *experiment candidate* or *adoption proposal*. Owner decisions are listed in section 5.
 
 Independence note: the same session revised the brief and wrote this report, so the report is not independent of the brief. It was written with repository access. Upstream facts were gathered on 2026-12-12 by three research subagents from fetched primary pages (specifications, GitHub repository and release data, PyPI, npm, Hugging Face and official documentation). They were not re-fetched for this report. Where the subagents could not confirm a point, it is marked **unverified**. No code was run, no dependency was installed and no source content was sent anywhere.
 
@@ -206,6 +206,8 @@ Each source is a two-page synthetic PDF with two Docling extraction versions. Th
 - **English-only sentence splitting** limits the German pilot's evidence anchoring.
 
 **Owner decisions needed before implementation**
+
+Update, 2026-12-12: the owner delegated these six decisions to the agent. They are recorded as D-040 to D-045 in the decision log. D-042 adopts the union of the list below and the domain model's types, so `implies` is included. D-045 leaves REQ-09 unchanged. The list below is the original proposal.
 1. Accept R1 as a design rule for the phase 3–4 tables, or ask for alternatives.
 2. Approve (or not) the synthetic experiment in section 4 as a separate task, including adding LinkML, RDFLib, pySHACL and pyoxigraph to a **test-only** environment after REUSE_POLICY checks.
 3. Approve the relation-type list and the evidence each type needs. A proposed start: supports, contradicts, qualifies, prerequisite_of, historically_influenced, associated_with.
