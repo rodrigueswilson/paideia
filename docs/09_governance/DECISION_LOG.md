@@ -96,6 +96,38 @@ For future decisions record ID, status, date, approver, context, alternatives, e
 - Affected requirements: REQ-10/11/18 and governance of all public project files.
 - Superseded decision: None.
 
+## D-059 — local embedding and reranking models
+
+- Status/date/approver: Confirmed, 2026-12-13, owner ("Ok proceed with the local models"), after asking whether local models are good enough.
+- Numbering: Follows D-058. Renumber under D-032 if main differs at merge.
+- Context: Design decision D2 in `RETRIEVAL_KG_DESIGN_2026-12-13.md`. Embedding every chunk is an automated pipeline stage, so D-017 and D-028 keep it local unless the owner decides otherwise.
+- Alternatives considered: hosted embeddings for all sources (needs a change to D-017/D-028); a bounded hosted comparison like D-035; local models (chosen).
+- Consequence:
+  - R2 uses local open-weight models only. The candidates are Qwen3-Embedding-0.6B, BAAI/bge-m3 and BAAI/bge-reranker-v2-m3; Qwen3-Embedding-4B and Qwen3-Reranker are optional.
+  - Their weights may be downloaded from Hugging Face. Each passes a REUSE_POLICY check (exact revision, licence, size, source) recorded in the component registry before use.
+  - Models are loaded offline after download and are recorded by repository and revision hash.
+  - They run through the already installed `transformers` and `torch`. Adding sentence-transformers (design decision D1) is not needed and not decided here.
+  - No source text leaves the machine. The choice between candidates is made on the R1 query set's tuning split and confirmed once on held-out.
+  - R2 is approved together with this decision.
+- Affected requirements: REQ-10, REQ-13, REQ-14 (implementation evidence only).
+- Superseded decision: None. Operates within D-017 and D-028.
+
+## D-058 — retrieval phases R0 and R1
+
+- Status/date/approver: Confirmed, 2026-12-13, owner ("Approve R0–R1").
+- Numbering: D-048 to D-057 are used by open PRs #14 and #15, so this is D-058. Renumber under D-032 if main differs at merge.
+- Context: `docs/08_development/RETRIEVAL_KG_DESIGN_2026-12-13.md` proposes phases R0 to R5. The 42 interference papers are not in a corpus store, reference lists and table fragments pollute keyword search, and three phonology papers carry IPA as Private Use glyphs.
+- Alternatives considered: approve R0–R5 together; approve R0–R1 only (chosen); defer until after the interference synthesis.
+- Consequence: Bounded implementation of R0 and R1 is approved:
+  - zones, language tags, source metadata and table rows;
+  - a reviewed remap for symbol-font IPA, applied only to search text, with `nodes.text` kept verbatim;
+  - structure-aware chunks from Docling's installed `HybridChunker`, with exact locators;
+  - FTS5 over chunks and table rows;
+  - a frozen retrieval query set with private judgments.
+  Work goes into a new corpus store under Git-ignored `data/`, built from the ingest store's saved exports, which are opened read-only. Existing stores are not changed, and opening an existing store with `corpus.store.connect` behaves as before. No new dependency, model download or external processing is authorized. R2 needs owner decisions D1 and D2 of the design. R3 and R4 remain phase 3 work under D-029. Any change to `corpus/` or `source_ingest/` behaviour is announced to the LP2 interference study session before merging.
+- Affected requirements: REQ-04, REQ-13, REQ-14 (implementation evidence only).
+- Superseded decision: None.
+
 ## D-047 — learning relations adapted from LP2
 
 - Status/date/approver: Confirmed, 2026-12-12, owner ("Yes, record D-047").
