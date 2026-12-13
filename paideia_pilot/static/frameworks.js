@@ -20,7 +20,9 @@ function citationItem(cite) {
     [cite.authors.length === 1 ? "Author" : "Authors", authorList.format(cite.authors), "citation-authors"],
     ["Publication year", String(cite.year)],
     ["Title", cite.title],
-    [multiplePages ? "Pages" : "Page", `original PDF ${multiplePages ? "pp." : "p."} ${cite.pages.join(", ")}`],
+    [multiplePages ? "Pages" : "Page", cite.book_pages
+      ? `chapter PDF ${multiplePages ? "pp." : "p."} ${cite.chapter_pages.join(", ")}; book PDF ${multiplePages ? "pp." : "p."} ${cite.book_pages.join(", ")} (printed ${multiplePages ? "pp." : "p."} ${cite.printed_pages.join(", ")})`
+      : `original PDF ${multiplePages ? "pp." : "p."} ${cite.pages.join(", ")}`],
   ];
   for (const [label, value, className] of fields) {
     details.append(element("dt", label, "citation-label"), element("dd", value, className));

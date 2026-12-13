@@ -287,7 +287,15 @@ def apply(path: Path, commit=False, zotero=None):
     if manifest.get("approved") is not True:
         raise ValueError("Manifest must be reviewed and approved before --commit")
     if not manifest.get("editors"):
-        raise ValueError("Book editors must be reviewed in the manifest")
+        if manifest.get("authored_book") is not True:
+            raise ValueError("Book editors must be reviewed, or authored_book must be true")
+        book_authors = {(c.get("firstName", ""), c.get("lastName", ""))
+                        for c in book["data"].get("creators", []) if c.get("creatorType") == "author"}
+        if not book_authors or any(
+            {(c.get("firstName", ""), c.get("lastName", "")) for c in chapter["authors"]} != book_authors
+            for chapter in chapters
+        ):
+            raise ValueError("Authored chapter creators must match the book authors")
     editor_creators = creators(manifest["editors"], "editor")
     for chapter in chapters:
         creators(chapter["authors"], "author")

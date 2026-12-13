@@ -61,3 +61,5 @@ D-025 exposes approved, current posts and original page citations in the local r
 D-026 uses current reviewed claim IDs to connect concepts, supporting PDF pages, approved posts and Anki card records in a browsable private graph (REQ-04/05/06/09/13). See `docs/08_development/FRAMEWORKS_KNOWLEDGE_GRAPH.md`.
 
 D-027 uses those reviewed concept profiles in private study posts and proposed Anki edits, with page citations and distinct labels for sourced examples, illustrative examples, and bilingual classroom suggestions (REQ-04/05/06/13).
+
+D-057 adds a bounded local pilot for exact source claim revisions, concept reconciliation, and separate source, graph, reader, and Anki readiness (REQ-04/05/06/09/11/13). It preserves the D-022 approval gate and the D-023/D-024 editorial gates. See `docs/08_development/SOURCE_CLAIM_WORKFLOW.md`.

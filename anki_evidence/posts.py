@@ -15,11 +15,12 @@ from .workbench import ReviewStore, now, read_only
 
 
 class PostQueue:
-    def __init__(self, path, evidence, *, readonly=False, topics=None):
+    def __init__(self, path, evidence, *, readonly=False, topics=None, registry=None):
         self.path = Path(path)
         self.evidence = evidence
         self.readonly = readonly
         self.topics = topics
+        self.registry = registry
         if readonly:
             with closing(self.connect()) as db:
                 db.execute("SELECT 1 FROM posts LEFT JOIN editorial_decisions USING(revision) LIMIT 1")
@@ -48,10 +49,14 @@ class PostQueue:
 
     def material(self, claim_ids, originals=None):
         result = []
+        source_claims = self.registry.active() if self.registry else {}
         store = self.evidence.store
         with closing(store.connect()) as db:
             db.execute("BEGIN")
             for claim_id in dict.fromkeys(claim_ids):
+                if claim_id in source_claims:
+                    result.append(self.registry.material(source_claims[claim_id], originals))
+                    continue
                 claim = db.execute("""
                     SELECT a.statement,a.kind,a.card_fingerprint,a.status FROM claims a
                     JOIN cards c ON c.note_id=a.note_id
@@ -194,20 +199,31 @@ class PostQueue:
         if outcome == "approved":
             return self.verify_feed(revision)
 
-    def feed(self):
-        ready = []
+    def feed(self, *, diagnostics=None, source_review=None):
+        ready, stale_source_posts = [], []
         for item in self.list_items():
             if item["status"] != "approved":
                 continue
             revision = item["revision"]
             try:
                 payload, _, _, _ = self.get(revision)
+            except (ValueError, OSError) as exc:
+                if diagnostics is not None:
+                    diagnostics[revision] = str(exc)
+                continue
+            try:
                 self.check_current(payload)
-            except (ValueError, OSError):
+            except (ValueError, OSError) as exc:
+                if diagnostics is not None:
+                    diagnostics[revision] = str(exc)
+                if any("claim_revision" in claim for claim in payload["claims"]):
+                    stale_source_posts.append(payload)
+                    if source_review is not None:
+                        source_review[revision] = (payload, str(exc))
                 continue
             ready.append({"revision": revision, **payload})
         superseded = set()
-        for post in ready:
+        for post in ready + stale_source_posts:
             parent = post.get("supersedes")
             while parent and parent not in superseded:
                 superseded.add(parent)
@@ -227,12 +243,18 @@ class PostQueue:
                 "citations": sum(len(claim["citations"]) for claim in payload["claims"])}
 
 
-def markdown(payload, revision, status):
+def markdown(payload, revision, status, citation_pages=None):
     def literal(text):
         return re.sub(r"([\\`*_{}\[\]<>#|])", r"\\\1", " ".join(text.split()))
 
     def sources(citations):
-        return "; ".join(f"*{literal(cite['title'])}*, original PDF p. {cite['pdf_page']} "
+        def page_label(cite):
+            mapped = citation_pages(cite["zotero_item_key"], cite["document_sha256"], cite["pdf_page"]) if citation_pages else None
+            if mapped:
+                return (f"chapter PDF p. {mapped['chapter_pdf_page']}; book PDF p. "
+                        f"{mapped['book_pdf_page']} (printed p. {mapped['printed_page']})")
+            return f"original PDF p. {cite['pdf_page']}"
+        return "; ".join(f"*{literal(cite['title'])}*, {page_label(cite)} "
                          f"(Zotero {literal(cite['zotero_item_key'])})" for cite in citations)
 
     lines = [f"# {literal(payload['title'])}", "",
@@ -264,6 +286,7 @@ def main():
     parser.add_argument("--source-db", required=True, type=Path)
     parser.add_argument("--manifest", required=True, action="append", type=Path)
     parser.add_argument("--graph-topics", type=Path)
+    parser.add_argument("--source-claims", type=Path)
     commands = parser.add_subparsers(dest="command", required=True)
     submit = commands.add_parser("enqueue")
     for option in ("title", "objective", "prompt"):
@@ -291,13 +314,16 @@ def main():
         parser.error("Use a separate database for the editorial queue")
     try:
         topics = load_topics(args.graph_topics) if args.graph_topics else None
-        queue = PostQueue(args.db, ReviewQueue(ReviewStore(args.review_db), args.source_db, args.manifest), topics=topics)
+        from .source_claims import Registry
+        evidence = ReviewQueue(ReviewStore(args.review_db), args.source_db, args.manifest)
+        registry = Registry(args.source_claims, evidence) if args.source_claims else None
+        queue = PostQueue(args.db, evidence, topics=topics, registry=registry)
         if args.command == "enqueue":
             output = {"revision": queue.enqueue(args.title, args.objective, args.prompt, args.claim,
                                                 concepts=args.concept, supersedes=args.supersedes)}
         elif args.command == "show":
             payload, status, *_ = queue.get(args.revision)
-            text = markdown(payload, args.revision, status)
+            text = markdown(payload, args.revision, status, queue.evidence.citation_pages)
             if args.output:
                 with args.output.open("x", encoding="utf-8") as file:
                     file.write(text)

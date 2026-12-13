@@ -92,10 +92,16 @@ def write_packet(queue, revision, output):
             claims = "".join(f'<li value="{index}">{escape(text)}</li>' for index, text in group["claims"].items())
             concept_text = "".join(f"<li><strong>{escape(label)}</strong><br>{escape(text)}</li>"
                                    for label, text in group["concept_text"].items())
+            mappings = [queue.evidence.citation_pages(item, document, page) for item in group["items"]]
+            if len({tuple(sorted(mapping.items())) if mapping else None for mapping in mappings}) != 1:
+                raise ValueError("Conflicting chapter page mappings in editorial packet")
+            mapped = mappings[0]
+            page_label = (f"Chapter PDF page {page}; book PDF page {mapped['book_pdf_page']} "
+                          f"(printed page {mapped['printed_page']})") if mapped else f"Original PDF page {page}"
             sections.append(
-                f'<section class="page" aria-label="Original PDF page {page}">'
-                f"<figure><figcaption>{title} · Original PDF page {page}</figcaption>"
-                f'<img src="data:image/png;base64,{image}" alt="{title}, original PDF page {page}"></figure>'
+                f'<section class="page" aria-label="{page_label}">'
+                f"<figure><figcaption>{title} · {page_label}</figcaption>"
+                f'<img src="data:image/png;base64,{image}" alt="{title}, {page_label}"></figure>'
                 f"<aside><h3>Material linked to this page</h3>"
                 + (f"<ol>{claims}</ol>" if claims else "")
                 + (f"<ul>{concept_text}</ul>" if concept_text else "")

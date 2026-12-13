@@ -19,8 +19,59 @@ python -m book_chapters apply data/book-chapters/<book>/manifest.json --commit
 
 The first command is read-only and reports proposed new/reused Book Sections. The second splits selected chapters locally, asks Zotero for local API write authorization, creates missing Book Section references with nested PDF attachments, links chapters and book reciprocally, and reads them back. Re-running the same manifest reuses matching Zotero sections and attachments. If an existing same-title section is ambiguous, linked to a different book, or contains a different PDF, the tool stops for manual review. It never silently replaces an attachment or deletes a Zotero item. Book title, year, publisher, place, ISBN, language and collection come from the existing Zotero book item. The manifest must be stored privately because it contains the local PDF path and, after application, Zotero item keys.
 
-The tool does not infer chapter authors or edit the parent book's bibliographic fields. A reviewer must reconcile edition/year and author-name discrepancies. It uses `pypdf` bookmarks, not Docling, for planning and splitting; Docling chapter-by-chapter extraction into Paideia remains a separate proposed pipeline subject to D-013's real-source policy gate. Tables and figures remain embedded in the corresponding PDF chapter pages; no standalone table or image records are created here.
+The tool does not infer chapter authors or edit the parent book's bibliographic fields. A reviewer must reconcile edition/year and author-name discrepancies. It uses `pypdf` bookmarks, not Docling, for planning and splitting. Docling chapter extraction follows the separate D-017 local-only intake gate. Tables and figures remain embedded in the corresponding PDF chapter pages; no standalone table or image records are created here.
+
+## Chapter study checks
+
+After a chapter's local-only intake is approved, `book_chapters.workflow bibliography-candidates` can propose missing author/year rows from the reviewed parent and chapter manifests. Its output is **pending** metadata; inspect it before explicitly merging entries into the private bibliography. It does not alter Zotero, the bibliography or an approved post revision.
+
+```powershell
+python -m book_chapters.workflow bibliography-candidates --book-manifest $bookManifest --chapter-manifest $chapterIntake --bibliography $privateBibliography --out $privateCandidateFile
+```
+
+After source-page review, claim linking, editorial approval and copy rehearsal, run the read-only readiness check before moving to the next chapter. It compares split pages with the parent, checks page mapping and extraction identity, current claim support and concept links, feed eligibility, and the intact chapter-scoped rehearsal. A verified no-new-content disposition instead needs an explicit rationale and currently supported prior claim IDs. The check verifies recorded artifacts; it does not replace human judgment about claim meaning or classroom use.
+
+```powershell
+python -m book_chapters.workflow check --book-manifest $bookManifest --ledger $privateLedger --chapter $chapterNumber --config $privateAppConfig
+```
+
+Reader and graph citations for a mapped Book Section show the chapter attachment PDF page, whole-book PDF page and printed page. Review consumers use the exact local page index when present. Older intakes use their reviewed manifest mapping until indexed. Approved post payloads keep their exact revision hashes.
+
+## Review printed folios before intake
+
+PDF positions, PDF navigation labels, and the folios visible on a page are separate. Paideia keeps the physical page coordinates and checks folios independently. This supports Roman numerals, prefixes, restarts and deliberately unprinted pages. [PDF Association page-label overview](https://pdfa.org/pdf-ux-page-labels/) · [Acrobat page-label guidance](https://helpx.adobe.com/uk/acrobat/desktop/edit-documents/organize-pages/renumber-pages.html?screen=classic)
+
+```powershell
+python -m source_ingest plan-folios $sourcePdf --out $privateFolioPlan
+python -m source_ingest ingest $chapterIntake --book-manifest $bookManifest --folio-plan $privateFolioPlan --db $sourceDb --commit
+python -m source_ingest label-pdf-copy $sourcePdf --folio-plan $privateFolioPlan --out $privateReviewPdf
+```
+
+The first command reports possible margin folios and the embedded navigation label for each physical page. Review the visible folio and set each row to `verified` with its exact `printed_page_label`, or `unprinted` with a null label. Ambiguous candidates, image-only pages, and rotated pages may need visual review. The plan is bound to the source hash and every page position. Margin hints are proposed using the text layer. [pypdf position and extraction limitations](https://pypdf.readthedocs.io/en/latest/user/extract-text.html)
+
+For standalone PDFs, omit `--book-manifest` and supply the attachment plan. For a split chapter, use a chapter plan, the reviewed parent plan with `--book-manifest`, or agreeing plans on both. `index-book-pages` also accepts `--folio-plan` for approved, previously ingested chapters. Reviewed folios take precedence in queries while the original metadata and source hash remain available. Use `label-pdf-copy` only when viewer navigation labels are useful. It creates a separately verified local copy from the same plan. [pypdf 6.7.0 writer documentation](https://pypdf.readthedocs.io/en/6.7.0/modules/PdfWriter.html)
+
+## Index chapter page labels at intake
+
+Pass the approved parent manifest to intake for a Book Section. The index records a row for every attachment page, even a blank page. It stores the chapter PDF position, whole-book PDF position, exact PDF page label, label provenance, and page-bounded PDF text. Text from this index is separate from the Docling elements and their extraction IDs. The index checks split content and text against the hash-checked parent before storing the mapping.
+
+```powershell
+python -m source_ingest ingest $chapterIntake --book-manifest $bookManifest --db $sourceDb --commit
+python -m source_ingest index-book-pages --db $sourceDb --book-manifest $bookManifest --intake $chapterIntakes
+python -m source_ingest index-book-pages --db $sourceDb --book-manifest $bookManifest --intake $chapterIntakes --commit
+```
+
+Omit `--commit` to preview the backfill. Backfill checks the existing chapter attachment linkage and completed extraction without rerunning Docling. For PDFs without explicit page labels, the index distinguishes a legacy reviewed offset from an unavailable label. PDF metadata can itself differ from the printed folio, so an ambiguous label still needs source review.
+
+Query by whole-book PDF ordinal. A range can cross chapter splits. The command displays coordinates, and `--out` can write a private JSON file with each page's text. Add `--topic` to write short passage-review input without joining text across a page break.
+
+```powershell
+python -m source_ingest book-pages --db $sourceDb --library $libraryId --book $bookKey --parent-sha256 $parentHash --first 354 --last 356
+python -m source_ingest book-pages --db $sourceDb --library $libraryId --book $bookKey --parent-sha256 $parentHash --first 354 --last 356 --topic "Oral narrative and literacy" --out $privateReviewInput
+```
 
 ## Validation and limits
 
-Synthetic tests cover nested bookmarks, chapter/page selection, overlap and source-change rejection, duplicate-free repeat application, and recovery from an interrupted attachment upload. Read-only checks on the two owner-identified book PDFs yielded 16 and 14 tentative chapters respectively. Those counts do not validate titles, printed page ranges or citation metadata. The command has not been used to write a second real book. Scans without bookmarks, encrypted files, large files over 200 MB, and malformed PDFs need separate handling. Local Zotero API writes follow [authorization](https://www.zotero.org/support/dev/web_api/v3/local_api), [item write](https://www.zotero.org/support/dev/web_api/v3/write_requests), and [attachment upload](https://www.zotero.org/support/dev/web_api/v3/file_upload) protocols.
+For an authored monograph with no editors, set `authored_book` to `true` and leave `editors` empty. The tool then requires every chapter's author names to match the parent book authors. Do not list the author as an editor merely to satisfy a manifest check.
+
+Synthetic tests cover nested bookmarks, chapter/page selection, overlap and source-change rejection, duplicate-free repeat application, and recovery from an interrupted attachment upload. Read-only checks on two earlier owner-identified book PDFs yielded 16 and 14 tentative chapters respectively. The owner-selected fifth edition of Lessow-Hurley's authored book was subsequently page-checked and split into 12 Book Sections. A repeat dry run found all 12 sections and attachments, with zero proposed duplicates; the parent PDF hash was unchanged. Scans without bookmarks, encrypted files, large files over 200 MB, and malformed PDFs need separate handling. Local Zotero API writes follow [authorization](https://www.zotero.org/support/dev/web_api/v3/local_api), [item write](https://www.zotero.org/support/dev/web_api/v3/write_requests), and [attachment upload](https://www.zotero.org/support/dev/web_api/v3/file_upload) protocols.

@@ -28,8 +28,20 @@
 | D-025 | Confirmed | Connect the approved private feed to a local reading and recall view in Paideia |
 | D-026 | Confirmed | Build a browsable private Frameworks graph around reviewed claim IDs |
 | D-027 | Confirmed | Use reviewed Frameworks concept profiles in private posts and proposed Anki edits |
+| D-057 | Confirmed | Pilot source-first claim revisions in the private Frameworks graph and reader, with an independently scoped Anki handoff |
 
 For future decisions record ID, status, date, approver, context, alternatives, evidence, consequence, affected requirements and superseded decision. Do not rewrite history.
+
+Renumbering note, 2026-12-13: D-057 was first recorded on 2026-11-29 as D-028 in an uncommitted worktree. Main had meanwhile assigned D-028 to another decision and D-048 to D-056 are taken by the existing-content feed branch, so this entry and every reference to it were renumbered. Content and approval status are unchanged.
+
+## D-057 — source-first Frameworks claim pilot
+
+- Status/date/approver: Confirmed, 2026-11-27, owner.
+- Context: Chapter 4 review identified verified claims without a corresponding card, an equivalent fast-mapping claim, and a definition that crosses a page boundary. Two separate Anki proposals also need independent handoffs.
+- Decision: Keep exact reviewed claim revisions in a local registry. Require explicit concept and claim reconciliation, retain revision history, and check source, graph, reader, and Anki readiness independently. Use Chapter 4 as the first admission group.
+- Alternatives considered: Card-first claim admission and a new graph database. The existing local registry and graph projection cover the pilot needs.
+- Consequence: Source-supported claims can appear in the private graph and become eligible for D-023/D-024 editorial review without an Anki note. D-022 continues to govern each exact live batch. See [source claim workflow](../08_development/SOURCE_CLAIM_WORKFLOW.md).
+- Affected requirements: REQ-04, REQ-05, REQ-06, REQ-09, REQ-11, REQ-13. Superseded decisions: none.
 
 ## D-011 — technical pilot boundary
 - Status/date/approver: Confirmed, 2026-11-25, owner.

@@ -12,6 +12,7 @@ from shutil import copyfileobj
 from urllib.parse import parse_qs, urlsplit
 
 from .workbench import ReviewStore, file_sha256, read_only
+from source_ingest.page_map import cite_coordinates, stored_coordinates
 
 
 class ReviewQueue:
@@ -20,12 +21,41 @@ class ReviewQueue:
         self.source_db = source_db
         self.claim_scope = claim_scope
         self.attachments = {}
+        self.book_pages = {}
+        self.book_index = {}
         for manifest in manifests:
             sources = json.loads(manifest.read_text(encoding="utf-8-sig"))["sources"]
             for source in sources:
                 key = (source["zotero_library_id"], source["zotero_item_key"],
                        source["zotero_attachment_key"], source["source_sha256"])
                 self.attachments[key] = Path(source["source_pdf"])
+                if source.get("original_book_item_key"):
+                    start = source.get("original_pdf_start")
+                    printed = source.get("printed_page_start")
+                    if (type(start) is not int or start < 1 or
+                            (printed is not None and (type(printed) is not int or printed < 1))):
+                        raise ValueError("Book chapter manifest needs checked page starts")
+                    identity = source["zotero_item_key"], source["source_sha256"]
+                    mapping = (start, printed)
+                    if identity in self.book_pages and self.book_pages[identity] != mapping:
+                        raise ValueError("Conflicting book chapter page mappings")
+                    self.book_pages[identity] = mapping
+                    self.book_index[identity] = key[0]
+        if self.book_index:
+            with closing(read_only(self.source_db)) as db:
+                self.book_index = {identity: stored_coordinates(db, library, *identity)
+                                   for identity, library in self.book_index.items()}
+
+    def citation_pages(self, item, document, local_page):
+        """Map a checked chapter attachment page to the original book PDF."""
+        mapping = self.book_pages.get((item, document))
+        if mapping is None:
+            return None
+        if type(local_page) is not int or local_page < 1:
+            raise ValueError("Citation needs a positive PDF page")
+        start, printed = mapping
+        return cite_coordinates({"indexed_pages": self.book_index[(item, document)],
+                                 "original_pdf_start": start, "printed_page_start": printed}, local_page)
 
     def pending(self):
         with closing(self.store.connect()) as db:
