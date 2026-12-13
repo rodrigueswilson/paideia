@@ -59,7 +59,7 @@ CREATE VIRTUAL TABLE IF NOT EXISTS unit_fts USING fts5(
 """
 
 ZONES_STAGE, ZONES_VERSION = "zones", "4"
-UNITS_STAGE, UNITS_VERSION = "units", "1"
+UNITS_STAGE, UNITS_VERSION = "units", "2"
 REFERENCES = re.compile(r"^\s*(?:[\dIVX]+\.?\s*)?(references?|bibliography|works cited|literature cited|"
                         r"refer[eê]ncias(?: bibliogr[aá]ficas)?|bibliografia|referencias)\s*:?\s*$", re.I)
 APPENDIX = re.compile(r"^\s*(?:[\dIVX]+\.?\s*)?(appendix|appendices|anexos?|ap[eê]ndices?|supplementary)\b", re.I)
@@ -69,7 +69,9 @@ PT_WORDS = frozenset("de que não uma para com os das dos em é da do como mais 
 EN_WORDS = frozenset("the of and to is that in for with are this was were by on as be which from".split())
 ZONE_PARAMS = {"references": REFERENCES.pattern, "index": INDEX.pattern, "trailing_citations": 5, "appendix": APPENDIX.pattern, "front": FRONT.pattern,
                "lang_min_words": 8}
-UNIT_PARAMS = {"chunker": "docling_core.HybridChunker", "max_tokens": 380, "merge_peers": True,
+ORPHAN_LABELS = {"text", "section_header", "title", "list_item", "code", "paragraph", "footnote", "caption"}
+ORPHAN_ORDINAL = 1_000_000
+UNIT_PARAMS = {"orphan_min_chars": 40, "chunker": "docling_core.HybridChunker", "max_tokens": 380, "merge_peers": True,
                "token_estimate": "words*1.33", "table_rows": True}
 DEFAULT_ZONES = ("front", "body", "appendix")
 
@@ -260,8 +262,8 @@ def run_units(load_document, remap: dict | None = None):
     def run(db, extraction_id, params):
         ensure_schema(db)
         document = load_document(db, extraction_id)
-        nodes = db.execute("""SELECT n.node_id, n.docling_ref, n.text, n.heading_path, n.page_first,
-                                     z.zone, z.lang FROM nodes n LEFT JOIN node_zones z USING(node_id)
+        nodes = db.execute("""SELECT n.node_id, n.docling_ref, n.label, n.text, n.heading_path, n.page_first,
+                                     n.ordinal, z.zone, z.lang FROM nodes n LEFT JOIN node_zones z USING(node_id)
                               WHERE n.extraction_id=?""", (extraction_id,)).fetchall()
         node_by_ref = {node["docling_ref"]: node for node in nodes}
         key = db.execute("""SELECT d.zotero_item_key FROM extractions e JOIN documents d USING(document_id)
@@ -270,10 +272,13 @@ def run_units(load_document, remap: dict | None = None):
         remap_sha = ipa_remap.digest(table)
         old = [row[0] for row in db.execute("SELECT unit_id FROM units WHERE extraction_id=?", (extraction_id,))]
         db.executemany("DELETE FROM unit_repairs WHERE unit_id=?", [(u,) for u in old])
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='embeddings'").fetchone():
+            db.executemany("DELETE FROM embeddings WHERE unit_id=?", [(u,) for u in old])  # re-embedded later
         db.execute("DELETE FROM units WHERE extraction_id=?", (extraction_id,))
         db.execute("DELETE FROM unit_fts WHERE extraction_id=?", (extraction_id,))
         chunker = _chunker(params["max_tokens"], params["merge_peers"])
-        counts = {"chunk": 0, "table_row": 0, "repaired_units": 0, "unmapped_private_use": 0}
+        counts = {"chunk": 0, "table_row": 0, "orphans": 0, "repaired_units": 0, "unmapped_private_use": 0}
+        covered, breadcrumbs = set(), set()
 
         def add(kind, ordinal, zone, lang, heading_path, text, context, offsets, locators, has_table):
             unit_id = stable_id(extraction_id, "unit", kind, ordinal, hash_value(text))
@@ -299,9 +304,26 @@ def run_units(load_document, remap: dict | None = None):
             langs = {node_by_ref[i.self_ref]["lang"] for i in items} - {None, "und"}
             lang = langs.pop() if len(langs) == 1 else ("mixed" if langs else "und")
             headings = list(chunk.meta.headings or [])
+            covered.update(i.self_ref for i in items)
+            breadcrumbs.update(" ".join(h.split()) for h in headings)
             has_table = any(str(getattr(i.label, "value", i.label)) == "table" for i in chunk.meta.doc_items)
             add("chunk", ordinal, zone, lang, headings, chunk.text, " > ".join(headings),
                 _offsets(chunk.text, items, node_by_ref), _locators(chunk.meta.doc_items, node_by_ref), has_table)
+
+        # Orphans: text the chunker emitted only as a heading with no body under it, or skipped.
+        # OCR can label a whole paragraph or word list as a heading; without this it is unsearchable.
+        items_by_ref = {item.self_ref: item for item, _ in document.iterate_items()}
+        for node in sorted(nodes, key=lambda n: n["ordinal"]):
+            text = " ".join((node["text"] or "").split())
+            if (node["docling_ref"] in covered or node["zone"] in (None, "furniture")
+                    or node["label"] not in ORPHAN_LABELS or len(text) < params["orphan_min_chars"]
+                    or text in breadcrumbs or node["docling_ref"] not in items_by_ref):
+                continue
+            path = [h for h in json.loads(node["heading_path"] or "[]") if " ".join(h.split()) != text]
+            add("chunk", ORPHAN_ORDINAL + node["ordinal"], node["zone"], node["lang"] or language(text), path,
+                node["text"], " > ".join(path), [{"node_id": node["node_id"], "start": 0, "end": len(node["text"])}],
+                _locators([items_by_ref[node["docling_ref"]]], node_by_ref), False)
+            counts["orphans"] += 1
 
         if params["table_rows"]:
             ordinal = 0
@@ -396,6 +418,31 @@ def passage(db, unit_id: str) -> dict:
     return result
 
 
+def clear_derived(db_path, zotero_item_key: str) -> int:
+    """Delete one source's retrieval rows (embeddings, units, zones) so a forced re-import can replace its nodes."""
+    from .store import connect
+
+    db = connect(db_path)
+    try:
+        ensure_schema(db)
+        extractions = [row[0] for row in db.execute(
+            """SELECT e.extraction_id FROM extractions e JOIN documents d USING(document_id)
+               WHERE d.zotero_item_key=?""", (zotero_item_key,))]
+        has_embeddings = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='embeddings'").fetchone()
+        with db:
+            for extraction_id in extractions:
+                units = [(row[0],) for row in db.execute("SELECT unit_id FROM units WHERE extraction_id=?", (extraction_id,))]
+                if has_embeddings:
+                    db.executemany("DELETE FROM embeddings WHERE unit_id=?", units)
+                db.executemany("DELETE FROM unit_repairs WHERE unit_id=?", units)
+                db.execute("DELETE FROM unit_fts WHERE extraction_id=?", (extraction_id,))
+                db.execute("DELETE FROM units WHERE extraction_id=?", (extraction_id,))
+                db.execute("DELETE FROM node_zones WHERE extraction_id=?", (extraction_id,))
+        return len(extractions)
+    finally:
+        db.close()
+
+
 def build(db_path, source_db_path, manifests, *, batch: str, remap_path=None, force=False,
           load_document=None) -> dict:
     """Import the manifests' sources from the ingest store (read-only), then zones and units."""
@@ -417,6 +464,8 @@ def build(db_path, source_db_path, manifests, *, batch: str, remap_path=None, fo
     report = []
     try:
         for source in sources:
+            if force:
+                clear_derived(db_path, source["zotero_item_key"])
             imported = builder.build_from_ingest(db_path, source_db_path, zotero_library_id=source["zotero_library_id"],
                                                  zotero_item_key=source["zotero_item_key"], force=force,
                                                  load_document=load_document)

@@ -26,7 +26,8 @@
 - The per-source cap hurts; it should be off by default. The no-cap reranked pipeline still needs judging.
 - bge-m3 with the reranker is untested.
 - Relevance judgments come from one agent judge per query, with no agreement measured.
-- Seven queries found no fully answering source (corpus gaps, listed in the report).
+- Seven queries found no fully answering source. Five are covered by Zotero items held only as PDFs, which are not in the ingest store. Q20 was a retrieval miss on OCR text mislabelled as a heading; units now include such orphans. fazer and make/do is unsupported.
+- In the OCR book, the flat heading levels hide each passage's chapter (its first language) from search (report finding 7).
 
 ## Next recommended actions
 - Owner: review PR; decide whether the cap goes off by default, and whether R5 (read-only agent interface) starts next.

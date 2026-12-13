@@ -170,6 +170,34 @@ class UnitsFromDoclingTest(unittest.TestCase):
             finally:
                 db.close()
 
+    def test_text_misread_as_a_trailing_heading_becomes_its_own_unit(self):
+        data = json.loads(DOCLING_JSON.read_text(encoding="utf-8"))
+        item = next(t for t in reversed(data["texts"]) if t["text"].startswith("Feedback does not always help"))
+        item.update(label="section_header", level=1)  # as OCR does to a word list with no body below it
+        with TemporaryDirectory() as folder:
+            pdf = Path(folder) / "synthetic.pdf"
+            pdf.write_bytes(synthetic_book_pdf())
+            altered = Path(folder) / "altered.docling.json"
+            altered.write_text(json.dumps(data), encoding="utf-8")
+            result = builder.build(Path(folder) / "c.sqlite", pdf, docling_json=altered)
+            db = connect(Path(folder) / "c.sqlite")
+            try:
+                retrieval.ensure_schema(db)
+                run_stage(db, Stage(retrieval.ZONES_STAGE, retrieval.ZONES_VERSION, retrieval.run_zones,
+                                    dict(retrieval.ZONE_PARAMS), retrieval.zones_hash), result["extraction_id"], "in")
+                units = run_stage(db, Stage(retrieval.UNITS_STAGE, retrieval.UNITS_VERSION,
+                                            retrieval.run_units(convert.load_document), dict(retrieval.UNIT_PARAMS),
+                                            retrieval.units_hash), result["extraction_id"], "in")
+                self.assertGreaterEqual(units["summary"]["orphans"], 1)
+                hits = [r["unit_id"] for r in retrieval.bm25(db, "delayed feedback", zones=None)]
+                rows = db.execute(f"SELECT text, locators_json FROM units WHERE unit_id IN ({','.join('?' * len(hits))})",
+                                  hits).fetchall()
+                orphan = [r for r in rows if r["text"].startswith("Feedback does not always help")]
+                self.assertTrue(orphan)
+                self.assertTrue(all(loc["page"] and loc["bbox"] for loc in json.loads(orphan[0]["locators_json"])))
+            finally:
+                db.close()
+
 
 if __name__ == "__main__":
     unittest.main()

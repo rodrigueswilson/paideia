@@ -74,7 +74,12 @@ Hybrid Qwen3 + reranker, compared with zoned BM25, across all 40 queries:
    - a proficiency level at which θ/ð errors decline;
    - a comparison of Brazilian and European Portuguese vowel reduction.
 
-   These are missing sources, not retrieval failures. They should be flagged to the LP2 table work before it cites anything for those rows.
+   These are missing from this store, not from the literature. The LP2 study's readers found support for five of them in Zotero items held only as PDFs. Those items are not in the ingest store, so they cannot be in this trial store. A qrel with no passage graded 2 therefore means "not in this store". Ingesting those items is an owner decision.
+   - **False friends (Q20)** was a retrieval miss, not a gap. The OCR book has a Portuguese–English false-friends list, but OCR labelled the whole list as a section heading with no body below it. The chunker kept it only as a breadcrumb, so no unit contained it. See finding 6.
+   - **fazer and make/do** is the one query the LP2 readers also found unsupported.
+
+6. **Orphan text was dropped.** Text that OCR labels as a heading, with no body below it, appeared in no unit. The units stage now emits such text as its own unit: 46 units across the 44 sources, with locators and offsets. A forced rebuild now first clears a source's retrieval rows, then re-imports it. All 1,239 judged unit IDs survived the rebuild unchanged. Q-INT was not re-run or re-judged after the fix.
+7. **The OCR book's chapters are invisible to search.** OCR gives every heading in that book the same level, so chunk breadcrumbs don't record which first-language chapter a passage is in. The rebuilt false-friends unit is now searchable, but it ranks 24th on BM25 for "false friends" and outside the top 50 after reranking. Similar sections for other first languages outrank it, and nothing marks it as Portuguese. Taking the chapter from the running page header is the likely fix. It has not been built.
 
 ## Limits
 - There is one agent judge per query and no agreement measure. The queries were written by the same agent that built the systems.
