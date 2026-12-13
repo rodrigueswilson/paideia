@@ -134,6 +134,29 @@ class RankingTest(unittest.TestCase):
 
 
 @unittest.skipUnless(HAS_CORE, "docling-core is not installed")
+class RunningChaptersTest(unittest.TestCase):
+    def test_chapter_from_headers_skipping_book_title_and_filling_openings(self):
+        chapters_by_page = {page: name for name, pages in (("Alpha speakers", range(2, 10)),
+                                                         ("Beta speakers", range(11, 19)),
+                                                         ("Gamma speakers", range(20, 30))) for page in pages}
+        headers = []
+        for page in range(1, 30):  # verso: book title; recto: chapter; pages 10 and 19 open chapters
+            if page in (10, 19):
+                continue
+            headers.append((page, f"{page} Book Title" if page % 2 else f"{chapters_by_page[page]} {page}"))
+        headers.append((24, "25"))
+        chapters = retrieval.running_chapters(headers)
+        self.assertEqual(chapters[2], "Alpha speakers")
+        self.assertEqual(chapters[3], "Alpha speakers")   # title-only page between two Alpha pages
+        self.assertEqual(chapters[10], "Beta speakers")   # chapter opening, no header
+        self.assertEqual(chapters[19], "Gamma speakers")
+        self.assertEqual(chapters[25], "Gamma speakers")
+        self.assertNotIn("Book Title", chapters.values())
+
+    def test_no_usable_headers(self):
+        self.assertEqual(retrieval.running_chapters([(1, "12"), (2, "")]), {})
+
+
 class UnitsFromDoclingTest(unittest.TestCase):
     def test_units_have_exact_locators_and_are_searchable(self):
         with TemporaryDirectory() as folder:

@@ -59,10 +59,11 @@ CREATE VIRTUAL TABLE IF NOT EXISTS unit_fts USING fts5(
 """
 
 ZONES_STAGE, ZONES_VERSION = "zones", "4"
-UNITS_STAGE, UNITS_VERSION = "units", "2"
+UNITS_STAGE, UNITS_VERSION = "units", "3"
 REFERENCES = re.compile(r"^\s*(?:[\dIVX]+\.?\s*)?(references?|bibliography|works cited|literature cited|"
                         r"refer[eê]ncias(?: bibliogr[aá]ficas)?|bibliografia|referencias)\s*:?\s*$", re.I)
 APPENDIX = re.compile(r"^\s*(?:[\dIVX]+\.?\s*)?(appendix|appendices|anexos?|ap[eê]ndices?|supplementary)\b", re.I)
+ROMAN = re.compile(r"^[ivxlcdm]+$", re.I)
 INDEX = re.compile(r"^\s*((name|subject|author|general|language)\s+)?index(es)?\s*$", re.I)
 FRONT = re.compile(r"^\s*(abstract|resumo|resumen|r[ée]sum[ée]|key\s*words|keywords|palavras[- ]chave)\b", re.I)
 PT_WORDS = frozenset("de que não uma para com os das dos em é da do como mais ou se foi são pelo pela nos nas entre".split())
@@ -71,7 +72,7 @@ ZONE_PARAMS = {"references": REFERENCES.pattern, "index": INDEX.pattern, "traili
                "lang_min_words": 8}
 ORPHAN_LABELS = {"text", "section_header", "title", "list_item", "code", "paragraph", "footnote", "caption"}
 ORPHAN_ORDINAL = 1_000_000
-UNIT_PARAMS = {"orphan_min_chars": 40, "chunker": "docling_core.HybridChunker", "max_tokens": 380, "merge_peers": True,
+UNIT_PARAMS = {"orphan_min_chars": 40, "title_min_spread": 0.5, "chunker": "docling_core.HybridChunker", "max_tokens": 380, "merge_peers": True,
                "token_estimate": "words*1.33", "table_rows": True}
 DEFAULT_ZONES = ("front", "body", "appendix")
 
@@ -256,6 +257,46 @@ def table_rows(table, document) -> list[tuple[str, list]]:
     return rows
 
 
+def running_chapters(headers, min_spread: float = 0.5) -> dict[int, str]:
+    """Map each page of a book to its chapter, read from running page headers.
+
+    ``headers`` is ``[(page, text), ...]``. Page numbers are stripped; empty and numeric
+    headers are dropped, and so is any header whose pages span more than ``min_spread`` of the
+    book: that is the book title on alternating pages, while a chapter's pages are contiguous. A page without a chapter header takes its
+    neighbours' chapter when both agree, else the next page's, since chapter openings carry none.
+    """
+    by_page: dict[int, list[str]] = {}
+    for page, text in headers:
+        clean = re.sub(r"^\d+\s*|\s*\d+$", "", " ".join((text or "").split())).strip()
+        if clean and not clean.isdigit() and not ROMAN.match(clean) and clean.lower() not in ("chapter", "part"):
+            by_page.setdefault(page, []).append(clean)
+    if not by_page:
+        return {}
+    span: dict[str, list[int]] = {}
+    for page, texts in by_page.items():
+        for text in texts:
+            first, last = span.get(text, [page, page])
+            span[text] = [min(first, page), max(last, page)]
+    extent = max(by_page) - min(by_page) + 1
+    seen = {text: sum(text in texts for texts in by_page.values()) for text in span}
+    common = {text for text, (first, last) in span.items()
+              if (extent >= 8 and (last - first + 1) / extent > min_spread) or seen[text] < 2}  # one-page OCR noise
+    chapter = {page: next(t for t in texts if t not in common)
+               for page, texts in by_page.items() if any(t not in common for t in texts)}
+    if not chapter:
+        return {}
+    pages = range(min(chapter), max(max(chapter), max(by_page)) + 1)
+    filled = {}
+    for page in pages:
+        if page in chapter:
+            filled[page] = chapter[page]
+            continue
+        before = next((chapter[p] for p in range(page - 1, min(chapter) - 1, -1) if p in chapter), None)
+        after = next((chapter[p] for p in range(page + 1, max(chapter) + 1) if p in chapter), None)
+        filled[page] = before if before == after or after is None else after
+    return filled
+
+
 def run_units(load_document, remap: dict | None = None):
     """Return the units stage: chunks and table rows for one extraction."""
 
@@ -277,6 +318,20 @@ def run_units(load_document, remap: dict | None = None):
         db.execute("DELETE FROM units WHERE extraction_id=?", (extraction_id,))
         db.execute("DELETE FROM unit_fts WHERE extraction_id=?", (extraction_id,))
         chunker = _chunker(params["max_tokens"], params["merge_peers"])
+        item_type = db.execute("""SELECT m.item_type FROM extractions e JOIN source_meta m USING(document_id)
+                                  WHERE e.extraction_id=?""", (extraction_id,)).fetchone()
+        chapters = {}
+        if item_type and item_type[0] == "book":
+            chapters = running_chapters(db.execute(
+                "SELECT page_first, text FROM nodes WHERE extraction_id=? AND label='page_header' ORDER BY ordinal",
+                (extraction_id,)).fetchall(), params["title_min_spread"])
+
+        def with_chapter(context, page, path):
+            """Prefix the book chapter to search context unless a heading already names it."""
+            chapter = chapters.get(page)
+            if not chapter or any(chapter.lower() in heading.lower() for heading in path):
+                return context
+            return f"{chapter} > {context}" if context else chapter
         counts = {"chunk": 0, "table_row": 0, "orphans": 0, "repaired_units": 0, "unmapped_private_use": 0}
         covered, breadcrumbs = set(), set()
 
@@ -307,7 +362,8 @@ def run_units(load_document, remap: dict | None = None):
             covered.update(i.self_ref for i in items)
             breadcrumbs.update(" ".join(h.split()) for h in headings)
             has_table = any(str(getattr(i.label, "value", i.label)) == "table" for i in chunk.meta.doc_items)
-            add("chunk", ordinal, zone, lang, headings, chunk.text, " > ".join(headings),
+            page = next((prov.page_no for item in chunk.meta.doc_items for prov in (item.prov or [])), None)
+            add("chunk", ordinal, zone, lang, headings, chunk.text, with_chapter(" > ".join(headings), page, headings),
                 _offsets(chunk.text, items, node_by_ref), _locators(chunk.meta.doc_items, node_by_ref), has_table)
 
         # Orphans: text the chunker emitted only as a heading with no body under it, or skipped.
@@ -321,7 +377,7 @@ def run_units(load_document, remap: dict | None = None):
                 continue
             path = [h for h in json.loads(node["heading_path"] or "[]") if " ".join(h.split()) != text]
             add("chunk", ORPHAN_ORDINAL + node["ordinal"], node["zone"], node["lang"] or language(text), path,
-                node["text"], " > ".join(path), [{"node_id": node["node_id"], "start": 0, "end": len(node["text"])}],
+                node["text"], with_chapter(" > ".join(path), node["page_first"], path), [{"node_id": node["node_id"], "start": 0, "end": len(node["text"])}],
                 _locators([items_by_ref[node["docling_ref"]]], node_by_ref), False)
             counts["orphans"] += 1
 
@@ -335,7 +391,7 @@ def run_units(load_document, remap: dict | None = None):
                 path = json.loads(node["heading_path"])
                 page = item.prov[0].page_no if item.prov else node["page_first"]
                 for text, boxes in table_rows(item, document):
-                    context = " > ".join(path + ([caption] if caption else []))
+                    context = with_chapter(" > ".join(path + ([caption] if caption else [])), page, path)
                     locators = [{"node_id": node["node_id"], "page": page, "bbox": box, "charspan": None}
                                 for box in boxes]
                     add("table_row", ordinal, node["zone"], language(text), path, text, context,
