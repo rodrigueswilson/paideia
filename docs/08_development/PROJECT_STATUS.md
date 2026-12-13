@@ -67,3 +67,11 @@ Ontology and graph research, 2026-12-12: The [research report](../06_open_source
 Relation types, 2026-12-12: The owner added efficient and final cause (D-046), bringing the relation types to nine. Causal relations need a source span that states them and are attributed to their source.
 
 Learning relations, 2026-12-12: The owner approved eight relations linking objectives, study objects, criteria and evidence (D-047), adapted from the LP2 project's design. Paideia now has seventeen relation types. None is implemented yet; the D-041 experiment will exercise them on fictional data.
+
+Retrieval and graph design, 2026-12-13: The [design proposal](RETRIEVAL_KG_DESIGN_2026-12-13.md) measures the source stores and the 42 interference papers. Reference lists, table fragments and symbol-font IPA degrade keyword search. It proposes phases R0–R5: zones and corpus import, Docling chunks, local embeddings with fusion and reranking, span-grounded concepts and relations under D-042, and a read-only agent interface. Nothing is approved; owner decisions D1–D7 are open.
+
+Retrieval R0–R2, 2026-12-13: Under D-058–D-060, a trial store holds 44 sources as zoned chunks and table rows, with repaired IPA, local embeddings, fusion and reranking. On 40 frozen queries, hybrid Qwen3-0.6B with bge-reranker raises held-out nDCG@10 from 0.50 to 0.71 against zoned BM25 ([report](RETRIEVAL_R0_R2_EVAL_2026-12-13.md)).
+
+Retrieval agent interface (R5), 2026-12-13: Under D-061, `corpus.access` and a local stdio MCP server give agents read-only search, passages, quote checks and source descriptions over the retrieval store. Contract tests pass and an acceptance agent completed its tasks without SQL ([interface](RETRIEVAL_AGENT_INTERFACE.md)).
+
+Concept candidates (R3), 2026-12-13: Under D-062, the local drafter proposed span-grounded terms over the interference store, giving 2,529 concept candidates with defining spans and 407 merge candidates, all `candidate`. Held-out precision is too low for review (0.24 real concepts with a defining span), so a verifying pass is the next step, deferred by the owner to a later session ([report](R3_CONCEPT_CANDIDATES_EVAL_2026-12-13.md)).

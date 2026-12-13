@@ -1,4 +1,4 @@
-"""Command line: ``python -m corpus {build,import-ingest,restructure,query,align,score,runs,summary,compare-extractions,time-conversion,check-dependencies,upgrade-trial,upgrade-trial-tally,map-sentences,follow-sentence,candidates,support,export-candidates,paragraphs,agent-requests,agent-answers}``."""
+"""Command line: ``python -m corpus {build,import-ingest,restructure,query,align,score,runs,summary,compare-extractions,time-conversion,check-dependencies,upgrade-trial,upgrade-trial-tally,map-sentences,follow-sentence,candidates,support,export-candidates,paragraphs,agent-requests,agent-answers,retrieval-build,retrieval-search,passage}``."""
 
 from __future__ import annotations
 
@@ -179,6 +179,27 @@ def parser() -> argparse.ArgumentParser:
     units.add_argument("--prefilter", choices=PREFILTER_CHOICES, default="off",
                        help="Also count (or, with --ids, list) the units the pre-filter would skip, by reason")
 
+    rbuild = sub.add_parser("retrieval-build", help="D-058: import manifest sources from an ingest store, then zones and search units")
+    rbuild.add_argument("--db", type=Path, required=True)
+    rbuild.add_argument("--source-db", type=Path, required=True)
+    rbuild.add_argument("--manifest", type=Path, action="append", required=True)
+    rbuild.add_argument("--batch", required=True, help="Name recorded with each source, usable as a search filter")
+    rbuild.add_argument("--glyph-remap", type=Path, help="Reviewed symbol-font remap file (corpus.ipa_remap)")
+    rbuild.add_argument("--force", action="store_true")
+    rsearch = sub.add_parser("retrieval-search", help="D-058: BM25 over chunks and table rows, with filters")
+    rsearch.add_argument("text")
+    rsearch.add_argument("--db", type=Path, required=True)
+    rsearch.add_argument("--limit", type=int, default=10)
+    rsearch.add_argument("--per-source", type=int, default=0, help="At most this many results from one source (default 0: no cap; Q-INT showed a cap of 3 lowers nDCG)")
+    rsearch.add_argument("--zone", action="append", help="Zones to search (default: front, body, appendix)")
+    rsearch.add_argument("--kind", action="append", choices=["chunk", "table_row"])
+    rsearch.add_argument("--batch")
+    rsearch.add_argument("--year-from", type=int)
+    rsearch.add_argument("--year-to", type=int)
+    rsearch.add_argument("--lang", choices=["en", "pt", "mixed", "und"])
+    rpass = sub.add_parser("passage", help="D-058: a search unit's verbatim text, locators and page labels")
+    rpass.add_argument("unit_id")
+    rpass.add_argument("--db", type=Path, required=True)
     info = sub.add_parser("summary", help="Row counts per table")
     info.add_argument("--db", type=Path, required=True)
     return root
@@ -294,6 +315,31 @@ def main(argv=None):
         _print(builder.build_from_ingest(args.db, args.source_db, zotero_library_id=args.zotero_library_id,
                                          zotero_item_key=args.zotero_item_key, extraction_id=args.extraction,
                                          force=args.force))
+        return
+    if args.command == "retrieval-build":
+        from . import retrieval
+        if not args.source_db.is_file():
+            raise SystemExit("No ingest store at the given --source-db path")
+        _print(retrieval.build(args.db, args.source_db, args.manifest, batch=args.batch,
+                               remap_path=args.glyph_remap, force=args.force))
+        return
+    if args.command in ("retrieval-search", "passage"):
+        from . import retrieval
+        import sqlite3
+        db = sqlite3.connect(f"file:{_existing(args.db).resolve().as_posix()}?mode=ro", uri=True)
+        db.row_factory = sqlite3.Row
+        try:
+            if args.command == "passage":
+                _print(retrieval.passage(db, args.unit_id))
+            else:
+                ranked = retrieval.bm25(db, args.text, zones=tuple(args.zone or retrieval.DEFAULT_ZONES),
+                                        kinds=tuple(args.kind or ("chunk", "table_row")), batch=args.batch,
+                                        year_from=args.year_from, year_to=args.year_to, lang=args.lang)
+                hits = retrieval.diversify(ranked, args.limit, args.per_source)
+                _print([{**hit, "text": db.execute("SELECT text FROM units WHERE unit_id=?",
+                                                   (hit["unit_id"],)).fetchone()[0][:300]} for hit in hits])
+        finally:
+            db.close()
         return
     if args.command == "score":
         db = connect(_existing(args.db)) if args.db else None
