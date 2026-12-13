@@ -78,8 +78,26 @@ Hybrid Qwen3 + reranker, compared with zoned BM25, across all 40 queries:
    - **False friends (Q20)** was a retrieval miss, not a gap. The OCR book has a Portuguese–English false-friends list, but OCR labelled the whole list as a section heading with no body below it. The chunker kept it only as a breadcrumb, so no unit contained it. See finding 6.
    - **fazer and make/do** is the one query the LP2 readers also found unsupported.
 
-6. **Orphan text was dropped.** Text that OCR labels as a heading, with no body below it, appeared in no unit. The units stage now emits such text as its own unit: 46 units across the 44 sources, with locators and offsets. A forced rebuild now first clears a source's retrieval rows, then re-imports it. All 1,239 judged unit IDs survived the rebuild unchanged. Q-INT was not re-run or re-judged after the fix.
-7. **The OCR book's chapters are invisible to search.** OCR gives every heading in that book the same level, so chunk breadcrumbs don't record which first-language chapter a passage is in. The rebuilt false-friends unit is now searchable, but it ranks 24th on BM25 for "false friends" and outside the top 50 after reranking. Similar sections for other first languages outrank it, and nothing marks it as Portuguese. Taking the chapter from the running page header is the likely fix. It has not been built.
+6. **Orphan text was dropped.** Text that OCR labels as a heading, with no body below it, appeared in no unit. The units stage now emits such text as its own unit: 46 units across the 44 sources, with locators and offsets. A forced rebuild now first clears a source's retrieval rows, then re-imports it. All 1,239 judged unit IDs survived the rebuild unchanged. Q-INT was re-run after the fix (finding 8).
+7. **Book chapters now come from running page headers.** OCR gives every heading in the OCR book the same level, so chunk breadcrumbs didn't record which first-language chapter a passage is in. The units stage now reads each book page's chapter from its running header and prefixes it to the search context; quoted text and locators are unchanged.
+   - It drops page numbers, roman numerals and one-page OCR noise. It also drops the book title, recognised as a header whose pages span most of the book.
+   - A chapter-opening page, which has no header, takes the next page's chapter.
+   - Both books map to their real chapters, except one page left wrong where an upside-down header was OCR'd as noise.
+8. **Round two: the cap goes, the rerank depth grows.**
+   - Turning off the per-source cap, and raising the rerank depth from 50 to 100, brought 165 new passages into the top 10 across the variants. The round-one judges graded them with the same rubric.
+   - Every variant's top 10 is now fully judged: 1,404 grades in all.
+   - With the store as rebuilt (orphans and chapters), the reranked pipeline scores:
+
+   | Reranked hybrid Qwen3 | Tuning | Held-out |
+   |---|---|---|
+   | Rerank top 50, cap 3 | 0.632 | 0.704 |
+   | Rerank top 50, no cap | 0.718 | 0.798 |
+   | Rerank top 100, no cap (new default) | 0.721 | 0.796 |
+
+   - **Removing the cap** gains 0.09 nDCG@10 on both splits. The held-out gain is +0.094 (95% CI 0.05–0.14).
+   - **Depth 100 and depth 50 tie on Q-INT.** Depth 100 is the default because it fixes a known recall miss: the reranker scores the Portuguese false-friends list highly (0.94, while the dense top hits score below −4). At depth 50 the list never reached the reranker, because dense search ranked it 423rd. At depth 100 it ranks first for "Portuguese English false friends".
+   - **The cost** is 0.33 s per query on the GPU, against 0.2 s.
+   - **A paraphrase without the words "false friends" still misses the list.**
 
 ## Limits
 - There is one agent judge per query and no agreement measure. The queries were written by the same agent that built the systems.
@@ -88,9 +106,9 @@ Hybrid Qwen3 + reranker, compared with zoned BM25, across all 40 queries:
 - The OCR reference book comes from OCR, which lost its diacritics. Keyword search strips diacritics, so search is unaffected, but quotes need the page image.
 
 ## Recommended defaults
-- Search: zones filter on, hybrid fusion of BM25 and Qwen3-Embedding-0.6B with k=60, bge-reranker-v2-m3 on the top 50.
-- Per-source cap: off by default. A CLI option keeps it available.
+- Search: zones filter on, hybrid fusion of BM25 and Qwen3-Embedding-0.6B with k=60, bge-reranker-v2-m3 on the top 100.
+- Per-source cap: off by default (now the code default). A CLI option keeps it available for breadth.
+- Rerank depth: 100 (now the code default).
 - Next steps:
-  - Judge the no-cap reranked runs.
   - Try bge-m3 with the reranker.
   - Then R5, the read-only agent interface.

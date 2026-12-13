@@ -23,11 +23,11 @@
 - Not committed, because they hold private material: the trial store, the glyph remap, the query set, the judgments, the qrels and the run files.
 
 ## Unresolved issues
-- The per-source cap hurts; it should be off by default. The no-cap reranked pipeline still needs judging.
+- Resolved: the per-source cap is now off by default and the rerank depth is 100. A second judging round (165 passages, same judges) measured both choices (report finding 8).
 - bge-m3 with the reranker is untested.
 - Relevance judgments come from one agent judge per query, with no agreement measured.
 - Seven queries found no fully answering source. Five are covered by Zotero items held only as PDFs, which are not in the ingest store. Q20 was a retrieval miss on OCR text mislabelled as a heading; units now include such orphans. fazer and make/do is unsupported.
-- In the OCR book, the flat heading levels hide each passage's chapter (its first language) from search (report finding 7).
+- Resolved: book units now carry their chapter, taken from running page headers (report finding 7).
 
 ## Next recommended actions
 - Owner: review PR; decide whether the cap goes off by default, and whether R5 (read-only agent interface) starts next.

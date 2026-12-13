@@ -182,7 +182,7 @@ def source_of(db) -> dict:
 
 
 def hybrid(db, query: str, *, encoder=None, index=None, reranker=None, allowed=None, depth: int = 100,
-           rerank_depth: int = 50, rrf_k: int = 60, k: int = 10, per_source: int | None = 3,
+           rerank_depth: int = 100, rrf_k: int = 60, k: int = 10, per_source: int | None = None,
            sources: dict | None = None) -> dict:
     """Ranked unit IDs from each stage: bm25, dense, fused, reranked; all diversified to ``k``."""
     from .retrieval import bm25, diversify

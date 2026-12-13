@@ -190,7 +190,7 @@ def parser() -> argparse.ArgumentParser:
     rsearch.add_argument("text")
     rsearch.add_argument("--db", type=Path, required=True)
     rsearch.add_argument("--limit", type=int, default=10)
-    rsearch.add_argument("--per-source", type=int, default=3, help="At most this many results from one source (0: no cap)")
+    rsearch.add_argument("--per-source", type=int, default=0, help="At most this many results from one source (default 0: no cap; Q-INT showed a cap of 3 lowers nDCG)")
     rsearch.add_argument("--zone", action="append", help="Zones to search (default: front, body, appendix)")
     rsearch.add_argument("--kind", action="append", choices=["chunk", "table_row"])
     rsearch.add_argument("--batch")
