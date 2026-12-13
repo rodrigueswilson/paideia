@@ -9,15 +9,23 @@
 </head>
 <body>
   <main>
-    <header>
-      <div class="eyebrow">Paideia · technical pilot</div>
-      <h1>Learn from a source</h1>
-      <p class="intro">A small, source-grounded learning loop. It uses only a bundled synthetic PDF and stores no typed answers.</p>
-      <div class="notice">Synthetic-only pilot. Do not use real learner or private source data.</div>
+    <header class="app-header">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">P</span><div><div class="eyebrow">Personal learning system</div><h1>Paideia</h1></div></div>
+      <p class="intro">Read a little. Think deeply. Practice what you remember.</p>
     </header>
+    <div class="notice">Synthetic-only pilot. Do not use real learner or private source data.</div>
+    <nav class="page-nav" aria-label="Page sections"><a href="#feed-title">Feed</a><a href="#studio-title">Prepare</a><a href="#study-title">Study</a><span id="dock-grip" class="dock-grip" role="button" tabindex="0" aria-label="Floating control settings" aria-expanded="false" aria-controls="dock-settings" title="Drag sideways to move, up or down to resize; tap for settings">↔</span><div id="dock-settings" class="dock-settings" role="group" aria-label="Floating control settings" hidden><p>Drag the grip sideways to move the controls, or up and down to resize them.</p><label for="control-size">Button size</label><select id="control-size"><option value="44">Compact</option><option value="52">Comfortable</option><option value="60">Large</option><option value="68">Extra large</option></select><button id="dock-side" type="button">Move left</button></div></nav>
+
+    <section class="feed-section" aria-labelledby="feed-title">
+      <div class="feed-layout">
+        <aside class="feed-rail" aria-label="Feed categories"><div class="eyebrow">Browse</div><div class="feed-toolbar" role="group" aria-label="Filter feed"><button type="button" class="filter active" data-filter="all" aria-pressed="true">All posts</button><button type="button" class="filter" data-filter="read" aria-pressed="false">Read</button><button type="button" class="filter" data-filter="understand" aria-pressed="false">Understand</button><button type="button" class="filter" data-filter="practice" aria-pressed="false">Practice</button><button type="button" class="filter" data-filter="anki" aria-pressed="false">Anki cards</button></div><p class="rail-note">A finite stream from one approved synthetic lesson.</p></aside>
+        <div class="feed-main"><div class="feed-heading"><div><div class="eyebrow">Learning feed</div><h2 id="feed-title">Home</h2><p>Posts from the bundled synthetic note</p></div><button id="feed-start" class="primary" type="button" disabled>Start lesson</button></div><div id="feed-posts" class="feed-posts" aria-live="polite"></div></div>
+        <aside id="source-panel" class="source-panel" aria-labelledby="source-title"><div class="eyebrow">Source context</div><h3 id="source-title">Supporting excerpt</h3><p id="source-placeholder">Choose “View excerpt” on a post to inspect the exact fixture passage.</p><div id="source-content" hidden></div></aside>
+      </div>
+    </section>
 
     <section aria-labelledby="studio-title">
-      <div class="section-title"><span class="step">1</span><h2 id="studio-title">Prepare</h2></div>
+      <div class="section-title"><span class="step">1</span><h2 id="studio-title">Prepare source</h2></div>
       <p>Import the bundled PDF, inspect each quotation and question, then approve the ones you want to study.</p>
       <button id="import-btn" class="primary">Import synthetic PDF</button>
       <p id="status" role="status" aria-live="polite"></p>
@@ -25,13 +33,14 @@
     </section>
 
     <section aria-labelledby="study-title">
-      <div class="section-title"><span class="step">2</span><h2 id="study-title">Study</h2></div>
-      <p>Recall your answer before revealing the fixture answer. Choose a self-rating; the app stores the rating, not your words.</p>
-      <div class="study-controls"><label for="minutes">Session length</label><select id="minutes"><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="30">30 minutes</option></select><button id="start-btn">Start session</button><span id="timer" aria-live="off"></span></div>
-      <div id="study-card" class="study-card" hidden></div>
+      <div class="section-title"><span class="step">2</span><h2 id="study-title">Focused session</h2></div>
+      <p>Recall your answer, show the answer, then self-rate. These pilot questions use Paideia ratings, not Anki grading.</p>
+      <div class="study-controls"><label for="minutes">Session length</label><select id="minutes"><option value="3" selected>3 minutes</option><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="30">30 minutes</option></select><button id="start-btn">Start session</button><span id="timer" aria-live="off"></span></div>
+      <div id="study-card" class="study-card" role="group" aria-label="Study card" tabindex="-1" hidden></div>
     </section>
 
     <footer><span id="counts"></span><span>Source and question content are synthetic fixtures.</span></footer>
   </main>
+  <dialog id="source-dialog" aria-labelledby="dialog-title"><div class="dialog-header"><h2 id="dialog-title">Supporting excerpt</h2><button id="close-source" type="button" aria-label="Close supporting excerpt">Close</button></div><div id="dialog-content"></div></dialog>
 </body>
 </html>
