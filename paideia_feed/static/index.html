@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Paideia · Your learning feed</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="masthead"><div class="shell"><div class="brand"><span class="mark" aria-hidden="true">P</span><div><p class="eyebrow">Personal learning system</p><h1>Paideia</h1></div></div><p class="masthead-note">Your source-grounded learning feed</p></div></header>
+  <main class="shell layout">
+    <aside class="rail" aria-label="Feed controls">
+      <p class="eyebrow">Browse</p>
+      <h2>Feed</h2>
+      <div class="filters" role="group" aria-label="Filter content type">
+        <button class="filter active" type="button" data-type="all" aria-pressed="true">Everything <span id="all-count"></span></button>
+        <button class="filter" type="button" data-type="post" aria-pressed="false">Posts <span id="post-count"></span></button>
+        <button class="filter" type="button" data-type="claim" aria-pressed="false">Claims <span id="claim-count"></span></button>
+        <button class="filter" type="button" data-type="concept" aria-pressed="false">Concepts <span id="concept-count"></span></button>
+        <button class="filter" type="button" data-type="anki_card" aria-pressed="false">Anki cards <span id="anki-count"></span></button>
+      </div>
+      <p class="rail-note">Frameworks owns its posts and evidence. Anki renders, schedules, and records reviews of Anki cards.</p>
+    </aside>
+    <section class="content" aria-labelledby="feed-title">
+      <div class="heading"><div><p class="eyebrow" id="view-eyebrow">Existing content</p><h2 id="feed-title">Everything</h2><p id="view-description">Posts, reviewed claims, concepts and live Anki cards.</p></div><div class="heading-actions"><button id="anki-undo" type="button" hidden title="Anki undoes its latest collection action, which may differ if you acted in Anki since this feed action.">Undo last Anki action</button><button id="reload" type="button" title="Reload current Frameworks and Anki data">Refresh</button></div></div>
+      <p id="anki-undo-hint" class="summary" hidden>Undo applies to Anki's latest action. If you changed something in Anki afterward, it may undo that instead.</p>
+      <p id="anki-shortcuts" class="summary" hidden>Review a card: focus it, then press Space or Enter to show its answer. Use 1–4 to choose an Anki rating. On a phone, tap ↔ to move or resize the controls.</p>
+      <label class="search-label" for="search" id="search-label">Find in this feed</label><div class="search-row"><input id="search" type="search" autocomplete="off" placeholder="Search titles, claims, concepts"><button id="clear-search" type="button" hidden>Clear</button></div>
+      <p id="feed-search-scope" class="search-scope summary">Searches the items already loaded in this feed.</p>
+      <div id="anki-search-controls" class="anki-search-controls" hidden>
+        <div class="anki-field"><label for="anki-deck">Deck</label><select id="anki-deck"><option value="">All decks</option></select></div>
+        <div class="anki-field"><label for="anki-state">Card state</label><select id="anki-state">
+          <option value="">All states</option><option value="due">Due</option><option value="new">New</option>
+          <option value="learning">Learning</option><option value="review">Review</option>
+          <option value="suspended">Suspended</option><option value="buried">Buried</option>
+        </select></div>
+        <p class="summary">Searches every deck, including unloaded cards. Anki search terms such as <code>flag:1</code> work here.</p>
+      </div>
+      <button id="start-study" type="button" hidden>Study now with Anki's queue</button>
+      <button id="start-focus" type="button" hidden>Review search results one at a time</button>
+      <p id="status" class="status" role="status" aria-live="polite">Loading current content…</p>
+      <button id="retry-anki-search" type="button" hidden>Retry Anki search</button>
+      <div id="focus-toolbar" class="focus-toolbar" hidden>
+        <p id="focus-progress" role="status" aria-live="polite"></p>
+        <div id="focus-navigation" class="focus-navigation"><button id="focus-previous" type="button">Previous card</button><button id="focus-next" type="button">Next card</button></div>
+        <button id="retry-study" type="button" hidden>Retry Anki queue</button>
+        <div class="focus-exits"><button id="focus-all-cards" type="button">Show all Anki cards</button><button id="focus-everything" type="button">Back to Everything</button></div>
+      </div>
+      <div id="items" class="items"></div>
+      <div id="load-sentinel" class="load-sentinel" aria-hidden="true" hidden></div>
+    </section>
+  </main>
+  <button id="back-to-filters" type="button" hidden>↑ Filters</button>
+  <div id="review-feedback" class="review-feedback" hidden>
+    <p id="review-feedback-message" role="status" aria-live="polite"></p>
+    <button id="review-feedback-undo" type="button" hidden title="Anki undoes its latest collection action, which may differ if you acted in Anki since this review.">Undo last Anki action</button>
+    <button id="review-feedback-close" type="button" aria-label="Dismiss review confirmation">Close</button>
+    <p id="review-feedback-hint" class="summary" hidden>Anki undoes its latest action, including any later action you made in Anki.</p>
+  </div>
+  <div class="handed-dock" role="group" aria-label="One-hand control settings">
+    <button id="dock-grip" class="dock-grip" type="button" aria-expanded="false" aria-controls="dock-settings" title="Drag sideways to move controls, up or down to resize">↔</button>
+    <div id="dock-settings" class="dock-settings" hidden>
+      <p>Drag sideways to move controls; drag up or down to resize.</p>
+      <label for="control-size">Button size</label>
+      <select id="control-size"><option value="44">Compact</option><option value="52">Comfortable</option><option value="60">Large</option><option value="68">Extra large</option></select>
+      <button id="dock-side" type="button">Move left</button>
+    </div>
+  </div>
+</body>
+</html>
