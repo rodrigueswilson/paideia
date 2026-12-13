@@ -30,5 +30,6 @@
 - Resolved: book units now carry their chapter, taken from running page headers (report finding 7).
 
 ## Next recommended actions
-- Owner: review PR; decide whether the cap goes off by default, and whether R5 (read-only agent interface) starts next.
+- R5 done under D-061: `corpus/access.py`, `corpus/mcp_server.py`, `tests/test_corpus_access.py`, `docs/08_development/RETRIEVAL_AGENT_INTERFACE.md`. Concept tools wait for R3–R4.
+- Owner: review PR #18; decide whether R3–R4 (concepts and relations) start next.
 - LP2 study: treat the listed gap topics as unsupported until a source is added.

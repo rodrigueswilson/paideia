@@ -96,6 +96,21 @@ For future decisions record ID, status, date, approver, context, alternatives, e
 - Affected requirements: REQ-10/11/18 and governance of all public project files.
 - Superseded decision: None.
 
+## D-061 — R5 read-only agent interface over the retrieval store
+
+- Status/date/approver: Confirmed, 2026-12-13, owner ("start R5, the read-only agent interface").
+- Numbering: Follows D-060. Renumber under D-032 if main differs at merge.
+- Context: Agents read SQLite directly, which couples them to table layouts, risks writes, and returns rows without locators or review states (retrieval design, section 8).
+- Decision:
+  - `corpus.access` is one read-only service layer. It has a CLI, and `corpus.mcp_server` is a local stdio MCP server over the same functions.
+  - Tools: `search`, `passage`, `quote_check`, `source` and `sources`.
+  - Every result carries `review_status` and `derived_by`. The store opens with `mode=ro` and `query_only`.
+  - No write tools are exposed. No paths, extraction settings blobs or Docling JSON are returned.
+  - The design's concept tools (`concept`, `neighbors`, `candidates`) wait for R3–R4.
+- Dependency: the official MCP Python SDK, `mcp==2.3.0` (MIT), in the Git-ignored retrieval environment of D-060 only; the shared environment is unchanged. Its REUSE_POLICY record is in the component registry.
+- Affected requirements: REQ-14 (implementation evidence only).
+- Superseded decision: None.
+
 ## D-060 — separate CUDA environment for retrieval models
 
 - Status/date/approver: Confirmed, 2026-12-13, owner ("Install CUDA torch so it uses the 4090").

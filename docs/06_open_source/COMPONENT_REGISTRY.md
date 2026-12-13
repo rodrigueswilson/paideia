@@ -41,3 +41,15 @@ Local open-weight models for R2 of `docs/08_development/RETRIEVAL_KG_DESIGN_2026
 | bge-reranker-v2-m3 | https://huggingface.co/BAAI/bge-reranker-v2-m3 | 953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e | Apache-2.0 | 2.3 GB, safetensors | Cross-encoder reranker | Trial (D-059) |
 
 Runtime: the shared Docling environment has a CPU-only `torch`. Under D-060 the models run in a separate, Git-ignored environment with `torch==2.15.0+cu132` from the official PyTorch index, on the RTX 4090; the shared environment is unchanged.
+
+## Agent interface (D-061), checked 2026-12-13
+
+| Candidate | Exact source | Version | Licence | Role | Disposition |
+|---|---|---|---|---|---|
+| MCP Python SDK | https://pypi.org/project/mcp/ (modelcontextprotocol/python-sdk) | 2.3.0 | MIT | Local stdio server for `corpus.mcp_server` | Adopted in the Git-ignored retrieval environment only (D-061) |
+
+Notes:
+- Installing it added 27 packages, among them pydantic, starlette, uvicorn, httpx2, cryptography and pywin32. torch, transformers and numpy were unchanged.
+- Version 2 renamed FastMCP to `MCPServer`. Tools return structured content.
+- Alternatives checked in the retrieval design: `mcp-server-sqlite` is archived; docling-mcp targets Milvus or LlamaIndex; zotero-mcp's extras are AGPL. None was reused.
+- Exit cost is low: the server is about 100 lines over `corpus.access`, which has no MCP dependency.

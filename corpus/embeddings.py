@@ -183,13 +183,17 @@ def source_of(db) -> dict:
 
 def hybrid(db, query: str, *, encoder=None, index=None, reranker=None, allowed=None, depth: int = 100,
            rerank_depth: int = 100, rrf_k: int = 60, k: int = 10, per_source: int | None = None,
-           sources: dict | None = None) -> dict:
-    """Ranked unit IDs from each stage: bm25, dense, fused, reranked; all diversified to ``k``."""
+           sources: dict | None = None, lexical_filters: dict | None = None, return_scores: bool = False) -> dict:
+    """Ranked unit IDs from each stage: bm25, dense, fused, reranked; all diversified to ``k``.
+
+    ``lexical_filters`` are passed to BM25 so a narrow filter still sees its own top ``depth``;
+    with ``return_scores`` the result also holds ``scores = {"rerank": {unit_id: score}}``.
+    """
     from .retrieval import bm25, diversify
     sources = sources or source_of(db)
-    lexical = [row["unit_id"] for row in bm25(db, query, limit=depth)
+    lexical = [row["unit_id"] for row in bm25(db, query, limit=depth, **(lexical_filters or {}))
                if allowed is None or row["unit_id"] in allowed]
-    stages = {"bm25": lexical}
+    stages, rerank_scores = {"bm25": lexical}, {}
     if encoder is not None and index is not None:
         dense = [u for u, _ in index.search(encoder.encode_query(query), allowed=allowed, limit=depth)]
         fused = [u for u, _ in rrf([lexical, dense], k=rrf_k)]
@@ -198,7 +202,11 @@ def hybrid(db, query: str, *, encoder=None, index=None, reranker=None, allowed=N
             head = fused[:rerank_depth]
             texts = [db.execute("SELECT search_text FROM units WHERE unit_id=?", (u,)).fetchone()[0] for u in head]
             scores = reranker.score(query, texts)
+            rerank_scores = dict(zip(head, scores))
             stages["rerank"] = [u for _, u in sorted(zip(scores, head), key=lambda x: -x[0])] + fused[rerank_depth:]
     shaped = lambda ranking: [r["unit_id"] for r in diversify(
         [{"unit_id": u, "zotero_item_key": sources.get(u), "extraction_id": u} for u in ranking], k, per_source)]
-    return {name: shaped(ranking) for name, ranking in stages.items()}
+    result = {name: shaped(ranking) for name, ranking in stages.items()}
+    if return_scores:
+        result["scores"] = {"rerank": rerank_scores}
+    return result
