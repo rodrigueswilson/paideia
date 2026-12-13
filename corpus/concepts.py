@@ -322,7 +322,6 @@ def _merge(db, a, b, method, score, run_id) -> None:
 def abbreviation_merges(db, run_id) -> int:
     """'long form (ABBR)' in a unit, where both forms are concepts, proposes a merge."""
     by_key = {r["norm_key"]: r["concept_id"] for r in db.execute("SELECT concept_id, norm_key FROM concepts")}
-    count = 0
     units = db.execute("""SELECT DISTINCT u.unit_id, u.text FROM concept_evidence ev JOIN units u USING(unit_id)""").fetchall()
     for unit in units:
         for long_form, short in _ABBREVIATION.findall(unit["text"]):
@@ -334,25 +333,29 @@ def abbreviation_merges(db, run_id) -> int:
             short_key = norm_key(short)
             if long_key in by_key and short_key in by_key and by_key[long_key] != by_key[short_key]:
                 _merge(db, by_key[long_key], by_key[short_key], "abbreviation", 1.0, run_id)
-                count += 1
-    return count
+    return db.execute("SELECT COUNT(*) FROM concept_merges WHERE method='abbreviation'").fetchone()[0]
 
 
 def embedding_merges(db, encoder, run_id: str, *, threshold: float = 0.85, top: int = 3) -> int:
-    """Propose merges between concepts whose label and definition embed close together."""
+    """Propose merges between concepts whose labels embed close together.
+
+    Labels only: concepts defined in one sentence share it, so embedding definitions pairs co-defined terms
+    (e.g. two contrasting sound classes). Pairs whose scope notes are the same sentence are skipped for the
+    same reason.
+    """
     import numpy as np
 
     rows = db.execute("SELECT concept_id, pref_label, scope_note FROM concepts WHERE status != 'rejected'").fetchall()
     if len(rows) < 2:
         return 0
-    texts = [f"{r['pref_label']}: {r['scope_note'] or ''}"[:600] for r in rows]
-    vectors = np.asarray(encoder.encode(texts))
+    vectors = np.asarray(encoder.encode([r["pref_label"] for r in rows]))
     similarity = vectors @ vectors.T
     np.fill_diagonal(similarity, -1)
     nearest = [set(int(j) for j in np.argsort(-similarity[i])[:top]) for i in range(len(rows))]
     for i in range(len(rows)):
         for j in range(i + 1, len(rows)):
-            if similarity[i, j] >= threshold and (j in nearest[i] or i in nearest[j]):
+            if similarity[i, j] >= threshold and (j in nearest[i] or i in nearest[j]) \
+                    and rows[i]["scope_note"] != rows[j]["scope_note"]:
                 _merge(db, rows[i]["concept_id"], rows[j]["concept_id"], "embedding",
                        round(float(similarity[i, j]), 4), run_id)
     return db.execute("SELECT COUNT(*) FROM concept_merges WHERE method='embedding'").fetchone()[0]
