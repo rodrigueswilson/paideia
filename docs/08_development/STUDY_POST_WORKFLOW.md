@@ -2,6 +2,8 @@
 
 The workflow assembles a study post from active, supported paraphrases in the evidence review store. Each claim includes the original PDF title and local page, Zotero item key, document hash, extraction and element locators. Before accepting a citation it resolves the attachment through a private manifest and checks the original PDF's bytes.
 
+For a reviewed Book Section, the reader and graph also display the original whole-book PDF page and printed page derived from the chapter intake manifest. Editorial `show` and packet output can display the same mapping without changing an approved post revision. The PDF link still opens the checked chapter attachment at its local page.
+
 ## Draft and review
 
 Use a private editorial database separate from the source and claim databases. Keep it, the manifests and any Markdown previews in the ignored local data directory. Supply repeatable `--manifest` arguments when the claims use multiple source batches.

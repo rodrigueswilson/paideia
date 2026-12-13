@@ -35,11 +35,14 @@ function branch(listId, relation, empty, render) {
 function pdfItem(node) {
   const row = el("li");
   if (node.authors) row.append(el("small", `${authors.format(node.authors)} (${node.year})`));
-  const anchor = link(`${node.label} · PDF p. ${node.page}`,
+  const pageLabel = node.book_pdf_page
+    ? `chapter PDF p. ${node.page} · book PDF p. ${node.book_pdf_page} (printed p. ${node.printed_page})`
+    : `PDF p. ${node.page}`;
+  const anchor = link(`${node.label} · ${pageLabel}`,
     `/api/frameworks/graph/pdf/${node.id.slice(4)}#page=${node.page}`);
   anchor.target = "_blank";
   anchor.rel = "noopener";
-  anchor.setAttribute("aria-label", `Open ${node.label}, original PDF page ${node.page} (opens in a new tab)`);
+  anchor.setAttribute("aria-label", `Open ${node.label}, ${pageLabel} (opens in a new tab)`);
   row.append(anchor);
   return row;
 }
@@ -90,7 +93,13 @@ function showClaim(id, focus = false) {
   const claim = nodes.get(id);
   byId("selected-claim").textContent = claim.label;
   byId("claim-id").textContent = claim.id.slice(6);
-  byId("reasoning").textContent = claim.reasoning || "Reasoning has not been recorded for this claim.";
+  const references = [...new Set((claim.source_claims ?? []).flatMap(row => row.reported_references))];
+  const review = claim.reasoning || "Reasoning has not been recorded for this claim.";
+  byId("reasoning").textContent = [
+    claim.status === "supported" ? "" : `Review status: ${claim.status}.`,
+    review,
+    references.length ? `References reported by the chapter: ${references.join("; ")}.` : "",
+  ].filter(Boolean).join(" ");
   byId("reasoning-origin").hidden = !claim.reasoning;
   const related = targets.get(id)?.get("ABOUT") ?? [];
   byId("concept-label").textContent = related.length === 1 ? "Concept" : "Concepts";
@@ -112,7 +121,7 @@ function showClaim(id, focus = false) {
     if (button.dataset.claim === id) button.setAttribute("aria-current", "true");
     else button.removeAttribute("aria-current");
   }
-  branch("evidence-list", "SUPPORTED_BY", "No current source pages.",
+  branch("evidence-list", ["SUPPORTED_BY", "REVIEWED_AGAINST"], "No current source pages.",
     (source) => evidenceItem(source, claim.evidence?.[source.id]));
   branch("study-post-list", ["TAUGHT_IN", "RELATED_POST"], "No approved post for this claim yet.", (post) => {
     const row = el("li");

@@ -214,7 +214,7 @@ class ReviewStore:
 
     def search(self, source_db: str | Path, claim_id: str, terms: list[str], limit: int = 20,
                item_key: str | None = None) -> list[dict]:
-        terms = list(dict.fromkeys(t.strip().casefold() for t in terms if t.strip()))
+        terms = list(dict.fromkeys(" ".join(t.casefold().split()) for t in terms if t.strip()))
         if not terms or not 1 <= limit <= 100:
             raise ValueError("Provide terms and a limit from 1 to 100")
         with closing(self.connect()) as db:
@@ -232,7 +232,7 @@ class ReviewStore:
                 WHERE e.kind='text' AND e.content IS NOT NULL AND x.status='complete'
                 AND (? IS NULL OR s.zotero_item_key=?)""", (item_key, item_key))
             for source_id, item_key, document_id, extraction_id, element_id, page, content in rows:
-                original, content = content, content.casefold()
+                original, content = content, " ".join(content.casefold().split())
                 hit = [t for t in terms if re.search(r"(?<!\w)" + re.escape(t) + r"(?!\w)", content)]
                 if hit and page is not None:
                     matches.append({"source_id": source_id, "zotero_item_key": item_key,

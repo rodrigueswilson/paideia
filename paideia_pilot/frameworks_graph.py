@@ -78,6 +78,8 @@ def project_graph(feed, *, include_evidence=True):
 
     unassigned = 0
     for claim_id, (fingerprint, note_id, card_id, question, answer, rationale) in active.items():
+        if note_id in feed.retired_notes:
+            continue
         claim = by_claim.get(claim_id) if graph is feed.queue else None
         if claim is None:
             try:
@@ -110,7 +112,9 @@ def project_graph(feed, *, include_evidence=True):
             item, document, page = cite["zotero_item_key"], cite["document_sha256"], cite["pdf_page"]
             key = sha256(f"{item}:{document}:{page}".encode()).hexdigest()
             metadata = feed.bibliography.get((item, document), {})
-            source = add("pdf", key, label=cite["title"], page=page, **metadata)
+            book_pages = graph.evidence.citation_pages(item, document, page)
+            source = add("pdf", key, label=cite["title"], page=page,
+                         **(book_pages or {}), **metadata)
             edges.add((target, "SUPPORTED_BY", source))
             page_ids[claim_id, item, page] = source
             originals.setdefault(key, (claim_id, cite))
@@ -121,6 +125,53 @@ def project_graph(feed, *, include_evidence=True):
         with closing(store.connect()) as reviews, closing(read_only(graph.evidence.source_db)) as source_db:
             for target, source, claim_id, cite in cited_evidence:
                 nodes[target].setdefault("evidence", {})[source] = evidence_content(reviews, source_db, claim_id, cite)
+
+    source_issues = {}
+    if graph.registry:
+        records = graph.registry.active()
+        resolved, source_issues = graph.registry.resolve_many(records.values())
+        for claim_id, (row, citations, chapter) in resolved.items():
+            if any(tag not in concepts for tag in row["concepts"]):
+                source_issues[claim_id] = "An assigned concept is absent from the graph vocabulary"
+                continue
+            equivalent = row["equivalent_legacy_claim"]
+            equivalent = feed.claim_redirects.get(equivalent, equivalent)
+            target = f"claim:{equivalent}"
+            if equivalent and row["status"] == "supported" and target in nodes:
+                if not any((target, "ABOUT", f"concept:{tag}") in edges for tag in row["concepts"]):
+                    source_issues[claim_id] = "Equivalent claim and source claim share no reviewed concept"
+                    continue
+            else:
+                target = add("claim", claim_id, label=row["text"], status=row["status"], reasoning=row["rationale"])
+            node = nodes[target]
+            node.setdefault("source_claims", []).append({
+                "id": claim_id, "revision": row["revision"], "status": row["status"],
+                "reported_references": row["reported_references"],
+            })
+            for tag in row["concepts"]:
+                concept = add("concept", tag, label=concepts[tag])
+                edges.add((target, "ABOUT", concept))
+            for post in post_claims.get(claim_id, ()):
+                revision = post["revision"]
+                edges.add((target, "TAUGHT_IN", add("post", revision, label=post["title"], revision=revision)))
+            for cite in citations:
+                item, document, page = cite["zotero_item_key"], cite["document_sha256"], cite["pdf_page"]
+                key = sha256(f"{item}:{document}:{page}".encode()).hexdigest()
+                refs = [ref for ref in row["evidence"] if ref["chapter_pdf_page"] == page]
+                first = refs[0]
+                source = add("pdf", key, label=cite["title"], page=page,
+                             chapter_pdf_page=page, book_pdf_page=first["book_pdf_page"],
+                             printed_page=first["printed_page"],
+                             **feed.bibliography.get((item, document), {}))
+                relation = "SUPPORTED_BY" if row["status"] == "supported" else "REVIEWED_AGAINST"
+                edges.add((target, relation, source))
+                page_ids[claim_id, item, page] = source
+                originals.setdefault(key, (None, (chapter, document)))
+                if include_evidence:
+                    evidence = node.setdefault("evidence", {}).setdefault(source, {"page_notes": [], "passages": []})
+                    for field, values in (("page_notes", [row["rationale"]]),
+                                          ("passages", [ref["anchor"] for ref in refs])):
+                        evidence[field].extend(value for value in values if value not in evidence[field])
 
     def resolve(refs):
         ids = [page_ids.get((ref["claim_id"], ref["item"], ref["page"])) for ref in refs]
@@ -146,7 +197,7 @@ def project_graph(feed, *, include_evidence=True):
     return {"nodes": list(nodes.values()),
             "edges": [{"from": start, "relation": predicate, "to": end}
                       for start, predicate, end in sorted(edges)],
-            "counts": counts, "unassigned": unassigned,
+            "counts": counts, "unassigned": unassigned, "source_claim_issues": source_issues,
             "proposed_anki": sum(node["kind"] == "anki_proposal" for node in nodes.values())}, originals
 
 
@@ -159,6 +210,8 @@ def original_pdf(feed, key):
     if row is None:
         return None
     claim, cite = row
+    if claim is None:
+        return cite
     evidence = feed.graph_queue.evidence
     locator = cite["locators"][0]
     with closing(evidence.store.connect()) as db:

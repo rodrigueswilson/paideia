@@ -190,6 +190,25 @@ class BookChapterTests(unittest.TestCase):
         self.assertEqual(result["book_pdf"], "present")
         self.assertEqual(len(fake.children("BOOK1234")), 1)
 
+    def test_authored_book_requires_matching_chapter_authors(self):
+        manifest = self.reviewed_manifest()
+        manifest["approved"] = True
+        manifest["authored_book"] = True
+        manifest["editors"] = []
+        self.manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        fake = FakeZotero()
+        fake.items["BOOK1234"]["data"]["creators"] = [
+            {"firstName": "Ada", "lastName": "Scholar", "creatorType": "author"}
+        ]
+        self.assertEqual(apply(self.manifest_path, commit=True, zotero=fake)["verified"], 2)
+        self.assertEqual(fake.book_sections()[0]["data"]["creators"], [
+            {"firstName": "Ada", "lastName": "Scholar", "creatorType": "author"}
+        ])
+        manifest["chapters"][1]["authors"] = [{"firstName": "Other", "lastName": "Author"}]
+        self.manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "match the book authors"):
+            apply(self.manifest_path, commit=True, zotero=fake)
+
 
 if __name__ == "__main__":
     unittest.main()

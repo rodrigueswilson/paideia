@@ -77,3 +77,5 @@ D-040 to D-045 follow the [ontology and graph research report](../06_open_source
 D-046 (owner) adds `causes` (efficient cause) and `for_the_sake_of` (final cause) to the D-042 relation types, with an explicit-span and attribution rule (REQ-09/13/16). No requirement changes status.
 
 D-047 (owner) adds eight learning relations, adapted from the owner's LP2 project, for Objective, LearningObject and review records (REQ-05/06/08/09). No requirement changes status.
+
+D-057 adds a bounded local pilot for exact source claim revisions, concept reconciliation, and separate source, graph, reader, and Anki readiness (REQ-04/05/06/09/11/13). It preserves the D-022 approval gate and the D-023/D-024 editorial gates. See `docs/08_development/SOURCE_CLAIM_WORKFLOW.md`.

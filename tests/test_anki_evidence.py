@@ -78,6 +78,30 @@ class EvidenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.store.draft(self.source, "Title", "Objective", [self.claim])
 
+    def test_search_matches_across_extraction_line_breaks(self):
+        with closing(sqlite3.connect(self.source)) as db, db:
+            db.execute("UPDATE elements SET content='A test\n  concept appears here.'")
+        matches = self.store.search(self.source, self.claim, ["test concept"])
+        self.assertEqual([(row["element_id"], row["local_page"]) for row in matches], [("element", 1)])
+
+    def test_chapter_citation_maps_local_book_and_printed_pages(self):
+        root = self.pdf.parent
+        manifest = root / "chapter.json"
+        source = {"zotero_library_id": 1, "zotero_item_key": "TESTKEY",
+                  "zotero_attachment_key": "TESTPDF", "source_pdf": str(self.pdf),
+                  "source_sha256": hashlib.sha256(self.pdf.read_bytes()).hexdigest(),
+                  "original_book_item_key": "BOOKKEY", "original_pdf_start": 180,
+                  "printed_page_start": 159}
+        manifest.write_text(json.dumps({"sources": [source]}), encoding="utf-8")
+        queue = ReviewQueue(self.store, self.source, [manifest])
+        self.assertEqual(queue.citation_pages("TESTKEY", source["source_sha256"], 7),
+                         {"chapter_pdf_page": 7, "book_pdf_page": 186, "printed_page": 165})
+        self.assertIsNone(queue.citation_pages("OTHER", source["source_sha256"], 7))
+        source["original_pdf_start"] = None
+        manifest.write_text(json.dumps({"sources": [source]}), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "page starts"):
+            ReviewQueue(self.store, self.source, [manifest])
+
     def test_changed_source_and_card_invalidate_review(self):
         candidate = self.store.search(self.source, self.claim, ["concept"])[0]["candidate_id"]
         self.review(candidate)
@@ -299,6 +323,8 @@ class EvidenceTests(unittest.TestCase):
             "zotero_library_id": 1, "zotero_item_key": "TESTKEY",
             "zotero_attachment_key": "TESTPDF", "source_pdf": str(self.pdf),
             "source_sha256": hashlib.sha256(self.pdf.read_bytes()).hexdigest(),
+            "original_book_item_key": "BOOKKEY", "original_pdf_start": 100,
+            "printed_page_start": 79,
         }]}), encoding="utf-8")
         with closing(sqlite3.connect(self.source)) as db, db:
             db.execute("INSERT INTO elements VALUES ('another-element','v1','text',3,'A test concept also appears here.')")
@@ -311,6 +337,9 @@ class EvidenceTests(unittest.TestCase):
         approved = posts.enqueue("Approved post", "Recall the concept", "Can you recall it?", [self.claim])
         posts.enqueue("Pending post", "Recall the concept", "Can you recall it?", [self.claim])
         posts.decide(approved, "approved", "Editor", "Checked the wording and page")
+        approved_payload, approved_status, *_ = posts.get(approved)
+        self.assertIn("chapter PDF p. 1; book PDF p. 100 (printed p. 79)",
+                      markdown(approved_payload, approved, approved_status, posts.evidence.citation_pages))
         bibliography = root / "bibliography.json"
         bibliography.write_text(json.dumps([{
             "zotero_item_key": "TESTKEY",
@@ -358,6 +387,8 @@ class EvidenceTests(unittest.TestCase):
                     self.assertEqual(post["claims"][0]["citations"], [{
                         "authors": ["First Author", "Second Author"], "year": 2014,
                         "title": "Synthetic source", "pages": [1, 3],
+                        "chapter_pages": [1, 3], "book_pages": [100, 102],
+                        "printed_pages": [79, 81],
                     }])
                     self.assertNotIn(str(root), repr(post))
                     identity, info = feed.bibliography.popitem()
@@ -378,6 +409,8 @@ class EvidenceTests(unittest.TestCase):
                     self.assertIn(f"post:{approved}", {node["id"] for node in graph["nodes"]})
                     self.assertNotIn(str(root), repr(graph))
                     pdf = next(node for node in graph["nodes"] if node["kind"] == "pdf")
+                    self.assertEqual((pdf["page"], pdf["book_pdf_page"], pdf["printed_page"]),
+                                     (1, 100, 79))
                     profile = next(node["profile"] for node in graph["nodes"] if node["kind"] == "concept")
                     self.assertEqual(profile["definition"], "A reviewed definition.")
                     page_one = next(node["id"] for node in graph["nodes"] if node["kind"] == "pdf" and node["page"] == 1)
