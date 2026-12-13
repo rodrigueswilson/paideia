@@ -70,8 +70,18 @@ python -m source_ingest book-pages --db $sourceDb --library $libraryId --book $b
 python -m source_ingest book-pages --db $sourceDb --library $libraryId --book $bookKey --parent-sha256 $parentHash --first 354 --last 356 --topic "Oral narrative and literacy" --out $privateReviewInput
 ```
 
+## Printed page labels
+
+Label the whole book before planning: `python -m source_ingest plan-folios <book.pdf> --out data/.../folios.json`, review every page (`verified` with its printed folio, or `unprinted`), then `python -m source_ingest label-pdf-copy <book.pdf> --folio-plan data/.../folios.json --out data/.../<book>-labelled.pdf`, and plan chapters from the labelled copy. Its bookmarks survive, `printed_pages` comes from the labels, and each split chapter PDF keeps its pages' printed labels (verified after writing), so the Zotero reader shows print page numbers. A source without labels splits as before.
+
+## Keep the whole book
+
+Splitting does not replace the book. `apply --commit` also attaches the complete source PDF to the book item as "Full book PDF (printed page labels)", so the whole text can be opened, searched and quoted in one place, and verifies its MD5. The dry run reports `book_pdf` as `present` or `will_attach`; a rerun leaves an identical attachment alone, and the planned key (`book_attachment_key`) is stored in the manifest so an interrupted upload resumes. `--commit` refuses a source PDF without printed page labels, so both the whole book and its chapters always show print page numbers. An older unlabelled whole-book PDF on the item is not touched; trash it by hand after checking it has no annotations of its own. Never trash the labelled full book.
+
 ## Validation and limits
 
 For an authored monograph with no editors, set `authored_book` to `true` and leave `editors` empty. The tool then requires every chapter's author names to match the parent book authors. Do not list the author as an editor merely to satisfy a manifest check.
+
+Second real book, 2026-12-10: *The handbook of bilingualism* (Bhatia & Ritchie, 2006). 31 chapters were checked against the printed contents and Crossref; 28 were created (three already existed and were linked to the book instead). The first `--commit` timed out waiting for Zotero's authorization dialog and wrote nothing. On the second, a forked session ran the same manifest at the same time; the planned keys kept the items single, but one create got HTTP 400 (UNIQUE key) for an item the other run had just written. A repeat apply found all 28 and verified them. Run one apply at a time. The labelled book PDF then replaced the unlabelled whole-book attachment (original moved to the Zotero trash).
 
 Synthetic tests cover nested bookmarks, chapter/page selection, overlap and source-change rejection, duplicate-free repeat application, and recovery from an interrupted attachment upload. Read-only checks on two earlier owner-identified book PDFs yielded 16 and 14 tentative chapters respectively. The owner-selected fifth edition of Lessow-Hurley's authored book was subsequently page-checked and split into 12 Book Sections. A repeat dry run found all 12 sections and attachments, with zero proposed duplicates; the parent PDF hash was unchanged. Scans without bookmarks, encrypted files, large files over 200 MB, and malformed PDFs need separate handling. Local Zotero API writes follow [authorization](https://www.zotero.org/support/dev/web_api/v3/local_api), [item write](https://www.zotero.org/support/dev/web_api/v3/write_requests), and [attachment upload](https://www.zotero.org/support/dev/web_api/v3/file_upload) protocols.

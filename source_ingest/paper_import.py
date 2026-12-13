@@ -10,7 +10,8 @@ import json
 from pathlib import Path
 from urllib.parse import urlencode
 
-from book_chapters.pipeline import Zotero, check_pdf, creators, digest, item_key, normalized
+from book_chapters.pipeline import (ZOTERO_APP_NAME, Zotero, check_pdf, creators, digest,
+                                    item_key, normalized)
 
 
 def validate_metadata(metadata):
@@ -122,7 +123,7 @@ def apply(manifest_path, commit=False, zotero=None):
     if manifest.get("approved") is not True:
         raise ValueError("Manifest must be reviewed and approved before commit")
     if not existing or not pdf_children or pdf_children[0]["data"].get("md5") != expected_md5:
-        client.authorize("Paideia reviewed paper additions")
+        client.authorize(ZOTERO_APP_NAME)
     if not existing:
         client.create([{"key": item_key_value, **manifest["record"]}])
     if pdf_children:

@@ -62,4 +62,20 @@ D-026 uses current reviewed claim IDs to connect concepts, supporting PDF pages,
 
 D-027 uses those reviewed concept profiles in private study posts and proposed Anki edits, with page citations and distinct labels for sourced examples, illustrative examples, and bilingual classroom suggestions (REQ-04/05/06/13).
 
+D-028 to D-032 record the owner decisions on the extraction pipeline redesign (`docs/08_development/EXTRACTION_PIPELINE_REDESIGN_PROPOSAL_2026-11-29.md`). D-029 approves phase 2, span-first extraction with independent checks, as implementation evidence for REQ-04/09/13/14; D-028 keeps extraction local (REQ-12). No requirement changes status.
+
+D-036 and D-037 change how Zotero writes are authorized, not what may be written (REQ-03/10/13). D-037 sends owner-approved, metadata-only references through the Zotero Web API with duplicate checks and readback; PDFs stay local under D-020. This is implementation evidence for REQ-03 connectors and REQ-13 provenance gates. No requirement changes status. See `docs/08_development/PAPER_IMPORT_PILOT.md`.
+
+D-038 lets a verified OCLC number identify a book or chapter that has no DOI or ISBN. It widens which references can be imported, not what may be written; duplicate checks, approval and readback still apply (REQ-03/13). No requirement changes status.
+
+D-039 lets a reporter citation identify a court case, and an official government https URL identify a report with no other identifier. Like D-038 it widens which references can be imported, not what may be written (REQ-03/13). No requirement changes status.
+
+## Ontology and graph reuse decisions, 2026-12-12
+
+D-040 to D-045 follow the [ontology and graph research report](../06_open_source/ONTOLOGY_GRAPH_RESEARCH_REPORT_2026-12-12.md). The owner delegated them to the agent. D-040 sets a standards mapping rule for the future concept, claim and relation tables (REQ-09/13/14). D-041 approves a fictional-data experiment with test-only libraries (REQ-09/10/13). D-042 fixes relation types and their evidence rules (REQ-09/13). D-043 keeps OpenAlex within its free allowance (REQ-03/10). D-044 sets a provisional graph-engine threshold (REQ-09/14/18). D-045 leaves REQ-09 and D-005 unchanged. No requirement changes status.
+
+D-046 (owner) adds `causes` (efficient cause) and `for_the_sake_of` (final cause) to the D-042 relation types, with an explicit-span and attribution rule (REQ-09/13/16). No requirement changes status.
+
+D-047 (owner) adds eight learning relations, adapted from the owner's LP2 project, for Objective, LearningObject and review records (REQ-05/06/08/09). No requirement changes status.
+
 D-057 adds a bounded local pilot for exact source claim revisions, concept reconciliation, and separate source, graph, reader, and Anki readiness (REQ-04/05/06/09/11/13). It preserves the D-022 approval gate and the D-023/D-024 editorial gates. See `docs/08_development/SOURCE_CLAIM_WORKFLOW.md`.
