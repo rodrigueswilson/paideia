@@ -66,6 +66,10 @@ D-028 to D-032 record the owner decisions on the extraction pipeline redesign (`
 
 D-036 and D-037 change how Zotero writes are authorized, not what may be written (REQ-03/10/13). D-037 sends owner-approved, metadata-only references through the Zotero Web API with duplicate checks and readback; PDFs stay local under D-020. This is implementation evidence for REQ-03 connectors and REQ-13 provenance gates. No requirement changes status. See `docs/08_development/PAPER_IMPORT_PILOT.md`.
 
+D-038 lets a verified OCLC number identify a book or chapter that has no DOI or ISBN. It widens which references can be imported, not what may be written; duplicate checks, approval and readback still apply (REQ-03/13). No requirement changes status.
+
+D-039 lets a reporter citation identify a court case, and an official government https URL identify a report with no other identifier. Like D-038 it widens which references can be imported, not what may be written (REQ-03/13). No requirement changes status.
+
 ## Ontology and graph reuse decisions, 2026-12-12
 
 D-040 to D-045 follow the [ontology and graph research report](../06_open_source/ONTOLOGY_GRAPH_RESEARCH_REPORT_2026-12-12.md). The owner delegated them to the agent. D-040 sets a standards mapping rule for the future concept, claim and relation tables (REQ-09/13/14). D-041 approves a fictional-data experiment with test-only libraries (REQ-09/10/13). D-042 fixes relation types and their evidence rules (REQ-09/13). D-043 keeps OpenAlex within its free allowance (REQ-03/10). D-044 sets a provisional graph-engine threshold (REQ-09/14/18). D-045 leaves REQ-09 and D-005 unchanged. No requirement changes status.
