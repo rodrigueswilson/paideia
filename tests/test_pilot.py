@@ -87,6 +87,9 @@ class PilotHTTPTests(unittest.TestCase):
             try:
                 with urlopen(base + "/") as response:
                     self.assertIn(b"Synthetic-only pilot", response.read())
+                with self.assertRaises(HTTPError) as error:
+                    urlopen(base + "/api/frameworks")
+                self.assertEqual(error.exception.code, 404)
                 payload = json.dumps({}).encode()
                 request = Request(base + "/api/import-sample", payload, {"Content-Type": "application/json"})
                 with urlopen(request) as response:

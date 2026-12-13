@@ -8,3 +8,5 @@
 - Fit: pure Python text extraction, small wheel, no OCR. Scanned documents and complex layouts are outside this pilot. Upstream [text-extraction guidance](https://pypdf.readthedocs.io/en/stable/user/extract-text.html) describes those limits.
 - Alternative: Research MCP's PDF processor is currently untracked in its working tree and brings a broader dependency path; compare it on authorized fixtures later.
 - Adoption state: pilot only. Reassess extraction fidelity, resource use, and security before importing arbitrary files or promoting this to the user-usable release.
+
+2026-11-26 bounded addition: D-016 authorizes reuse of the same pinned `pypdf==7.1.1` for local chapter bookmark planning and PDF splitting. The new tool limits source files to 200 MB, rejects encrypted files and requires review before Zotero writes. Its synthetic tests and read-only checks on two owner-identified books do not establish safety or extraction fidelity for arbitrary untrusted PDFs; broader adoption remains open.

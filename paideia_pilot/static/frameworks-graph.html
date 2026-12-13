@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Frameworks knowledge graph · Paideia</title>
+  <link rel="stylesheet" href="/frameworks.css">
+  <link rel="stylesheet" href="/masthead.css">
+  <link rel="stylesheet" href="/frameworks-graph.css">
+  <script src="/frameworks-graph.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="bar">
+      <a class="brand" href="/frameworks">Paideia</a>
+      <nav class="masthead-links" aria-label="Frameworks">
+        <a href="/frameworks">Posts</a>
+        <a href="/frameworks/graph?view=concepts" data-view="concepts">Concepts</a>
+        <a href="/frameworks/graph?view=claims" data-view="claims">Claims</a>
+        <a href="/frameworks/graph" data-view="map" aria-current="page">Connections</a>
+        <a class="pilot-link" href="/">Technical pilot</a>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <div class="intro">
+      <div><p class="kicker">Frameworks</p><h1>Knowledge graph</h1></div>
+      <button type="button" id="refresh-graph" class="quiet">Reload graph</button>
+    </div>
+    <p id="graph-status" class="status" role="status">Loading reviewed links…</p>
+    <section id="graph-overview" class="overview" aria-labelledby="overview-title" hidden>
+      <h2 id="overview-title" tabindex="-1">Concepts and claims</h2>
+      <div id="overview-concepts" class="overview-concepts" role="group" aria-label="Filter claims by concept"></div>
+      <p id="overview-count" class="status" role="status"></p>
+      <section id="concept-profile" class="concept-profile" aria-labelledby="profile-title" hidden>
+        <h3 id="profile-title" tabindex="-1"></h3>
+        <div id="profile-body"></div>
+      </section>
+      <div id="connections-view">
+        <p class="map-nav-hint" id="map-navigation">Select a concept for its definition or a claim for its evidence and reasoning.</p>
+        <div class="map-scroll" tabindex="0" role="region" aria-label="Scrollable connections map" aria-describedby="map-navigation">
+          <div class="map-canvas" id="map-canvas">
+            <svg id="connection-lines" aria-hidden="true" focusable="false"></svg>
+            <div class="map-column"><h3>Concepts</h3><ul id="map-concepts"></ul></div>
+            <div class="map-column"><h3>Reviewed claims</h3><ul id="map-claims"></ul></div>
+          </div>
+        </div>
+      </div>
+      <ul id="overview-claims" class="overview-claims" aria-label="Reviewed claims" hidden></ul>
+    </section>
+    <div id="graph-view" hidden>
+      <button type="button" id="back-to-overview" class="quiet back-to-overview">Back to overview</button>
+      <div class="graph-layout">
+      <aside class="graph-picker" aria-labelledby="browse-title">
+        <h2 id="browse-title">Browse by concept</h2>
+        <label for="concept-select">Concept</label>
+        <select id="concept-select"></select>
+        <h3 id="claims-title">Reviewed claims</h3>
+        <ul id="claim-list" aria-labelledby="claims-title"></ul>
+      </aside>
+      <article class="graph-detail" aria-labelledby="selected-claim">
+        <div class="concept-node">
+          <p class="kicker" id="concept-label">Concept</p>
+          <div id="related-concepts" class="concept-links"></div>
+        </div>
+        <div id="about" class="edge-label" aria-hidden="true">About</div>
+        <div class="claim-node">
+          <p class="kicker">Claim</p>
+          <h2 id="selected-claim" tabindex="-1"></h2>
+          <details class="claim-identity"><summary>Claim ID</summary><code id="claim-id"></code></details>
+        </div>
+        <div class="cer-branches">
+          <section aria-labelledby="evidence-title">
+            <div class="graph-node">
+              <h3 id="evidence-title">Evidence</h3>
+              <ul id="evidence-list"></ul>
+            </div>
+          </section>
+          <section aria-labelledby="reasoning-title">
+            <div class="graph-node">
+              <h3 id="reasoning-title">Reasoning</h3>
+              <p id="reasoning" class="review-reasoning"></p>
+              <small id="reasoning-origin">Recorded evidence review</small>
+            </div>
+          </section>
+        </div>
+        <div class="graph-branches">
+          <section aria-labelledby="posts-title">
+            <p class="edge-label" aria-hidden="true">Study further</p>
+            <div class="graph-node">
+              <h3 id="posts-title">Approved study posts</h3>
+              <ul id="study-post-list"></ul>
+            </div>
+          </section>
+          <section aria-labelledby="anki-title">
+            <p class="edge-label" aria-hidden="true">Practiced with</p>
+            <div class="graph-node">
+              <h3 id="anki-title">Anki cards</h3>
+              <ul id="anki-list"></ul>
+            </div>
+          </section>
+        </div>
+      </article>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

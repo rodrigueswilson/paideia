@@ -1,0 +1,18 @@
+.masthead { background: #224a3b; color: #fffdf5; padding: 0; }
+.masthead .bar {
+  max-width: 1280px;
+  margin: auto;
+  padding: 13px clamp(18px, 4.4vw, 60px);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.masthead .brand { color: inherit; font: 1.55rem Georgia, "Times New Roman", serif; text-decoration: none; }
+.masthead-links { display: flex; flex-wrap: wrap; gap: 4px; }
+.masthead-links a { color: #fffdf5; padding: 5px 8px; border-radius: 4px; font-size: .93rem; text-decoration: none; }
+.masthead-links a:hover, .masthead-links a[aria-current] { background: #e1ecdf; color: #17382a; }
+.masthead-links .pilot-link { color: #e2ecdf; }
+.masthead-links .pilot-link:hover, .masthead-links .pilot-link[aria-current] { color: #17382a; }
+.masthead a:focus-visible { outline: 3px solid #e3ad3f; outline-offset: 3px; }
