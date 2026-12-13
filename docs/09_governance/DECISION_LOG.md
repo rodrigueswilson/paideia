@@ -96,6 +96,21 @@ For future decisions record ID, status, date, approver, context, alternatives, e
 - Affected requirements: REQ-10/11/18 and governance of all public project files.
 - Superseded decision: None.
 
+## D-062 — R3 concept candidates (phase 3 of the extraction redesign, first part)
+
+- Status/date/approver: Confirmed, 2026-12-13, owner ("start R3, concept extraction"). This is the D-029 approval for this bounded part of phase 3; R4 (relations) still needs its own.
+- Numbering: Follows D-061. Renumber under D-032 if main differs at merge.
+- Scope: retrieval design section 7.2, in the Git-ignored retrieval trial store only.
+  - The local drafter (`qwen3:14b`, D-033, through the project's loopback Ollama) proposes terms and defining quotes per chunk.
+  - Code aligns every term and quote to the stored text and rejects any that does not align.
+  - A concept candidate is created only where at least one aligned defining span exists.
+  - Merge candidates come from string variants, abbreviations and embedding similarity (R2 model). Nothing merges automatically.
+  - The 22 reviewed Frameworks concept profiles are imported as accepted seeds with their reviewed definitions and source references.
+- Review gate: D-042 is unchanged. Every machine-proposed concept, alias and merge stays `candidate` until a `decisions` row records a reviewer's decision on its exact revision. Agent relevance judgments made for the precision measurement are evaluation labels, not decisions.
+- Not in scope: relations (R4), external vocabulary matching (ERIC, Wikidata), query expansion from accepted aliases (needs accepted aliases first), and the interference-pattern record (design D6).
+- Affected requirements: REQ-14 (implementation evidence only).
+- Superseded decision: None.
+
 ## D-061 — R5 read-only agent interface over the retrieval store
 
 - Status/date/approver: Confirmed, 2026-12-13, owner ("start R5, the read-only agent interface").
