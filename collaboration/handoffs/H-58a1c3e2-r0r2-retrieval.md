@@ -3,7 +3,7 @@
 - Recipient: owner; the LP2 interference study session
 - Task IDs: T-58a1c3e2-r0r2-retrieval
 - Base: `claude/retrieval-kg-design-b042de` (PR #17), on `main` at `593a23e`
-- Status: completed (implementation and evaluation; R3–R5 not started)
+- Status: R0–R2 and R5 completed; R3 first run measured, not ready for review (D-062); R4 not started
 
 ## Work completed
 - New retrieval modules: `corpus/retrieval.py`, `corpus/ipa_remap.py`, `corpus/embeddings.py`, `corpus/retrieval_eval.py`, `corpus/retrieval_bench.py`. Additive CLI subcommands in `corpus/cli.py`. Existing stores and `store.connect` behaviour are unchanged.
@@ -31,5 +31,7 @@
 
 ## Next recommended actions
 - R5 done under D-061: `corpus/access.py`, `corpus/mcp_server.py`, `tests/test_corpus_access.py`, `docs/08_development/RETRIEVAL_AGENT_INTERFACE.md`. Concept tools wait for R3–R4.
-- Owner: review PR #18; decide whether R3–R4 (concepts and relations) start next.
+- R3 (D-062) first run: `corpus/concepts.py`, `tests/test_corpus_concepts.py`, report `docs/08_development/R3_CONCEPT_CANDIDATES_EVAL_2026-12-13.md`. 2,529 concept candidates; held-out precision 0.46 concept, 0.24 concept with defining span; abbreviation merges 5/5, embedding merges 0.31. READ 520 seeds are left out of this store by owner decision.
+- **Next R3 session (owner deferred it on 2026-12-13):** add a verifying model pass per concept candidate ("is this a domain concept?", "does this quote define it?"), batched by chunk, as a separate cached stage. The 3,255 proposal calls are cached in `model_calls` and are not repeated while the proposal prompt is unchanged. Keep only abbreviation merges and embedding pairs ≥ 0.95. Re-measure on a fresh held-out sample with a new seed, and ask the owner to spot-check a slice of agent grades (D-034). Start Ollama with `OLLAMA_MODELS=G:/Paideia-ollama/models OLLAMA_HOST=127.0.0.1:11434 G:/Paideia-ollama/ollama.exe serve`.
+- Owner: review PR #18. R4 (relations) needs its own approval and should wait for a usable R3 queue.
 - LP2 study: treat the listed gap topics as unsupported until a source is added.
