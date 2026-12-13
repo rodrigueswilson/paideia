@@ -40,4 +40,4 @@ Local open-weight models for R2 of `docs/08_development/RETRIEVAL_KG_DESIGN_2026
 | bge-m3 | https://huggingface.co/BAAI/bge-m3 | 5617a9f61b028005a4858fdac845db406aefb181 | MIT | 2.3 GB, pytorch_model.bin (weights_only load) | Dense embeddings, candidate 2 | Trial (D-059) |
 | bge-reranker-v2-m3 | https://huggingface.co/BAAI/bge-reranker-v2-m3 | 953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e | Apache-2.0 | 2.3 GB, safetensors | Cross-encoder reranker | Trial (D-059) |
 
-Known limit: the installed `torch` is a CPU-only build, so these models run on the CPU. A CUDA build of torch would use the 4090 but changes the shared Docling environment and needs a separate owner decision.
+Runtime: the shared Docling environment has a CPU-only `torch`. Under D-060 the models run in a separate, Git-ignored environment with `torch==2.15.0+cu132` from the official PyTorch index, on the RTX 4090; the shared environment is unchanged.

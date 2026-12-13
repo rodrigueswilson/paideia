@@ -96,6 +96,24 @@ For future decisions record ID, status, date, approver, context, alternatives, e
 - Affected requirements: REQ-10/11/18 and governance of all public project files.
 - Superseded decision: None.
 
+## D-060 — separate CUDA environment for retrieval models
+
+- Status/date/approver: Confirmed, 2026-12-13, owner ("Install CUDA torch so it uses the 4090").
+- Numbering: Follows D-059. Renumber under D-032 if main differs at merge.
+- Context: The shared Docling environment has a CPU-only `torch` 2.15.0 build. D-059 models ran at about 2 units per second on the CPU.
+- Alternatives considered:
+  - Replace torch in the shared environment. Rejected: another session's Docling ingest uses it, and its constraints pin torch.
+  - Stay on the CPU.
+  - A separate environment used only for retrieval models (chosen).
+- Consequence:
+  - A Git-ignored `.venv` in the retrieval worktree holds `torch==2.15.0+cu132` from the official PyTorch index (https://download.pytorch.org/whl/cu132). The torch version matches the Docling pin; cu132 runs on the installed driver, which supports CUDA 13.3.
+  - It also holds `transformers`, `tokenizers`, `safetensors`, `huggingface-hub`, `numpy` and `pypdf`, at the versions pinned in `constraints-docling.txt` and `requirements-docling.txt`.
+  - The environment has no Docling. Docling and chunking keep running in the shared environment.
+  - The shared environment and its pins are unchanged.
+  - Measured on 6,126 units: Qwen3-Embedding-0.6B embeds them in 39 s and bge-m3 in 15 s, against more than 30 minutes per model on the CPU.
+- Affected requirements: REQ-14 (implementation evidence only).
+- Superseded decision: None. Operates within D-059.
+
 ## D-059 — local embedding and reranking models
 
 - Status/date/approver: Confirmed, 2026-12-13, owner ("Ok proceed with the local models"), after asking whether local models are good enough.

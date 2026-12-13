@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS source_meta (
 CREATE TABLE IF NOT EXISTS node_zones (
     node_id TEXT PRIMARY KEY REFERENCES nodes(node_id),
     extraction_id TEXT NOT NULL,
-    zone TEXT NOT NULL CHECK(zone IN ('front','body','references','appendix','furniture')),
+    zone TEXT NOT NULL CHECK(zone IN ('front','body','references','appendix','index','furniture')),
     lang TEXT NOT NULL CHECK(lang IN ('en','pt','mixed','und'))
 );
 CREATE INDEX IF NOT EXISTS idx_node_zones_extraction ON node_zones(extraction_id, zone);
@@ -58,15 +58,16 @@ CREATE VIRTUAL TABLE IF NOT EXISTS unit_fts USING fts5(
 );
 """
 
-ZONES_STAGE, ZONES_VERSION = "zones", "3"
+ZONES_STAGE, ZONES_VERSION = "zones", "4"
 UNITS_STAGE, UNITS_VERSION = "units", "1"
 REFERENCES = re.compile(r"^\s*(?:[\dIVX]+\.?\s*)?(references?|bibliography|works cited|literature cited|"
                         r"refer[eê]ncias(?: bibliogr[aá]ficas)?|bibliografia|referencias)\s*:?\s*$", re.I)
 APPENDIX = re.compile(r"^\s*(?:[\dIVX]+\.?\s*)?(appendix|appendices|anexos?|ap[eê]ndices?|supplementary)\b", re.I)
+INDEX = re.compile(r"^\s*((name|subject|author|general|language)\s+)?index(es)?\s*$", re.I)
 FRONT = re.compile(r"^\s*(abstract|resumo|resumen|r[ée]sum[ée]|key\s*words|keywords|palavras[- ]chave)\b", re.I)
 PT_WORDS = frozenset("de que não uma para com os das dos em é da do como mais ou se foi são pelo pela nos nas entre".split())
 EN_WORDS = frozenset("the of and to is that in for with are this was were by on as be which from".split())
-ZONE_PARAMS = {"references": REFERENCES.pattern, "trailing_citations": 5, "appendix": APPENDIX.pattern, "front": FRONT.pattern,
+ZONE_PARAMS = {"references": REFERENCES.pattern, "index": INDEX.pattern, "trailing_citations": 5, "appendix": APPENDIX.pattern, "front": FRONT.pattern,
                "lang_min_words": 8}
 UNIT_PARAMS = {"chunker": "docling_core.HybridChunker", "max_tokens": 380, "merge_peers": True,
                "token_estimate": "words*1.33", "table_rows": True}
@@ -90,8 +91,12 @@ def language(text: str, min_words: int = 8) -> str:
     return "mixed" if pt or en else "und"
 
 
-def zone_rows(nodes) -> list[tuple]:
-    """Assign a zone to each node, walking reading order; headings switch the zone."""
+def zone_rows(nodes, book: bool = False) -> list[tuple]:
+    """Assign a zone to each node, walking reading order; headings switch the zone.
+
+    In an article, matter after the reference list is back matter. In a book a
+    reference list may close a chapter, so the next ordinary heading returns to body.
+    """
     zone, rows = "front", []
     for node in nodes:
         if node["is_furniture"]:
@@ -101,8 +106,10 @@ def zone_rows(nodes) -> list[tuple]:
             heading = " ".join(node["text"].split())
             if REFERENCES.match(heading):
                 zone = "references"
-            elif APPENDIX.match(heading) or zone in ("references", "appendix"):
-                zone = "appendix"  # matter after the reference list is back matter
+            elif INDEX.match(heading):
+                zone = "index"
+            elif APPENDIX.match(heading) or (not book and zone in ("references", "appendix")):
+                zone = "appendix"  # in an article, matter after the reference list is back matter
             elif FRONT.match(heading):
                 zone = "front"
             else:
@@ -147,10 +154,13 @@ def run_zones(db, extraction_id, params):
     ensure_schema(db)
     nodes = db.execute("""SELECT node_id, label, text, heading_level, is_furniture FROM nodes
                           WHERE extraction_id=? AND in_reading_order=1 ORDER BY ordinal""", (extraction_id,)).fetchall()
+    item_type = db.execute("""SELECT m.item_type FROM extractions e JOIN source_meta m USING(document_id)
+                              WHERE e.extraction_id=?""", (extraction_id,)).fetchone()
+    book = bool(item_type) and item_type[0] == "book"
     texts = {node["node_id"]: node["text"] for node in nodes}
     db.execute("DELETE FROM node_zones WHERE extraction_id=?", (extraction_id,))
     rows = [(node_id, extraction_id, zone, language(texts[node_id], params["lang_min_words"]))
-            for node_id, zone in zone_rows(nodes)]
+            for node_id, zone in zone_rows(nodes, book)]
     db.executemany("INSERT INTO node_zones VALUES (?,?,?,?)", rows)
     counts = {}
     for _, _, zone, _ in rows:

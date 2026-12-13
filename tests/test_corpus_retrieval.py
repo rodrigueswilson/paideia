@@ -45,6 +45,15 @@ class ZoneTest(unittest.TestCase):
         self.assertEqual(zones["n1"], "body")
         self.assertTrue(all(zones[n["node_id"]] == "references" for n in cites))
 
+    def test_books_return_to_body_after_a_chapter_reference_list(self):
+        nodes = [node(0, "Chapter 1", "section_header", 1), node(1, "Text."), node(2, "References", "section_header", 1),
+                 node(3, "Smith, J. 2001. One."), node(4, "Chapter 2", "section_header", 1), node(5, "More text."),
+                 node(6, "Name index", "section_header", 1), node(7, "Smith, 12, 40")]
+        zones = dict(retrieval.zone_rows(nodes, book=True))
+        self.assertEqual([zones[f"n{i}"] for i in range(8)],
+                         ["body", "body", "references", "references", "body", "body", "index", "index"])
+        self.assertEqual(dict(retrieval.zone_rows(nodes))["n5"], "appendix")
+
     def test_too_few_citations_stay_body(self):
         nodes = [node(0, "Intro", "section_header", 1), node(1, "Smith, J. 2001. One."), node(2, "Text.")]
         self.assertEqual(set(dict(retrieval.zone_rows(nodes)).values()), {"body"})
