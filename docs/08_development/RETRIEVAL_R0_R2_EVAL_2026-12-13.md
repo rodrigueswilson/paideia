@@ -98,11 +98,21 @@ Hybrid Qwen3 + reranker, compared with zoned BM25, across all 40 queries:
    - **Depth 100 and depth 50 tie on Q-INT.** Depth 100 is the default because it fixes a known recall miss: the reranker scores the Portuguese false-friends list highly (0.94, while the dense top hits score below −4). At depth 50 the list never reached the reranker, because dense search ranked it 423rd. At depth 100 it ranks first for "Portuguese English false friends".
    - **The cost** is 0.33 s per query on the GPU, against 0.2 s.
    - **A paraphrase without the words "false friends" still misses the list.**
+9. **bge-m3 with the reranker ties Qwen3 with the reranker.**
+   - Setup: the same pipeline (no cap, rerank depth 100) with bge-m3 as the dense model. It brought 19 new passages into the top 10, which the same judges graded in a third round. Every top 10 is fully judged: 1,423 grades.
+
+   | Reranked hybrid, no cap, depth 100 | Tuning | Held-out | All 40 | Strict recall@10 (all) |
+   |---|---|---|---|---|
+   | Qwen3-Embedding-0.6B | 0.719 | 0.796 | 0.755 | 0.511 |
+   | bge-m3 | 0.697 | 0.795 | 0.744 | 0.492 |
+
+   - bge-m3 minus Qwen3, nDCG@10: −0.022 on tuning (95% CI −0.045 to 0.001) and −0.000 on held-out (CI −0.019 to 0.022).
+   - Both put the false-friends list first, and both take about 0.35 s per query. With the reranker running, embedding time is not what limits speed.
+   - Qwen3 stays the default because it is slightly ahead on tuning. bge-m3 is an equivalent fallback: it embeds 2.6 times faster, but its official weights are pickle-only.
 
 ## Limits
 - There is one agent judge per query and no agreement measure. The queries were written by the same agent that built the systems.
 - 19 held-out queries give wide intervals.
-- The reranker was tested only after Qwen3 fusion; bge-m3 with the reranker is untested.
 - The OCR reference book comes from OCR, which lost its diacritics. Keyword search strips diacritics, so search is unaffected, but quotes need the page image.
 
 ## Recommended defaults
@@ -110,5 +120,4 @@ Hybrid Qwen3 + reranker, compared with zoned BM25, across all 40 queries:
 - Per-source cap: off by default (now the code default). A CLI option keeps it available for breadth.
 - Rerank depth: 100 (now the code default).
 - Next steps:
-  - Try bge-m3 with the reranker.
   - Then R5, the read-only agent interface.

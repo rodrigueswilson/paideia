@@ -24,7 +24,7 @@
 
 ## Unresolved issues
 - Resolved: the per-source cap is now off by default and the rerank depth is 100. A second judging round (165 passages, same judges) measured both choices (report finding 8).
-- bge-m3 with the reranker is untested.
+- Resolved: bge-m3 with the reranker ties Qwen3 with the reranker; Qwen3 stays the default (report finding 9).
 - Relevance judgments come from one agent judge per query, with no agreement measured.
 - Seven queries found no fully answering source. Five are covered by Zotero items held only as PDFs, which are not in the ingest store. Q20 was a retrieval miss on OCR text mislabelled as a heading; units now include such orphans. fazer and make/do is unsupported.
 - Resolved: book units now carry their chapter, taken from running page headers (report finding 7).
