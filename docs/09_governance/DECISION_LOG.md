@@ -105,7 +105,7 @@ For future decisions record ID, status, date, approver, context, alternatives, e
   - Code aligns every term and quote to the stored text and rejects any that does not align.
   - A concept candidate is created only where at least one aligned defining span exists.
   - Merge candidates come from string variants, abbreviations and embedding similarity (R2 model). Nothing merges automatically.
-  - The 22 reviewed Frameworks concept profiles are imported as accepted seeds with their reviewed definitions and source references.
+  - Seeds: the code can import reviewed concept profiles as accepted seeds. The owner decided (2026-12-13) to leave the READ 520 Frameworks seeds out of the interference store for now, because they are a different subject; whether to seed later is to be decided from data.
 - Review gate: D-042 is unchanged. Every machine-proposed concept, alias and merge stays `candidate` until a `decisions` row records a reviewer's decision on its exact revision. Agent relevance judgments made for the precision measurement are evaluation labels, not decisions.
 - Not in scope: relations (R4), external vocabulary matching (ERIC, Wikidata), query expansion from accepted aliases (needs accepted aliases first), and the interference-pattern record (design D6).
 - Affected requirements: REQ-14 (implementation evidence only).
