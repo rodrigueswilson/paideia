@@ -35,8 +35,8 @@ All paths below are placeholders; keep the store under the Git-ignored `data/` d
 ```
 python -m corpus import-ingest --db data/corpus.sqlite --source-db data/<ingest-store>.sqlite --zotero-library-id N --zotero-item-key KEY [--extraction ID]
 python -m corpus build --db data/corpus.sqlite --pdf <local-pdf> --source-manifest data/<manifest>.json --zotero-item-key KEY [--book-manifest data/<book-manifest>.json] [--folio-plan data/<plan>.json]
-python -m corpus build --db data/corpus.sqlite --pdf <local-pdf> [--original-pdf-start N] [--printed-page-start N] [--whole-book]
-python -m corpus build --db data/corpus.sqlite --pdf <local-pdf> --docling-json <saved export_to_dict() JSON>
+python -m corpus build --db data/corpus.sqlite --pdf <local-pdf> --folio-plan data/<plan>.json [--original-pdf-start N] [--printed-page-start N] [--whole-book]
+python -m corpus build --db data/corpus.sqlite --pdf <local-pdf> --folio-plan data/<plan>.json --docling-json <saved export_to_dict() JSON>
 python -m corpus restructure --db data/corpus.sqlite [--extraction ID] [--force]
 python -m corpus query --db data/corpus.sqlite "delayed feedback" [--any] [--prefix] [--limit 10]
 python -m corpus align --db data/corpus.sqlite --candidates <candidates or legacy claim-candidate JSON>
@@ -49,6 +49,8 @@ python -m corpus upgrade-trial-tally --manual-check <run>/private/manual-check.j
 python -m corpus map-sentences --db data/corpus.sqlite (--from-extraction OLD --to-extraction NEW | --from-db <earlier store>) [--force]
 python -m corpus follow-sentence --db data/corpus.sqlite --sentence-id OLD_SENTENCE --to-extraction NEW
 ```
+
+Printed page labels (D-066): `build` refuses a PDF without a reviewed folio plan, given with `--folio-plan` (with or without a source manifest) or through the parent book; make one with `python -m source_ingest plan-folios` and review its pending pages. `import-ingest` refuses a source whose ingest-store pages have no reviewed folio; ingest it with its `--folio-plan` first. `--without-folios` skips the check on purpose, for either command. The upgrade trial adds it for sources whose list entry has no `folio_plans`.
 
 `import-ingest` opens the ingest store read-only and needs neither the PDF, Zotero nor Docling. It works for extractions ingested since `source_ingest` began saving exports (`docling_exports`, commit `33070eb`). It checks the export's hash and that the extraction ID follows the shared formula.
 

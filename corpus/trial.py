@@ -77,6 +77,8 @@ def build_arguments(source: dict, db: Path, trial_version: str | None) -> list[s
             args += [flag, str(source[key])]
     for plan in source.get("folio_plans") or []:
         args += ["--folio-plan", plan]
+    if not source.get("folio_plans"):
+        args.append("--without-folios")  # trial stores compare extractions; they are not cited from
     if source.get("whole_book"):
         args.append("--whole-book")
     if trial_version:

@@ -79,12 +79,15 @@ def _report(document_id, extraction_id, results, db) -> dict:
 def build(db_path, pdf_path, *, docling_json=None, converter=None, original_pdf_start=None,
           printed_page_start=None, is_whole_book=False, zotero_library_id=None, zotero_item_key=None,
           source_manifest=None, book_manifest=None, folio_plans=(), force=False,
-          load_document=convert.load_document, docling_trial_version=None) -> dict:
+          load_document=convert.load_document, docling_trial_version=None, without_folios=False) -> dict:
     """Build from a PDF.
 
     With ``source_manifest`` the page map follows that approved intake record, plus
     ``book_manifest`` and ``folio_plans`` exactly as in ``source_ingest``. Otherwise
-    the offsets given here are used.
+    the offsets given here are used, with any folio plan of this PDF.
+
+    The PDF needs a reviewed printed folio plan (D-066), given in ``folio_plans`` or
+    through the parent book; ``without_folios=True`` builds without one on purpose.
     """
     pdf_path = Path(pdf_path)
     folio_plans = tuple(folio_plans)
@@ -101,11 +104,13 @@ def build(db_path, pdf_path, *, docling_json=None, converter=None, original_pdf_
                                                        "printed_page_start", "original_book_item_key",
                                                        "zotero_attachment_key")}
         else:
-            if book_manifest or folio_plans:
-                raise ValueError("A book manifest or folio plan needs the source manifest it was reviewed with")
+            if book_manifest:
+                raise ValueError("A book manifest needs the source manifest it was reviewed with")
             source = pages.plain_source(digest(pdf_path), original_pdf_start=original_pdf_start,
                                         printed_page_start=printed_page_start, is_whole_book=is_whole_book)
             intake = {key: source[key] for key in ("item_type", "original_pdf_start", "printed_page_start")}
+        if not without_folios:
+            pages.require_review(pdf_path, source, book_manifest=book_manifest, folio_plans=folio_plans)
         document_id = register_document(db, pdf_path, zotero_library_id=zotero_library_id,
                                         zotero_item_key=zotero_item_key)
         results = []
@@ -138,8 +143,12 @@ def build(db_path, pdf_path, *, docling_json=None, converter=None, original_pdf_
 
 
 def build_from_ingest(db_path, source_db_path, *, zotero_library_id: int, zotero_item_key: str,
-                      extraction_id: str | None = None, force=False, load_document=convert.load_document) -> dict:
+                      extraction_id: str | None = None, force=False, load_document=convert.load_document,
+                      without_folios=False) -> dict:
     """Build from an existing ``source_ingest`` store: its page map and its saved Docling export.
+
+    Every page must carry a reviewed printed folio in the ingest store (D-066), unless
+    ``without_folios=True``.
 
     Opens the ingest store read-only. Reads neither the PDF nor Zotero, and does not run
     Docling. Extractions ingested before exports were saved have no ``docling_exports`` row;
@@ -166,6 +175,8 @@ def build_from_ingest(db_path, source_db_path, *, zotero_library_id: int, zotero
             extraction_id = saved[0]
         elif extraction_id not in saved:
             raise ValueError("That extraction has no saved Docling export")
+        if not without_folios:
+            pages.require_ingest_review(source_db, source_id, document_id)
         page_count = source_db.execute("SELECT COUNT(*) FROM source_pages WHERE source_id=? AND document_id=?",
                                        (source_id, document_id)).fetchone()[0]
         existing = db.execute("SELECT byte_size, page_count FROM documents WHERE document_id=?",

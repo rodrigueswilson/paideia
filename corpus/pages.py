@@ -32,6 +32,31 @@ def plain_source(document_id: str, *, original_pdf_start=None, printed_page_star
             "original_pdf_start": original_pdf_start, "printed_page_start": printed_page_start}
 
 
+NO_REVIEW = ("No reviewed printed folio plan for this PDF; run `python -m source_ingest plan-folios`, "
+             "review it and pass --folio-plan (or --without-folios)")
+
+
+def require_review(path: Path, source: dict, *, book_manifest=None, folio_plans=()) -> None:
+    """Refuse a PDF whose pages have no reviewed printed folios (D-066), directly or through its parent book."""
+    plans = folio_plan.load_plans(folio_plans)
+    parent = page_map.ParentBook(book_manifest, plans) if book_manifest else None
+    page_map.check_plan_targets(plans, [source], parent)
+    pages = page_map.records(source, path, parent)
+    if page_map.select_review({**source, "source_pdf": str(path)}, pages, plans, parent) is None:
+        raise ValueError(NO_REVIEW)
+
+
+def require_ingest_review(source_db, source_id: str, document_id: str) -> None:
+    """Refuse an ingest-store source whose pages lack reviewed printed folios (D-066)."""
+    if not page_map.folio_columns(source_db):
+        raise ValueError("The ingest store predates reviewed folios; " + NO_REVIEW)
+    missing = source_db.execute("""SELECT COUNT(*) FROM source_pages WHERE source_id=? AND document_id=?
+                                   AND folio_review_id IS NULL""", (source_id, document_id)).fetchone()[0]
+    if missing:
+        raise ValueError(f"{missing} pages of this source have no reviewed printed folio in the ingest store; "
+                         "ingest it with its reviewed --folio-plan (or pass --without-folios)")
+
+
 def page_rows(path: Path, source: dict, *, book_manifest=None, folio_plans=()) -> list[tuple]:
     """Return ``(Page, reviewed_folio, folio_review_id, width, height)`` per page."""
     plans = folio_plan.load_plans(folio_plans)
