@@ -213,6 +213,8 @@ class Cmi5Test(unittest.TestCase):
         self.assertEqual(feed["remaining"], 1)
         self.assertEqual(feed["next"]["au"], 1)
         self.assertEqual((feed["done"][0]["result"]["raw"], feed["done"][0]["result"]["max"]), (7, 8))
+        res = self.app.courses("feed")[0]["results"]
+        self.assertEqual((res[0]["part"], res[0]["raw"], res[0]["max"]), ("stage", 7, 8))
         self.assertEqual(self.call("POST", "/api/cmi5/launch", {"course": feed_key, "return": "https://x.test"})[0], 400)
 
     def test_delete_records(self):

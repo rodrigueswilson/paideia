@@ -273,8 +273,13 @@ class Cmi5:
         for r in rows:
             s = json.loads(r["body"])
             score = s.get("result", {}).get("score", {})
+            ext = s.get("result", {}).get("extensions", {})
+            parts = s["object"]["id"].rsplit("/", 2)
             out.append({"activity": s["object"].get("definition", {}).get("name", {}).get("en-US", s["object"]["id"]),
-                        "raw": score.get("raw"), "max": score.get("max"), "timestamp": s["timestamp"]})
+                        "id": s["object"]["id"], "part": parts[-2] if len(parts) == 3 else "",
+                        "raw": score.get("raw"), "max": score.get("max"), "timestamp": s["timestamp"],
+                        "points": ext.get("https://paideia.local/xapi/extensions/points"),
+                        "points_max": ext.get("https://paideia.local/xapi/extensions/points-max")})
         return out
 
     # --------------------------------------------------------------------------------------------------- launch
