@@ -47,7 +47,7 @@ class DoclingDocumentTest(unittest.TestCase):
         with TemporaryDirectory() as folder:
             pdf = Path(folder) / "synthetic.pdf"
             pdf.write_bytes(synthetic_book_pdf())
-            result = builder.build(Path(folder) / "c.sqlite", pdf, docling_json=DOCLING_JSON)
+            result = builder.build(Path(folder) / "c.sqlite", pdf, docling_json=DOCLING_JSON, without_folios=True)
             db = connect(Path(folder) / "c.sqlite")
             try:
                 row = db.execute("SELECT origin, docling_version FROM extractions").fetchone()
@@ -83,11 +83,16 @@ class IngestStoreImportTest(unittest.TestCase):
             ingest(manifest_path, root / "sources.sqlite", commit=True, client=zotero, converter=converter,
                    without_folios=True)
 
+            with self.assertRaisesRegex(ValueError, "2 pages of this source have no reviewed printed folio"):
+                builder.build_from_ingest(root / "corpus.sqlite", root / "sources.sqlite",
+                                          zotero_library_id=42, zotero_item_key="SRC12345")
             imported = builder.build_from_ingest(root / "corpus.sqlite", root / "sources.sqlite",
-                                                 zotero_library_id=42, zotero_item_key="SRC12345")
+                                                 zotero_library_id=42, zotero_item_key="SRC12345",
+                                                 without_folios=True)
             again = builder.build_from_ingest(root / "corpus.sqlite", root / "sources.sqlite",
-                                              zotero_library_id=42, zotero_item_key="SRC12345")
-            direct = builder.build(root / "direct.sqlite", pdf, docling_json=DOCLING_JSON)
+                                              zotero_library_id=42, zotero_item_key="SRC12345",
+                                              without_folios=True)
+            direct = builder.build(root / "direct.sqlite", pdf, docling_json=DOCLING_JSON, without_folios=True)
             db, other = connect(root / "corpus.sqlite"), connect(root / "direct.sqlite")
             try:
                 self.assertEqual(db.execute("SELECT origin FROM extractions").fetchone()[0], "ingest_export")
@@ -116,9 +121,9 @@ class DoclingConversionTest(unittest.TestCase):
             pdf = Path(folder) / "synthetic.pdf"
             pdf.write_bytes(synthetic_book_pdf())
             db_path = Path(folder) / "c.sqlite"
-            result = builder.build(db_path, pdf)
+            result = builder.build(db_path, pdf, without_folios=True)
             self.assertTrue(result["stages"][1]["converted"])
-            again = builder.build(db_path, pdf)
+            again = builder.build(db_path, pdf, without_folios=True)
             self.assertEqual({stage["status"] for stage in again["stages"]}, {"skipped"})
             db = connect(db_path)
             try:

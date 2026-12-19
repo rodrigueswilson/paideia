@@ -135,6 +135,16 @@ For future decisions record ID, status, date, approver, context, alternatives, e
   2026-12-13 have not been relabelled; that is a separate task.
 - Affected requirements: REQ-03 (Zotero sources) and REQ-13 (source provenance); no status change.
 - Superseded decision: None.
+- Addendum, 2026-12-19 (owner: "Add the folio check to corpus build"): the corpus store has the same gate.
+  `corpus build` refuses a PDF without a reviewed folio plan (given with `--folio-plan`, now also without a
+  source manifest, or through the parent book), and `corpus import-ingest` refuses a source whose ingest-store
+  pages lack a reviewed folio. Both take `--without-folios`. The upgrade trial passes `--without-folios` for
+  sources with no plan, since its stores only compare Docling extractions.
+- Addendum, 2026-12-19 (owner: "The labeling should occur automatically before the ingestion"): `source_ingest
+  ingest` and `corpus build` make and auto-review a missing folio plan themselves, with the `plan-folios` rule,
+  and keep it in the private data directory. A plan that settles every page is used; pending pages stop the
+  commit or build, listed for review, and the hand-edited plan is reused on the next run. Labelling the Zotero
+  PDF itself stays with `paper_import` and `attach_pdf`, which already auto-review.
 
 ## D-065 — R3 concept candidates (phase 3 of the extraction redesign, first part)
 
