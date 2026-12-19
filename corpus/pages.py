@@ -36,13 +36,18 @@ NO_REVIEW = ("No reviewed printed folio plan for this PDF; run `python -m source
              "review it and pass --folio-plan (or --without-folios)")
 
 
-def require_review(path: Path, source: dict, *, book_manifest=None, folio_plans=()) -> None:
-    """Refuse a PDF whose pages have no reviewed printed folios (D-066), directly or through its parent book."""
+def has_review(path: Path, source: dict, *, book_manifest=None, folio_plans=()) -> bool:
+    """Whether the PDF's pages have reviewed printed folios (D-066), directly or through its parent book."""
     plans = folio_plan.load_plans(folio_plans)
     parent = page_map.ParentBook(book_manifest, plans) if book_manifest else None
     page_map.check_plan_targets(plans, [source], parent)
     pages = page_map.records(source, path, parent)
-    if page_map.select_review({**source, "source_pdf": str(path)}, pages, plans, parent) is None:
+    return page_map.select_review({**source, "source_pdf": str(path)}, pages, plans, parent) is not None
+
+
+def require_review(path: Path, source: dict, *, book_manifest=None, folio_plans=()) -> None:
+    """Refuse a PDF whose pages have no reviewed printed folios (D-066)."""
+    if not has_review(path, source, book_manifest=book_manifest, folio_plans=folio_plans):
         raise ValueError(NO_REVIEW)
 
 

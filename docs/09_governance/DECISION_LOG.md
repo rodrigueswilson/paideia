@@ -135,6 +135,11 @@ For future decisions record ID, status, date, approver, context, alternatives, e
   source manifest, or through the parent book), and `corpus import-ingest` refuses a source whose ingest-store
   pages lack a reviewed folio. Both take `--without-folios`. The upgrade trial passes `--without-folios` for
   sources with no plan, since its stores only compare Docling extractions.
+- Addendum, 2026-12-19 (owner: "The labeling should occur automatically before the ingestion"): `source_ingest
+  ingest` and `corpus build` make and auto-review a missing folio plan themselves, with the `plan-folios` rule,
+  and keep it in the private data directory. A plan that settles every page is used; pending pages stop the
+  commit or build, listed for review, and the hand-edited plan is reused on the next run. Labelling the Zotero
+  PDF itself stays with `paper_import` and `attach_pdf`, which already auto-review.
 
 ## D-060 — Games section and game posts in the feed
 

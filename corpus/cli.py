@@ -7,6 +7,8 @@ import json
 from pathlib import Path
 import sys
 
+from source_ingest.page_map import check_private_path
+
 from . import build as builder
 from . import crosswalk, scorer, search
 from .runner import history
@@ -41,6 +43,9 @@ def parser() -> argparse.ArgumentParser:
                      help="Reviewed folio plan (with --source-manifest); repeatable")
     run.add_argument("--without-folios", action="store_true",
                      help="Build without a reviewed printed folio plan (D-066)")
+    run.add_argument("--folio-dir", type=Path,
+                     help="Where a missing folio plan is made and auto-reviewed "
+                          "(default: folios beside the source manifest, else beside the store)")
     run.add_argument("--force", action="store_true", help="Re-run every stage even when unchanged")
     run.add_argument("--docling-trial-version",
                      help="Upgrade trial only: accept this installed Docling version instead of the pinned one")
@@ -245,13 +250,15 @@ def _jobs(args) -> list[tuple[str, list | None]]:
 def main(argv=None):
     args = parser().parse_args(argv)
     if args.command == "build":
+        if not args.without_folios:
+            check_private_path(args.folio_dir or builder.auto_folio_dir(args.db, args.source_manifest))
         _print(builder.build(args.db, args.pdf, docling_json=args.docling_json,
                              original_pdf_start=args.original_pdf_start, printed_page_start=args.printed_page_start,
                              is_whole_book=args.whole_book, zotero_library_id=args.zotero_library_id,
                              zotero_item_key=args.zotero_item_key, source_manifest=args.source_manifest,
                              book_manifest=args.book_manifest, folio_plans=args.folio_plan, force=args.force,
                              docling_trial_version=args.docling_trial_version,
-                             without_folios=args.without_folios))
+                             without_folios=args.without_folios, folio_dir=args.folio_dir))
         return
     if args.command == "check-dependencies":
         from . import convert

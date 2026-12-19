@@ -81,24 +81,24 @@ class SourceIngestTests(unittest.TestCase):
         self.manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
         return manifest
 
-    def test_ingest_needs_a_reviewed_folio_plan_and_stores_it(self):
-        from source_ingest.folio_plan import auto_review, propose
+    def test_ingest_makes_the_folio_plan_and_stops_only_on_pending_pages(self):
         manifest = self.manifest()
         manifest["approved_local_only"] = True
         self.manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-        with self.assertRaisesRegex(ValueError, "No reviewed printed folio plan for SRC12345"):
-            ingest(self.manifest_path, self.db_path, client=self.zotero)
+        preview = ingest(self.manifest_path, self.db_path, client=self.zotero)
+        plan_path = self.manifest_path.parent / "folios" / "SRC12345.folios.json"
+        self.assertEqual(preview["ready"], 0)
+        self.assertEqual(preview["folio_review_needed"], {"SRC12345": {"plan": str(plan_path), "pdf_pages": "1"}})
+        with self.assertRaisesRegex(ValueError, "Printed folios need review before ingest. SRC12345: PDF pages 1 in"):
+            ingest(self.manifest_path, self.db_path, commit=True, client=self.zotero, converter=FakeConverter())
         self.assertFalse(self.db_path.exists())
-        plan_path = self.root / "folios.json"
-        plan = auto_review(propose(self.pdf), self.pdf)
-        self.assertEqual(plan["auto_review"]["pending_pages"], [1])
+        plan = json.loads(plan_path.read_text(encoding="utf-8"))
         plan["pages"][0].update(status="unprinted")
         plan_path.write_text(json.dumps(plan), encoding="utf-8")
-        self.assertEqual(ingest(self.manifest_path, self.db_path, client=self.zotero,
-                                folio_plans=[plan_path])["ready"], 1)
+        preview = ingest(self.manifest_path, self.db_path, client=self.zotero)
+        self.assertEqual((preview["ready"], preview["folio_plans_made"]), (1, {"SRC12345": str(plan_path)}))
         with patch("source_ingest.pipeline.importlib.metadata.version", return_value="2.154.0"):
-            ingest(self.manifest_path, self.db_path, commit=True, client=self.zotero,
-                   converter=FakeConverter(), folio_plans=[plan_path])
+            ingest(self.manifest_path, self.db_path, commit=True, client=self.zotero, converter=FakeConverter())
         with closing(sqlite3.connect(self.db_path)) as db:
             self.assertEqual(db.execute("SELECT reviewed_folio, folio_review_id IS NOT NULL FROM source_pages").fetchall(),
                              [(None, 1)])

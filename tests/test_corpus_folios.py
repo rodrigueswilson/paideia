@@ -12,7 +12,7 @@ from pypdf import PdfWriter
 
 from corpus import build as builder
 from corpus import trial
-from corpus.cli import parser
+from corpus.cli import main, parser
 from corpus.store import connect
 from fixtures.corpus_synthetic import synthetic_book_pdf
 from source_ingest.folio_plan import propose
@@ -40,14 +40,47 @@ class CorpusFolioGateTest(unittest.TestCase):
         return builder.build(self.root / "corpus.sqlite", self.pdf, docling_json=DOCLING_JSON,
                              load_document=fake_loader(self.document), **options)
 
-    def test_build_refuses_a_pdf_without_a_reviewed_plan(self):
-        with self.assertRaisesRegex(ValueError, "No reviewed printed folio plan for this PDF"):
-            self.build()
+    def test_build_makes_and_uses_a_settled_plan(self):
+        result = self.build()
+        made = Path(result["folio_plan_made"])
+        self.assertEqual(made.parent, (self.root / "folios").resolve())
+        self.assertFalse(json.loads(made.read_text(encoding="utf-8"))["auto_review"]["pending_pages"])
+        db = connect(self.root / "corpus.sqlite")
+        try:
+            self.assertEqual(db.execute("""SELECT COUNT(*) FROM pages WHERE document_id=?
+                                           AND folio_review_id IS NULL""", (result["document_id"],)).fetchone()[0], 0)
+        finally:
+            db.close()
+        self.assertEqual(self.build()["folio_plan_made"], str(made))
+
+    def test_pending_pages_stop_the_build_until_reviewed(self):
+        folder = self.root / "folios"
+        path, pending = builder.folio_plan.auto_plan(self.pdf, "SYNTH001", folder)
+        self.assertEqual(pending, [])
+        plan = json.loads(path.read_text(encoding="utf-8"))
+        label = plan["pages"][1]["printed_page_label"]
+        plan["pages"][1].update(status="pending", printed_page_label=None, suggested_label=label)
+        path.write_text(json.dumps(plan), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "Printed folios need review before ingest. SYNTH001: PDF pages 2 in"):
+            self.build(zotero_item_key="SYNTH001")
         db = connect(self.root / "corpus.sqlite")
         try:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM documents").fetchone()[0], 0)
         finally:
             db.close()
+        plan["pages"][1].update(status="verified", printed_page_label=label)
+        path.write_text(json.dumps(plan), encoding="utf-8")
+        self.assertEqual(self.build(zotero_item_key="SYNTH001")["folio_plan_made"], str(path))
+
+    def test_a_plan_file_for_another_pdf_is_not_reused(self):
+        folder = self.root / "folios"
+        folder.mkdir()
+        (folder / "SYNTH001.folios.json").write_text(json.dumps({"document_sha256": "0" * 64}), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "folio plan for a different PDF"):
+            self.build(zotero_item_key="SYNTH001")
+
+    def test_page_ranges(self):
+        self.assertEqual(builder.folio_plan.page_ranges([1, 2, 3, 7, 9, 10]), "1-3, 7, 9-10")
 
     def test_a_pending_plan_is_refused(self):
         plan = propose(self.pdf)
@@ -82,6 +115,11 @@ class CorpusFolioGateTest(unittest.TestCase):
 
 
 class CorpusFolioOptionsTest(unittest.TestCase):
+    def test_cli_keeps_made_plans_in_the_data_directory(self):
+        with TemporaryDirectory() as folder:
+            with self.assertRaisesRegex(ValueError, "ignored data directory"):
+                main(["build", "--db", str(Path(folder) / "c.sqlite"), "--pdf", "x.pdf"])
+
     def test_cli_flags(self):
         args = parser().parse_args(["build", "--db", "c.sqlite", "--pdf", "x.pdf", "--without-folios"])
         self.assertTrue(args.without_folios)

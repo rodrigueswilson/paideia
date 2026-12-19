@@ -188,6 +188,45 @@ def auto_review(plan, pdf):
     return plan
 
 
+def page_ranges(pages):
+    """``[1, 2, 3, 7]`` as ``"1-3, 7"``."""
+    spans = []
+    for page in pages:
+        if spans and page == spans[-1][1] + 1:
+            spans[-1][1] = page
+        else:
+            spans.append([page, page])
+    return ", ".join(str(a) if a == b else f"{a}-{b}" for a, b in spans)
+
+
+def auto_plan(pdf, name, folder):
+    """Propose and auto-review the folio plan of one PDF, kept as ``folder/<name>.folios.json``.
+
+    Runs before ingest so labelling needs no separate step (D-066). A plan already there for
+    the same PDF is reused, so pages reviewed by hand in it stay reviewed. Returns the plan's
+    path and its pending PDF pages; with none pending the plan can be used as it is.
+    """
+    pdf, path = Path(pdf), Path(folder) / f"{name}.folios.json"
+    if path.exists():
+        plan = json.loads(path.read_bytes().decode("utf-8-sig"))
+        if not isinstance(plan, dict) or plan.get("document_sha256") != digest(pdf):
+            raise ValueError(f"{path} is a folio plan for a different PDF; move it aside")
+    else:
+        plan = auto_review(propose(pdf), pdf)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("x", encoding="utf-8") as stream:
+            json.dump(plan, stream, ensure_ascii=False, indent=2)
+    return path, [row.get("pdf_page") for row in plan.get("pages", []) if row.get("status") == "pending"]
+
+
+def review_needed(pending):
+    """The message for plans that still have pending pages: ``{name: (path, pages)}``."""
+    listing = "; ".join(f"{name}: PDF pages {page_ranges(pages)} in {path}" for name, (path, pages) in pending.items())
+    return ("Printed folios need review before ingest. " + listing + ". In each plan, set those pages to "
+            "\"verified\" with their printed_page_label (suggested_label is the guess) or to \"unprinted\", "
+            "then run the same command again.")
+
+
 def load_plan(path):
     raw = path.read_bytes()
     plan = json.loads(raw.decode("utf-8-sig"))

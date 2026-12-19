@@ -8,7 +8,7 @@ from pathlib import Path
 import sqlite3
 
 from book_chapters.pipeline import check_pdf, digest
-from source_ingest import page_map
+from source_ingest import folio_plan, page_map
 
 from . import convert, pages, search, sentences, structure
 from .runner import Stage, run_stage
@@ -80,7 +80,8 @@ def _report(document_id, extraction_id, results, db) -> dict:
 def build(db_path, pdf_path, *, docling_json=None, converter=None, original_pdf_start=None,
           printed_page_start=None, is_whole_book=False, zotero_library_id=None, zotero_item_key=None,
           source_manifest=None, book_manifest=None, folio_plans=(), force=False,
-          load_document=convert.load_document, docling_trial_version=None, without_folios=False) -> dict:
+          load_document=convert.load_document, docling_trial_version=None, without_folios=False,
+          folio_dir=None) -> dict:
     """Build from a PDF.
 
     With ``source_manifest`` the page map follows that approved intake record, plus
@@ -88,7 +89,10 @@ def build(db_path, pdf_path, *, docling_json=None, converter=None, original_pdf_
     the offsets given here are used, with any folio plan of this PDF.
 
     The PDF needs a reviewed printed folio plan (D-066), given in ``folio_plans`` or
-    through the parent book; ``without_folios=True`` builds without one on purpose.
+    through the parent book. Without one, a plan is made and auto-reviewed in ``folio_dir``
+    (default: ``folios`` beside the source manifest, else beside the store) and used when it
+    settles every page; pending pages stop the build, listed for review.
+    ``without_folios=True`` builds without a plan on purpose.
     """
     pdf_path = Path(pdf_path)
     folio_plans = tuple(folio_plans)
@@ -110,7 +114,15 @@ def build(db_path, pdf_path, *, docling_json=None, converter=None, original_pdf_
             source = pages.plain_source(digest(pdf_path), original_pdf_start=original_pdf_start,
                                         printed_page_start=printed_page_start, is_whole_book=is_whole_book)
             intake = {key: source[key] for key in ("item_type", "original_pdf_start", "printed_page_start")}
-        if not without_folios:
+        made = None
+        if not without_folios and not pages.has_review(pdf_path, source, book_manifest=book_manifest,
+                                                         folio_plans=folio_plans):
+            folder = Path(folio_dir) if folio_dir else auto_folio_dir(db_path, source_manifest)
+            name = zotero_item_key or f"{pdf_path.stem}.{source['source_sha256'][:12]}"
+            made, open_pages = folio_plan.auto_plan(pdf_path, name, folder)
+            if open_pages:
+                raise ValueError(folio_plan.review_needed({name: (made, open_pages)}))
+            folio_plans = (*folio_plans, made)
             pages.require_review(pdf_path, source, book_manifest=book_manifest, folio_plans=folio_plans)
         document_id = register_document(db, pdf_path, zotero_library_id=zotero_library_id,
                                         zotero_item_key=zotero_item_key)
@@ -138,9 +150,15 @@ def build(db_path, pdf_path, *, docling_json=None, converter=None, original_pdf_
         results.append(converted)
         extraction_id = converted["summary"]["extraction_id"]
         results.extend(structure_stages(db, extraction_id, load_document=load_document, force=force))
-        return _report(document_id, extraction_id, results, db)
+        report = _report(document_id, extraction_id, results, db)
+        return {**report, "folio_plan_made": str(made)} if made else report
     finally:
         db.close()
+
+
+def auto_folio_dir(db_path, source_manifest=None) -> Path:
+    """Where ``build`` keeps the folio plans it makes: beside the source manifest, else beside the store."""
+    return Path(source_manifest or db_path).resolve().parent / "folios"
 
 
 def choose_document(source_db, source_id: str, *, attachment_key=None, extraction_id=None) -> tuple:
