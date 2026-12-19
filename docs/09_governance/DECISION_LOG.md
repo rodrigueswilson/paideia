@@ -49,7 +49,7 @@
 | D-046 | Confirmed | Add `causes` (efficient cause) and `for_the_sake_of` (final cause) to the D-042 relation types, as attributed assertions that need an explicit source span |
 | D-047 | Confirmed | Add eight learning relations adapted from LP2 (contributes_to, criterion_for, evidence_for, practises, rehearses, addresses, concerns, responds_to) for Objective, LearningObject and review records; `for_the_sake_of` stays a source-attributed relation |
 | D-058 | Confirmed | Paideia's app gets a reusable cmi5 module: a local xAPI LRS and cmi5 launch on the loopback server, stored in SQLite under ignored `data/`. Fraction Quest is its first course: LP2's game is copied in and only its reporting layer changes |
-| D-059 | Proposed | Assessing a guided multi-step problem: the game checks every answer. The record is unaided first-try success per question, with tries and hints seen. Stage and set results are counts of unaided first-try answers. Game points are kept beside them, not as the assessment. moveOn is Completed; no pass/fail or mastery claim. Records stay local until deleted |
+| D-059 | Confirmed | Assessing a guided multi-step problem: the game checks every answer. The record is unaided first-try success per question, with tries and hints seen. Stage and set results are counts of unaided first-try answers. Game points are kept beside them, not as the assessment. moveOn is Completed; no pass/fail or mastery claim. Records stay local until deleted |
 
 For future decisions record ID, status, date, approver, context, alternatives, evidence, consequence, affected requirements and superseded decision. Do not rewrite history.
 
@@ -125,7 +125,7 @@ For future decisions record ID, status, date, approver, context, alternatives, e
 - Data: The owner's play produces real learner records. This decision approves them for cmi5 courses in this
   module only. They are stored on this computer in the ignored `data/learning_records.sqlite`, with no backup, sync,
   upload or external processing. D-013 still governs the synthetic pilot and every other real-data use. Retention
-  and deletion are proposed in D-059.
+  and deletion are set by D-059.
 - Not an LRS for general use: the module implements the xAPI subset cmi5 needs. There are no voiding queries,
   attachments, activity profiles or paging, and the module has not been run against the cmi5 or xAPI conformance
   suites.
@@ -136,10 +136,10 @@ For future decisions record ID, status, date, approver, context, alternatives, e
 - Superseded decision: None. D-012 is unchanged: the module grades no Anki card. The owner deferred combining Anki
   and cmi5 assessment.
 
-## D-059 — assessment of guided multi-step problems (proposed)
+## D-059 — assessment of guided multi-step problems
 
-- Status/date: Proposed, 2026-12-19, agent. It is implemented as the module's default so the game can be used.
-  The owner has not approved it.
+- Status/date/approver: Confirmed, 2026-12-19, owner ("Approve D-059"). The agent proposed it the same day, after
+  the play-through.
 - Context: Paideia's assessment rules so far:
   - Self-ratings follow a reveal in the pilot (matched, partial, not yet, skip).
   - Anki is the sole grader of Anki cards (D-012).
@@ -150,7 +150,7 @@ For future decisions record ID, status, date, approver, context, alternatives, e
 
   Fraction Quest checks every answer itself and never shows one. A hint appears only after a wrong try, so "right on
   the first try" means "right without help".
-- Proposal:
+- Decision:
   - Per question: one xAPI "answered" statement. `success` is right on the first try. Extensions record the tries,
     the hints seen (tries − 1) and the points.
   - Per stage (one problem solved one way): one "scored" statement. Its score is the questions right on the first
@@ -161,7 +161,7 @@ For future decisions record ID, status, date, approver, context, alternatives, e
     and no mastery claim. Replaying the same items is practice, not evidence of transfer or retention.
   - Records are kept until the owner deletes them with `python -m paideia_pilot.cmi5 delete-records --course <key>`.
     They are not deleted automatically.
-- Open for the owner: whether to add a confidence rating before feedback (calibration, as in the pedagogical
+- Left open: whether to add a confidence rating before feedback (calibration, as in the pedagogical
   framework). Whether a delayed test on new problems should be the real assessment. How cmi5 results and Anki
   should combine (deferred by the owner on 2026-12-19).
 - Affected requirements: REQ-08, REQ-15, REQ-17.

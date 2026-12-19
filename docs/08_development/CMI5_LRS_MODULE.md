@@ -1,6 +1,6 @@
 # cmi5 courses and the local LRS
 
-Decision D-058 (confirmed) adds cmi5 courses to Paideia's loopback app. D-059 (proposed) sets how they are assessed.
+Decision D-058 (confirmed) adds cmi5 courses to Paideia's loopback app. D-059 (confirmed) sets how they are assessed.
 Fraction Quest is the first course.
 
 ## Use it
@@ -22,7 +22,7 @@ Other commands:
 - `python -m paideia_pilot.cmi5 import <package.zip>`: import any cmi5 package whose AUs are inside the zip.
 - `python -m paideia_pilot.cmi5 list`: the courses and the learner's status.
 - `python -m paideia_pilot.cmi5 delete-records --course <key>`: delete every record of a course: statements,
-  state, sessions and registrations. The course itself stays. This is the deletion route D-059 proposes.
+  state, sessions and registrations. The course itself stays. This is the deletion route D-059 sets.
 
 ## How it works
 

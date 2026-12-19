@@ -80,4 +80,4 @@ D-047 (owner) adds eight learning relations, adapted from the owner's LP2 projec
 
 ## cmi5 courses and the local LRS, 2026-12-19
 
-D-058 (owner) adds a reusable cmi5 module with a local xAPI LRS to the loopback app (REQ-06/08/10/14). Fraction Quest, copied from LP2 as internal reuse, is the first course. The module records real learner events for cmi5 courses only, on this computer. D-059 proposes how guided multi-step problems are assessed (REQ-08/15/17) and awaits the owner. No requirement changes status.
+D-058 (owner) adds a reusable cmi5 module with a local xAPI LRS to the loopback app (REQ-06/08/10/14). Fraction Quest, copied from LP2 as internal reuse, is the first course. The module records real learner events for cmi5 courses only, on this computer. D-059 (owner) sets how guided multi-step problems are assessed (REQ-08/15/17). No requirement changes status.
