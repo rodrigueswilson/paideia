@@ -54,16 +54,27 @@
     b.addEventListener("click", function () { play(p, box, b); });
     row.appendChild(b); box.appendChild(row);
   }
+  // The learner's results, as on the Games page (results.js): the posts played here, then each whole game, which
+  // keeps its own progress (D-060).
   function donePosts(feed) {
-    var sec = document.getElementById("done-section"), list = document.getElementById("done");
-    list.innerHTML = "";
-    sec.hidden = !feed.done.length;
-    feed.done.forEach(function (p) {
-      var a = el("article", "object post played");
-      a.appendChild(el("span", "", pick(p.title, "en")));
-      a.appendChild(el("span", "meta", p.result ? p.result.raw + " of " + p.result.max + " right on the first try" : "finished"));
-      list.appendChild(a);
-    });
+    var sec = document.getElementById("done-section"), box = document.getElementById("done");
+    getJSON("/api/cmi5/courses").then(function (j) {
+      box.innerHTML = "";
+      var any = false;
+      var feeds = j.courses.filter(function (c) { return c.kind === "feed"; }),
+          games = j.courses.filter(function (c) { return c.kind === "game"; });
+      feeds.concat(games).forEach(function (c) {
+        if (!(c.results || []).length) return;
+        any = true;
+        var isFeed = c.kind === "feed";
+        var t = window.PaideiaResults(c.results, isFeed ? { one: " post", many: " posts", header: "Post" } : {});
+        var h = t.querySelector("h4");
+        h.textContent = isFeed ? "Posts played in the feed" : c.title + " (whole game, in Games)";
+        if (isFeed) t.insertBefore(el("p", "meta", feed.remaining + " of " + feed.total + " posts still to play."), h.nextSibling);
+        box.appendChild(t);
+      });
+      sec.hidden = !any;
+    }).catch(function () { sec.hidden = true; });
   }
   function readingPosts(state) {
     var sec = document.getElementById("reading-section"), list = document.getElementById("reading");

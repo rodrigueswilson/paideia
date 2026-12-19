@@ -36,6 +36,7 @@ CMI5_FILES = {
     "/feed": ("feed.html", "text/html; charset=utf-8"),
     "/feed.js": ("feed.js", "text/javascript; charset=utf-8"),
     "/feed.css": ("feed.css", "text/css; charset=utf-8"),
+    "/results.js": ("results.js", "text/javascript; charset=utf-8"),
 }
 CMI5_PREFIXES = ("/xapi/", "/cmi5/", "/api/cmi5/", "/api/feed")
 GRAPH_FILES = {
