@@ -96,52 +96,127 @@
     prog.appendChild(el("span", "meta", text));
     return prog;
   }
+  function card(c) {
+    var many = c.aus.length > 1;
+    var box = el("article", "object course");
+    var head = el("div", "course-head"), titles = el("div");
+    titles.appendChild(el("h3", "", c.title));
+    var state = !c.registration ? ["Not started", "new"] : c.satisfied ? ["Finished", "finished"] : ["In progress", "active"];
+    var tags = el("div", "course-tags");
+    tags.appendChild(el("span", "badge state-" + state[1], state[0]));
+    if (c.kind === "game") tags.appendChild(el("span", "badge", "Whole game"));
+    else if (c.kind === "feed") tags.appendChild(el("span", "badge", "One problem at a time"));
+    titles.appendChild(tags);
+    head.appendChild(titles);
+    if (!many) {
+      var go = el("button", "primary", c.registration ? "Continue" : "Start");
+      go.setAttribute("aria-label", (c.registration ? "Continue: " : "Start: ") + c.title);
+      go.addEventListener("click", function () { launch(c.key, c.aus[0].index, false); });
+      head.appendChild(go);
+    }
+    box.appendChild(head);
+    // The parts to show: this course's own parts, or for a one-part game the stages inside it.
+    var items = many ? c.aus : (c.related && c.related.stages.length > 1 ? c.related.stages : []);
+    if (items.length) {
+      var cell = many ? function (a) { return partButton(c, a); } : function (a) { return stageMark(c, a); };
+      box.appendChild(progress(c, items, many ? "Parts solved" : "Stages solved"));
+      box.appendChild(grid(items, cell) || partList(items, cell));
+      if (items.some(function (a) { return where(c, a) === "there"; }))
+        box.appendChild(el("p", "meta legend", "\u201c" + shortElsewhere(c) + "\u201d marks a stage solved " + elsewhere(c) +
+          ". The two keep separate progress, so it still counts as new here."));
+    }
+    if (c.registration && (c.results || []).length) box.appendChild(window.PaideiaResults(c.results));
+    var foot = el("div", "course-foot");
+    foot.appendChild(el("span", "meta", c.registration ? c.statements + " learning records" : "No learning records yet"));
+    if (c.registration) {
+      var again = el("button", "quiet", "Start over");
+      again.title = "Starts a new attempt. Your earlier records stay in Paideia.";
+      again.addEventListener("click", function () {
+        if (confirm("Start this course again from the beginning? Your earlier records stay in Paideia.")) launch(c.key, 0, true);
+      });
+      foot.appendChild(again);
+    }
+    box.appendChild(foot);
+    return box;
+  }
+  function startOver(key, label, question) {
+    var b = el("button", "quiet", label);
+    b.title = "Starts a new attempt. Your earlier records stay in Paideia.";
+    b.addEventListener("click", function () { if (confirm(question + " Your earlier records stay in Paideia.")) launch(key, 0, true); });
+    return b;
+  }
+  // A game and its stages course (D-060) in one card: the whole game, or any single stage from the grid. The two
+  // keep separate registrations and progress; a stage solved in either is marked solved, with where in its title.
+  function combined(g, s) {
+    function solvedIn(a) {
+      var game = (g.solved || []).indexOf(a.stage) >= 0;
+      var one = (s.solved || []).indexOf(a.stage) >= 0 || (s.completed || []).indexOf(a.index) >= 0;
+      return game && one ? "in the whole game and on its own" : game ? "in the whole game" : one ? "on its own" : "";
+    }
+    var box = el("article", "object course");
+    var head = el("div", "course-head"), titles = el("div");
+    titles.appendChild(el("h3", "", g.title));
+    var started = g.registration || s.registration;
+    var state = g.satisfied ? ["Finished", "finished"] : started ? ["In progress", "active"] : ["Not started", "new"];
+    var tags = el("div", "course-tags");
+    tags.appendChild(el("span", "badge state-" + state[1], state[0]));
+    tags.appendChild(el("span", "badge", s.aus.length + " stages"));
+    titles.appendChild(tags);
+    head.appendChild(titles);
+    var go = el("button", "primary", g.registration ? "Continue the whole game" : "Play the whole game");
+    go.addEventListener("click", function () { launch(g.key, g.aus[0].index, false); });
+    head.appendChild(go);
+    box.appendChild(head);
+    var items = s.aus, solved = items.filter(function (a) { return solvedIn(a); });
+    var inGame = items.filter(function (a) { return /whole game/.test(solvedIn(a)); }).length;
+    var alone = items.filter(function (a) { return /on its own/.test(solvedIn(a)); }).length;
+    var prog = el("div", "course-progress"), bar = el("div", "progress-bar");
+    bar.setAttribute("role", "progressbar"); bar.setAttribute("aria-label", "Stages solved");
+    bar.setAttribute("aria-valuemin", "0"); bar.setAttribute("aria-valuemax", String(items.length));
+    bar.setAttribute("aria-valuenow", String(solved.length));
+    var fill = el("span"); fill.style.width = Math.round(100 * solved.length / items.length) + "%"; bar.appendChild(fill);
+    prog.appendChild(bar);
+    var text = solved.length + " of " + items.length + " stages solved";
+    if (inGame && alone) text += " (whole game: " + inGame + " · on their own: " + alone + ")";
+    prog.appendChild(el("span", "meta", text));
+    box.appendChild(prog);
+    var cell = function (a) {
+      var w = solvedIn(a);
+      var b = el("button", "part" + (w ? " here" : ""), w ? "\u2713 Solved" : "Play");
+      b.setAttribute("aria-label", "Play this stage: " + a.title + (w ? " (solved " + w + ")" : ""));
+      b.title = a.title + (w ? ": solved " + w : "");
+      b.addEventListener("click", function () { launch(s.key, a.index, false); });
+      return b;
+    };
+    box.appendChild(grid(items, cell) || partList(items, cell));
+    box.appendChild(el("p", "meta legend", "Play any stage on its own from the grid, or the whole game from the start. " +
+      "The whole game and the single stages keep separate progress; a stage solved in either is marked solved."));
+    [[g, "Your results \u00b7 whole game", {}], [s, "Your results \u00b7 stages played on their own", { one: " stage", many: " stages", header: "Stage" }]]
+      .forEach(function (x) {
+        if (!x[0].registration || !(x[0].results || []).length) return;
+        var r = window.PaideiaResults(x[0].results, x[2]); r.querySelector("h4").textContent = x[1]; box.appendChild(r);
+      });
+    var foot = el("div", "course-foot"), records = (g.statements || 0) + (s.statements || 0);
+    foot.appendChild(el("span", "meta", records ? records + " learning records" : "No learning records yet"));
+    var again = el("div", "course-tags");
+    if (g.registration) again.appendChild(startOver(g.key, "Start the whole game over", "Start the whole game again from the beginning?"));
+    if (s.registration) again.appendChild(startOver(s.key, "Start the single stages over", "Start the single stages again, with none solved?"));
+    foot.appendChild(again);
+    box.appendChild(foot);
+    return box;
+  }
   function show(courses) {
     list.innerHTML = "";
     if (!courses.length) { status.textContent = kind === "game" ? "No game is installed yet." : "No course is imported yet."; return; }
     status.textContent = "";
+    var byKey = {};
+    courses.forEach(function (c) { byKey[c.key] = c; });
     courses.forEach(function (c) {
-      var many = c.aus.length > 1;
-      var box = el("article", "object course");
-      var head = el("div", "course-head"), titles = el("div");
-      titles.appendChild(el("h3", "", c.title));
-      var state = !c.registration ? ["Not started", "new"] : c.satisfied ? ["Finished", "finished"] : ["In progress", "active"];
-      var tags = el("div", "course-tags");
-      tags.appendChild(el("span", "badge state-" + state[1], state[0]));
-      if (c.kind === "game") tags.appendChild(el("span", "badge", "Whole game"));
-      else if (c.kind === "feed") tags.appendChild(el("span", "badge", "One problem at a time"));
-      titles.appendChild(tags);
-      head.appendChild(titles);
-      if (!many) {
-        var go = el("button", "primary", c.registration ? "Continue" : "Start");
-        go.setAttribute("aria-label", (c.registration ? "Continue: " : "Start: ") + c.title);
-        go.addEventListener("click", function () { launch(c.key, c.aus[0].index, false); });
-        head.appendChild(go);
-      }
-      box.appendChild(head);
-      // The parts to show: this course's own parts, or for a one-part game the stages inside it.
-      var items = many ? c.aus : (c.related && c.related.stages.length > 1 ? c.related.stages : []);
-      if (items.length) {
-        var cell = many ? function (a) { return partButton(c, a); } : function (a) { return stageMark(c, a); };
-        box.appendChild(progress(c, items, many ? "Parts solved" : "Stages solved"));
-        box.appendChild(grid(items, cell) || partList(items, cell));
-        if (items.some(function (a) { return where(c, a) === "there"; }))
-          box.appendChild(el("p", "meta legend", "\u201c" + shortElsewhere(c) + "\u201d marks a stage solved " + elsewhere(c) +
-            ". The two keep separate progress, so it still counts as new here."));
-      }
-      if (c.registration && (c.results || []).length) box.appendChild(window.PaideiaResults(c.results));
-      var foot = el("div", "course-foot");
-      foot.appendChild(el("span", "meta", c.registration ? c.statements + " learning records" : "No learning records yet"));
-      if (c.registration) {
-        var again = el("button", "quiet", "Start over");
-        again.title = "Starts a new attempt. Your earlier records stay in Paideia.";
-        again.addEventListener("click", function () {
-          if (confirm("Start this course again from the beginning? Your earlier records stay in Paideia.")) launch(c.key, 0, true);
-        });
-        foot.appendChild(again);
-      }
-      box.appendChild(foot);
-      list.appendChild(box);
+      var partner = c.related && byKey[c.related.key];
+      if (partner && c.kind === "feed" && partner.kind === "game") return;  // shown in its game's card
+      if (partner && c.kind === "game" && partner.kind === "feed" && partner.aus.length > 1 && c.aus.length === 1)
+        list.appendChild(combined(c, partner));
+      else list.appendChild(card(c));
     });
   }
   fetch("/api/cmi5/courses" + (kind ? "?kind=" + encodeURIComponent(kind) : "")).then(function (r) { return r.json(); }).then(function (j) { show(j.courses); })
