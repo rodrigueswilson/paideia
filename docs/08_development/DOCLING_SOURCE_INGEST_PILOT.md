@@ -13,6 +13,10 @@ The database has separate `sources`, `documents`, `source_documents`, `extractio
 
 The local database, manifest, source paths and extracted text are ignored by Git. There is no automatic backup or external sync. Records remain until the owner explicitly requests deletion; deleting the ignored database removes this pilot's derived records, while originals remain in Zotero. A future export, backup or multi-device sync requires a new policy decision.
 
+## Where the source store lives
+
+Since 2026-12-19, the real-source store is `data/source_store/real_sources.sqlite` in the main checkout, which is git-ignored. Pass that path as `--db`. Before that it was kept in the ignored `data/` of a Codex branch worktree. Handoffs up to 2026-12-19 name that old path, and they stay as written. The old copy was made read-only. Task T-4514c524 and its handoff record the move and its checks. Before every write to the store, put a timestamped copy beside it (`real_sources.pre-<purpose>-<YYYYMMDD>.sqlite`). These are manual rollback copies, not an automatic backup. Never keep the store in a branch worktree: removing the worktree or running `git clean -x` there deletes it.
+
 ## Quality and format limits
 
 - Docling's OCR-free path uses existing text layers; scanned PDFs need explicit local OCR and a stronger review gate. Source metadata discrepancies remain marked `needs_review`.
