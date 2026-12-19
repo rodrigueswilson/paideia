@@ -1,0 +1,374 @@
+{
+ "schema": "lp2.math_steps.v1",
+ "unit_id": "g6_math_u4",
+ "id": "g6_u4_finding_whole_p1",
+ "title": {"en": "Finding the Whole · Problem 1", "pt": "Encontrando o todo · Problema 1"},
+ "eyebrow": "Grade 6 Math · Unit 4 · Step by step",
+ "source": "Dividing Fractions Practice: Finding the Whole, problem 1 (Gochiz, 2026-12-17)",
+ "problem": {
+  "en": "Marcus has read 2/5 of a book. He has read 30 pages so far. How many pages are in the whole book?",
+  "pt": "Marcus leu 2/5 de um livro. Até agora, ele leu 30 páginas. Quantas páginas tem o livro inteiro?"
+ },
+ "tape": {
+  "read": {"en": "30 pages", "pt": "30 páginas"},
+  "whole": {"en": "The whole book: {s7_whole} pages", "pt": "O livro inteiro: {s7_whole} páginas"},
+  "whole_unknown": {"en": "The whole book: ? pages", "pt": "O livro inteiro: ? páginas"}
+ },
+ "finish": {
+  "en": "You solved it! Marcus's book has {s7_whole} pages, and Ana's book has {s9_transfer} pages.",
+  "pt": "Você conseguiu! O livro de Marcus tem {s7_whole} páginas, e o livro de Ana tem {s9_transfer} páginas."
+ },
+ "not_whole": {"en": "The question asks for a number of pages, not a fraction of the book. Your answer is a whole number of pages.", "pt": "A pergunta pede um número de páginas, não uma fração do livro. A sua resposta é um número inteiro de páginas."},
+ "persist": {"en": "Keep thinking. Read the hint and try again.", "pt": "Continue pensando. Leia a dica e tente de novo."},
+ "persist_more": {"en": "Slow down. Read the problem again from the start, then read the hint one more time. You can figure this out.", "pt": "Vá com calma. Leia o problema de novo desde o começo e depois leia a dica mais uma vez. Você consegue descobrir."},
+ "steps": [
+  {
+   "title": {"en": "Understand the problem", "pt": "Entender o problema"},
+   "questions": [
+    {
+     "id": "s1_thirty",
+     "type": "choice",
+     "text": {"en": "What does the number 30 pages tell us?", "pt": "O que o número 30 páginas nos diz?"},
+     "options": [
+      {"en": "The pages in the whole book", "pt": "As páginas do livro inteiro"},
+      {"en": "The pages Marcus has read", "pt": "As páginas que Marcus já leu"},
+      {"en": "The pages Marcus has not read yet", "pt": "As páginas que Marcus ainda não leu"}
+     ],
+     "answer": 1,
+     "hints": {
+      "0": {"en": "Did Marcus read the whole book? Read the second sentence again.", "pt": "Marcus leu o livro inteiro? Leia a segunda frase de novo."},
+      "2": {"en": "Read it again: \"He has read 30 pages so far.\" Is that what he read, or what is left?", "pt": "Leia de novo: \"Até agora, ele leu 30 páginas.\" Isso é o que ele leu ou o que falta?"}
+     },
+     "hint": {"en": "Read the second sentence again.", "pt": "Leia a segunda frase de novo."},
+     "done": {"en": "Yes. 30 pages is the part Marcus has read.", "pt": "Isso. 30 páginas é a parte que Marcus já leu."}
+    },
+    {
+     "id": "s1_fraction",
+     "type": "number",
+     "text": {"en": "What fraction of the book has Marcus read?", "pt": "Que fração do livro Marcus já leu?"},
+     "answer": "2/5",
+     "hints": {
+      "30": {"en": "30 is a number of pages. Which fraction of the book is in the problem?", "pt": "30 é um número de páginas. Qual fração do livro aparece no problema?"},
+      "3/5": {"en": "3/5 is the part he has not read. What part did he read?", "pt": "3/5 é a parte que ele não leu. Que parte ele leu?"},
+      "5/2": {"en": "Write it the same way it is written in the problem: the top number first.", "pt": "Escreva do mesmo jeito que está no problema: o número de cima primeiro."}
+     },
+     "hint": {"en": "Look at the first sentence. The fraction is there.", "pt": "Olhe a primeira frase. A fração está lá."},
+     "done": {"en": "Yes. Marcus has read 2/5 of the book.", "pt": "Isso. Marcus leu 2/5 do livro."}
+    },
+    {
+     "id": "s1_find",
+     "type": "choice",
+     "text": {"en": "What does the question ask us to find?", "pt": "O que a pergunta pede para encontrarmos?"},
+     "options": [
+      {"en": "The pages Marcus still has to read", "pt": "As páginas que Marcus ainda precisa ler"},
+      {"en": "The pages in the whole book", "pt": "As páginas do livro inteiro"},
+      {"en": "The pages Marcus reads each day", "pt": "As páginas que Marcus lê por dia"}
+     ],
+     "answer": 1,
+     "hints": {
+      "0": {"en": "Read the last sentence again. Does it ask about the pages left?", "pt": "Leia a última frase de novo. Ela pergunta sobre as páginas que faltam?"},
+      "2": {"en": "The problem says nothing about days. Read the last sentence again.", "pt": "O problema não fala de dias. Leia a última frase de novo."}
+     },
+     "hint": {"en": "Read the last sentence again.", "pt": "Leia a última frase de novo."},
+     "done": {"en": "Yes. We are looking for the pages in the whole book.", "pt": "Isso. Queremos o número de páginas do livro inteiro."}
+    }
+   ]
+  },
+  {
+   "title": {"en": "Estimate first", "pt": "Estimar primeiro"},
+   "questions": [
+    {
+     "id": "s2_more",
+     "type": "choice",
+     "text": {"en": "Is the whole book more or less than 30 pages?", "pt": "O livro inteiro tem mais ou menos de 30 páginas?"},
+     "options": [
+      {"en": "More than 30 pages", "pt": "Mais de 30 páginas"},
+      {"en": "Less than 30 pages", "pt": "Menos de 30 páginas"},
+      {"en": "Exactly 30 pages", "pt": "Exatamente 30 páginas"}
+     ],
+     "answer": 0,
+     "hints": {
+      "1": {"en": "30 pages is only part of the book. Can a part be bigger than the whole?", "pt": "30 páginas é só uma parte do livro. Uma parte pode ser maior que o todo?"},
+      "2": {"en": "Marcus read only 2/5 of the book. Is 2/5 the whole book?", "pt": "Marcus leu só 2/5 do livro. 2/5 é o livro inteiro?"}
+     },
+     "hint": {"en": "Is 30 pages the whole book, or only part of it?", "pt": "30 páginas é o livro inteiro ou só uma parte?"},
+     "done": {"en": "Yes. A part is smaller than the whole, so the book has more than 30 pages.", "pt": "Isso. A parte é menor que o todo, então o livro tem mais de 30 páginas."}
+    },
+    {
+     "id": "s2_half",
+     "type": "choice",
+     "text": {"en": "Is 2/5 more or less than half?", "pt": "2/5 é mais ou menos da metade?"},
+     "options": [
+      {"en": "More than half", "pt": "Mais da metade"},
+      {"en": "Less than half", "pt": "Menos da metade"}
+     ],
+     "answer": 1,
+     "hints": {},
+     "hint": {"en": "Half of 5 fifths is 2 and a half fifths. Is 2 fifths more or less than that?", "pt": "A metade de 5 quintos é 2 quintos e meio. 2 quintos é mais ou menos que isso?"},
+     "done": {"en": "Yes. 2/5 is less than half.", "pt": "Isso. 2/5 é menos da metade."}
+    },
+    {
+     "id": "s2_sixty",
+     "type": "choice",
+     "text": {"en": "If 30 pages were exactly half, the book would have 60 pages. But Marcus read less than half. So the whole book has…", "pt": "Se 30 páginas fossem exatamente a metade, o livro teria 60 páginas. Mas Marcus leu menos da metade. Então o livro inteiro tem…"},
+     "options": [
+      {"en": "fewer than 60 pages", "pt": "menos de 60 páginas"},
+      {"en": "more than 60 pages", "pt": "mais de 60 páginas"}
+     ],
+     "answer": 1,
+     "hints": {
+      "0": {"en": "30 pages is less than half of the book. So is the whole book more or less than two times 30?", "pt": "30 páginas é menos da metade do livro. Então o livro inteiro é mais ou menos que duas vezes 30?"}
+     },
+     "hint": {"en": "30 pages is less than half of the book. So is the whole book more or less than two times 30?", "pt": "30 páginas é menos da metade do livro. Então o livro inteiro é mais ou menos que duas vezes 30?"},
+     "done": {"en": "Good estimate: the book has more than 60 pages. Keep this in mind.", "pt": "Boa estimativa: o livro tem mais de 60 páginas. Guarde isso."}
+    }
+   ]
+  },
+  {
+   "title": {"en": "Draw the whole book", "pt": "Desenhar o livro inteiro"},
+   "tape": true,
+   "questions": [
+    {
+     "id": "s3_cut",
+     "type": "cut",
+     "text": {"en": "This bar is the whole book. Cut it into equal parts. How many parts?", "pt": "Esta barra é o livro inteiro. Corte-a em partes iguais. Quantas partes?"},
+     "answer": 5,
+     "hints": {
+      "2": {"en": "2 tells how many parts Marcus read. Which number in 2/5 tells how many parts make the whole book?", "pt": "O 2 diz quantas partes Marcus leu. Qual número em 2/5 diz quantas partes formam o livro inteiro?"},
+      "1": {"en": "The bar is still one piece. Look at the fraction 2/5. Into how many parts is the whole cut?", "pt": "A barra ainda é uma peça só. Olhe a fração 2/5. Em quantas partes o todo é cortado?"}
+     },
+     "hint": {"en": "Look at the fraction 2/5. The bottom number tells how many equal parts make the whole.", "pt": "Olhe a fração 2/5. O número de baixo diz quantas partes iguais formam o todo."},
+     "done": {"en": "Yes. Fifths: the whole book is 5 equal parts.", "pt": "Isso. Quintos: o livro inteiro tem 5 partes iguais."}
+    },
+    {
+     "id": "s3_one_part",
+     "type": "number",
+     "text": {"en": "What fraction of the book is one part?", "pt": "Que fração do livro é uma parte?"},
+     "answer": "1/5",
+     "hints": {
+      "2/5": {"en": "2/5 is two parts, the part Marcus read. What about just one part?", "pt": "2/5 são duas partes, a parte que Marcus leu. E uma parte só?"},
+      "5": {"en": "5 is the number of parts. What fraction of the whole is one of them?", "pt": "5 é o número de partes. Que fração do todo é uma delas?"},
+      "1": {"en": "1 would be the whole book. One part is smaller. Write it as a fraction.", "pt": "1 seria o livro inteiro. Uma parte é menor. Escreva como fração."}
+     },
+     "hint": {"en": "The whole is cut into 5 equal parts. Write one part as a fraction.", "pt": "O todo foi cortado em 5 partes iguais. Escreva uma parte como fração."},
+     "done": {"en": "Yes. Each part is 1/5 of the book.", "pt": "Isso. Cada parte é 1/5 do livro."}
+    }
+   ]
+  },
+  {
+   "title": {"en": "Show what Marcus read", "pt": "Mostrar o que Marcus leu"},
+   "tape": true,
+   "questions": [
+    {
+     "id": "s4_shade",
+     "type": "shade",
+     "text": {"en": "Tap the parts to shade the part of the book Marcus has read.", "pt": "Toque nas partes para pintar a parte do livro que Marcus já leu."},
+     "answer": 2,
+     "hints": {
+      "0": {"en": "Tap a part to shade it. How many fifths did Marcus read?", "pt": "Toque em uma parte para pintá-la. Quantos quintos Marcus leu?"},
+      "5": {"en": "That is the whole book. Marcus read only 2/5.", "pt": "Isso é o livro inteiro. Marcus leu só 2/5."},
+      "3": {"en": "3 parts is 3/5. Marcus read 2/5. Count again.", "pt": "3 partes são 3/5. Marcus leu 2/5. Conte de novo."},
+      "1": {"en": "1 part is 1/5. Marcus read 2/5.", "pt": "1 parte é 1/5. Marcus leu 2/5."}
+     },
+     "hint": {"en": "Marcus read 2/5. How many fifths is that?", "pt": "Marcus leu 2/5. Quantos quintos são?"},
+     "done": {"en": "Yes. 2 parts are shaded: the 2/5 Marcus read.", "pt": "Isso. 2 partes pintadas: os 2/5 que Marcus leu."}
+    },
+    {
+     "id": "s4_label",
+     "type": "choice",
+     "reveal": "read",
+     "text": {"en": "Where does the label \"30 pages\" go?", "pt": "Onde vai o rótulo \"30 páginas\"?"},
+     "options": [
+      {"en": "Over one shaded part", "pt": "Sobre uma parte pintada"},
+      {"en": "Over the 2 shaded parts together", "pt": "Sobre as 2 partes pintadas juntas"},
+      {"en": "Over the whole bar", "pt": "Sobre a barra inteira"}
+     ],
+     "answer": 1,
+     "hints": {
+      "0": {"en": "Is 30 the pages in one part, or in everything Marcus read?", "pt": "30 são as páginas de uma parte ou de tudo o que Marcus leu?"},
+      "2": {"en": "The whole bar is the whole book. Did Marcus read the whole book?", "pt": "A barra inteira é o livro inteiro. Marcus leu o livro inteiro?"}
+     },
+     "hint": {"en": "30 pages is everything Marcus has read.", "pt": "30 páginas é tudo o que Marcus leu."},
+     "done": {"en": "Yes. The 2 shaded parts together are 30 pages.", "pt": "Isso. As 2 partes pintadas juntas são 30 páginas."}
+    }
+   ]
+  },
+  {
+   "title": {"en": "Find one part", "pt": "Encontrar uma parte"},
+   "tape": true,
+   "questions": [
+    {
+     "id": "s5_equal",
+     "type": "choice",
+     "text": {"en": "Are all 5 parts the same size?", "pt": "As 5 partes têm o mesmo tamanho?"},
+     "options": [
+      {"en": "Yes", "pt": "Sim"},
+      {"en": "No", "pt": "Não"}
+     ],
+     "answer": 0,
+     "hints": {},
+     "hint": {"en": "When we cut the book into fifths, how must the parts be?", "pt": "Quando cortamos o livro em quintos, como as partes precisam ser?"},
+     "done": {"en": "Yes. Fifths are equal parts.", "pt": "Isso. Quintos são partes iguais."}
+    },
+    {
+     "id": "s5_one_fifth",
+     "type": "number",
+     "unit": {"en": "pages", "pt": "páginas"},
+     "text": {"en": "2 equal parts make 30 pages. How many pages are in 1 part?", "pt": "2 partes iguais formam 30 páginas. Quantas páginas há em 1 parte?"},
+     "answer": "15",
+     "hints": {
+      "1/5": {"en": "Yes, one part is 1/5 of the book. But the question asks how many pages are in that part.", "pt": "Sim, uma parte é 1/5 do livro. Mas a pergunta pede quantas páginas há nessa parte."},
+      "60": {"en": "You doubled. The 2 parts together make 30. Should one part be more or less than 30?", "pt": "Você dobrou. As 2 partes juntas formam 30. Uma parte deve ser mais ou menos que 30?"},
+      "30": {"en": "30 is both shaded parts together. Share it between the 2 parts.", "pt": "30 são as duas partes pintadas juntas. Divida entre as 2 partes."},
+      "6": {"en": "6 is 30 shared among 5 parts. But the 30 pages are only in the 2 shaded parts.", "pt": "6 é 30 dividido em 5 partes. Mas as 30 páginas estão só nas 2 partes pintadas."},
+      "12": {"en": "12 is 2/5 of 30. But 30 is the part Marcus read, not the whole book. Look at the 2 shaded parts.", "pt": "12 é 2/5 de 30. Mas 30 é a parte que Marcus leu, não o livro inteiro. Olhe as 2 partes pintadas."},
+      "28": {"en": "The 2 parts are equal. Which number plus itself makes 30?", "pt": "As 2 partes são iguais. Que número somado com ele mesmo dá 30?"},
+      "32": {"en": "The 2 parts are equal. Which number plus itself makes 30?", "pt": "As 2 partes são iguais. Que número somado com ele mesmo dá 30?"},
+      "14": {"en": "Check: 14 + 14 = 28, not 30. Try again.", "pt": "Confira: 14 + 14 = 28, não 30. Tente de novo."},
+      "16": {"en": "Check: 16 + 16 = 32, not 30. Try again.", "pt": "Confira: 16 + 16 = 32, não 30. Tente de novo."}
+     },
+     "hint": {"en": "The 2 shaded parts are equal and together make 30. Which number plus itself makes 30?", "pt": "As 2 partes pintadas são iguais e juntas formam 30. Que número somado com ele mesmo dá 30?"},
+     "done": {"en": "Yes. 2 fifths is 30 pages, so 1 fifth is 15 pages.", "pt": "Isso. 2 quintos são 30 páginas, então 1 quinto é 15 páginas."}
+    }
+   ]
+  },
+  {
+   "title": {"en": "Label every part", "pt": "Escrever em cada parte"},
+   "tape": true,
+   "questions": [
+    {
+     "id": "s6_fill",
+     "type": "fill",
+     "text": {"en": "Write the number of pages in each of the 5 parts of the bar.", "pt": "Escreva o número de páginas em cada uma das 5 partes da barra."},
+     "answer": "15",
+     "hints": {
+      "shaded_only": {"en": "The shaded parts are right. The parts Marcus has not read are the same size. How many pages are in each of them?", "pt": "As partes pintadas estão certas. As partes que Marcus não leu têm o mesmo tamanho. Quantas páginas há em cada uma?"},
+      "zero": {"en": "Marcus has not read those pages yet, but they are still in the book. Every fifth has the same number of pages.", "pt": "Marcus ainda não leu essas páginas, mas elas estão no livro. Cada quinto tem o mesmo número de páginas."},
+      "empty": {"en": "Write a number in every part, including the parts that are not shaded.", "pt": "Escreva um número em todas as partes, também nas que não estão pintadas."}
+     },
+     "hint": {"en": "Every part is 1/5 of the book. How many pages are in 1/5?", "pt": "Cada parte é 1/5 do livro. Quantas páginas há em 1/5?"},
+     "done": {"en": "Yes. Every part has the same number of pages.", "pt": "Isso. Todas as partes têm o mesmo número de páginas."}
+    },
+    {
+     "id": "s6_why",
+     "type": "choice",
+     "text": {"en": "Why does every part get the same number?", "pt": "Por que todas as partes recebem o mesmo número?"},
+     "options": [
+      {"en": "Because the parts are equal", "pt": "Porque as partes são iguais"},
+      {"en": "Because Marcus read all of them", "pt": "Porque Marcus leu todas"},
+      {"en": "Because 15 is an easy number", "pt": "Porque 15 é um número fácil"}
+     ],
+     "answer": 0,
+     "hints": {
+      "1": {"en": "Marcus read only the shaded parts. Look at how the bar was cut.", "pt": "Marcus leu só as partes pintadas. Veja como a barra foi cortada."},
+      "2": {"en": "The number does not matter. Look at how the bar was cut.", "pt": "O número não importa. Veja como a barra foi cortada."}
+     },
+     "hint": {"en": "Look at how the bar was cut.", "pt": "Veja como a barra foi cortada."},
+     "done": {"en": "Yes. Equal parts hold equal numbers of pages.", "pt": "Isso. Partes iguais têm o mesmo número de páginas."}
+    }
+   ]
+  },
+  {
+   "title": {"en": "Find the whole book", "pt": "Encontrar o livro inteiro"},
+   "tape": true,
+   "questions": [
+    {
+     "id": "s7_whole",
+     "type": "number",
+     "reveal": "whole",
+     "unit": {"en": "pages", "pt": "páginas"},
+     "text": {"en": "How many pages are in the whole book?", "pt": "Quantas páginas tem o livro inteiro?"},
+     "answer": "75",
+     "hints": {
+      "1": {"en": "You are right that the whole book is 5/5. But the question asks how many pages that is. Each part has 15 pages.", "pt": "Você está certo: o livro inteiro é 5/5. Mas a pergunta pede quantas páginas isso dá. Cada parte tem 15 páginas."},
+      "45": {"en": "45 is the 3 parts Marcus has not read yet. What does the question ask for?", "pt": "45 são as 3 partes que Marcus ainda não leu. O que a pergunta pede?"},
+      "12": {"en": "Look at your estimate from Step 2. Can the whole book have fewer pages than Marcus already read?", "pt": "Olhe sua estimativa do Passo 2. O livro inteiro pode ter menos páginas do que Marcus já leu?"},
+      "30": {"en": "30 is only the 2 shaded parts. How many parts does the whole book have?", "pt": "30 são só as 2 partes pintadas. Quantas partes tem o livro inteiro?"},
+      "15": {"en": "15 is one part. The whole book is all 5 parts.", "pt": "15 é uma parte. O livro inteiro são as 5 partes."},
+      "60": {"en": "60 is 4 parts. Count the parts of the bar again.", "pt": "60 são 4 partes. Conte as partes da barra de novo."},
+      "90": {"en": "90 would be 6 parts. Count the parts of the bar again.", "pt": "90 seriam 6 partes. Conte as partes da barra de novo."},
+      "20": {"en": "Add the pages in all 5 parts of the bar.", "pt": "Some as páginas das 5 partes da barra."}
+     },
+     "hint": {"en": "The whole book is 5 parts. How many pages are in all 5 parts together?", "pt": "O livro inteiro são 5 partes. Quantas páginas há nas 5 partes juntas?"},
+     "done": {"en": "Yes. 5 parts × 15 pages = 75 pages.", "pt": "Isso. 5 partes × 15 páginas = 75 páginas."}
+    }
+   ]
+  },
+  {
+   "title": {"en": "Check your answer", "pt": "Conferir a resposta"},
+   "tape": true,
+   "questions": [
+    {
+     "id": "s8_check",
+     "type": "number",
+     "unit": {"en": "pages", "pt": "páginas"},
+     "text": {"en": "Check: what is 2/5 of 75 pages? (Find 1/5 of 75 first.)", "pt": "Confira: quanto é 2/5 de 75 páginas? (Encontre 1/5 de 75 primeiro.)"},
+     "answer": "30",
+     "hints": {
+      "15": {"en": "15 is 1/5 of 75. Now find 2/5.", "pt": "15 é 1/5 de 75. Agora encontre 2/5."},
+      "45": {"en": "45 is 3/5 of 75. How much is 2/5?", "pt": "45 são 3/5 de 75. Quanto são 2/5?"},
+      "150": {"en": "That is 2 × 75. First find 1/5 of 75: share 75 among 5 parts.", "pt": "Isso é 2 × 75. Primeiro encontre 1/5 de 75: divida 75 em 5 partes."}
+     },
+     "hint": {"en": "1/5 of 75 is 75 ÷ 5. Then 2/5 is two of those.", "pt": "1/5 de 75 é 75 ÷ 5. Depois, 2/5 são duas dessas partes."},
+     "done": {"en": "Yes. 2/5 of 75 is 30, which is the number of pages Marcus has read.", "pt": "Isso. 2/5 de 75 é 30, o número de páginas que Marcus leu."}
+    },
+    {
+     "id": "s8_estimate",
+     "type": "choice",
+     "text": {"en": "In Step 2 you estimated the book has more than 60 pages. Does 75 fit that estimate?", "pt": "No Passo 2 você estimou que o livro tem mais de 60 páginas. 75 combina com essa estimativa?"},
+     "options": [
+      {"en": "Yes", "pt": "Sim"},
+      {"en": "No", "pt": "Não"}
+     ],
+     "answer": 0,
+     "hints": {},
+     "hint": {"en": "Is 75 more than 60?", "pt": "75 é mais que 60?"},
+     "done": {"en": "Yes. The answer fits the estimate.", "pt": "Isso. A resposta combina com a estimativa."}
+    },
+    {
+     "id": "s8_choice",
+     "type": "choice",
+     "text": {"en": "Which choice on your worksheet is it?", "pt": "Qual alternativa da sua folha é a certa?"},
+     "options": [
+      {"en": "A. 12 pages", "pt": "A. 12 páginas"},
+      {"en": "B. 48 pages", "pt": "B. 48 páginas"},
+      {"en": "C. 75 pages", "pt": "C. 75 páginas"},
+      {"en": "D. 42 pages", "pt": "D. 42 páginas"}
+     ],
+     "answer": 2,
+     "hints": {},
+     "hint": {"en": "Find the choice with the number of pages you found in Step 7.", "pt": "Encontre a alternativa com o número de páginas que você achou no Passo 7."},
+     "done": {"en": "Yes. Circle C on your worksheet.", "pt": "Isso. Circule a C na sua folha."}
+    }
+   ]
+  },
+  {
+   "title": {"en": "Try one on your own", "pt": "Tente sozinho"},
+   "transfer": {
+    "en": "Ana has read 3/4 of a book. She has read 60 pages so far. How many pages are in the whole book?",
+    "pt": "Ana leu 3/4 de um livro. Até agora, ela leu 60 páginas. Quantas páginas tem o livro inteiro?"
+   },
+   "questions": [
+    {
+     "id": "s9_transfer",
+     "type": "number",
+     "unit": {"en": "pages", "pt": "páginas"},
+     "text": {"en": "Use the same steps. How many pages are in Ana's whole book?", "pt": "Use os mesmos passos. Quantas páginas tem o livro inteiro de Ana?"},
+     "answer": "80",
+     "hints": {
+      "1": {"en": "You are right that the whole book is 4/4. But the question asks how many pages that is.", "pt": "Você está certo: o livro inteiro é 4/4. Mas a pergunta pede quantas páginas isso dá."},
+      "45": {"en": "That is 3/4 of 60. But 60 is the part Ana read. Is the whole book bigger or smaller than 60?", "pt": "Isso é 3/4 de 60. Mas 60 é a parte que Ana leu. O livro inteiro é maior ou menor que 60?"},
+      "20": {"en": "20 is one part (1/4). How many fourths make the whole book?", "pt": "20 é uma parte (1/4). Quantos quartos formam o livro inteiro?"},
+      "15": {"en": "Share the 60 pages among the 3 parts Ana read, not 4.", "pt": "Divida as 60 páginas entre as 3 partes que Ana leu, não 4."},
+      "60": {"en": "60 is only the part Ana read. The whole book is bigger.", "pt": "60 é só a parte que Ana leu. O livro inteiro é maior."},
+      "240": {"en": "Find one part first: 3 equal parts make 60 pages.", "pt": "Encontre uma parte primeiro: 3 partes iguais formam 60 páginas."},
+      "180": {"en": "Find one part first: 3 equal parts make 60 pages.", "pt": "Encontre uma parte primeiro: 3 partes iguais formam 60 páginas."}
+     },
+     "hint": {"en": "Into how many parts is the whole cut? How many did Ana read? How many pages are in one part?", "pt": "Em quantas partes o todo foi cortado? Quantas Ana leu? Quantas páginas há em uma parte?"},
+     "hint2": {"en": "Draw a bar with 4 equal parts and shade 3. Those 3 parts are 60 pages.", "pt": "Desenhe uma barra com 4 partes iguais e pinte 3. Essas 3 partes são 60 páginas."},
+     "done": {"en": "Yes. 3/4 is 60, so 1/4 is 20, and 4/4 is 80 pages.", "pt": "Isso. 3/4 são 60, então 1/4 é 20, e 4/4 são 80 páginas."}
+    }
+   ]
+  }
+ ]
+}
