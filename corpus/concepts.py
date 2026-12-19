@@ -1,4 +1,4 @@
-"""R3 concept candidates (D-062): span-grounded terms, defining spans, seeds and merge candidates.
+"""R3 concept candidates (D-065): span-grounded terms, defining spans, seeds and merge candidates.
 
 Retrieval design section 7.2, in a retrieval store. Steps:
 

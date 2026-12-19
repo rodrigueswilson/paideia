@@ -1,6 +1,6 @@
 # Retrieval R0–R2: implementation and evaluation, 2026-12-13
 
-Implements phases R0–R2 of the [retrieval design](RETRIEVAL_KG_DESIGN_2026-12-13.md), under owner decisions D-058 (R0–R1), D-059 (local models) and D-060 (separate CUDA environment). Following D-034, this report contains no source text, titles or machine paths.
+Implements phases R0–R2 of the [retrieval design](RETRIEVAL_KG_DESIGN_2026-12-13.md), under owner decisions D-061 (R0–R1), D-062 (local models) and D-063 (separate CUDA environment). Following D-034, this report contains no source text, titles or machine paths.
 
 ## What was built
 - **Store.** It is a new trial store under Git-ignored `data/`, built read-only from the ingest store. It holds 44 sources, the 42 interference papers plus 2 books, as 6,126 units: 3,885 chunks and 2,241 table rows.
@@ -23,7 +23,7 @@ Implements phases R0–R2 of the [retrieval design](RETRIEVAL_KG_DESIGN_2026-12-
   - The two rankings are combined by RRF with k=60, and the top 50 are reranked by a cross-encoder.
   - An optional per-source cap is available.
   - The CLI adds `retrieval-build`, `retrieval-search` and `passage`.
-- **Models** (D-059): Qwen3-Embedding-0.6B, bge-m3 and bge-reranker-v2-m3, local at pinned revisions. Their licences are recorded in the [component registry](../06_open_source/COMPONENT_REGISTRY.md).
+- **Models** (D-062): Qwen3-Embedding-0.6B, bge-m3 and bge-reranker-v2-m3, local at pinned revisions. Their licences are recorded in the [component registry](../06_open_source/COMPONENT_REGISTRY.md).
 - **GPU speed.** On the RTX 4090, embedding all 6,126 units takes 39 s with Qwen3 and 15 s with bge-m3. A query takes 0.21 s with Qwen3 plus reranking, or 0.03 s with bge-m3 alone.
 - **Evaluation:**
   - `corpus/retrieval_eval.py` computes nDCG@10, recall@10, strict recall@10 (grade 2), MRR, and paired-bootstrap 95% intervals.

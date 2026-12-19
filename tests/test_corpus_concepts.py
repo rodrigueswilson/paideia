@@ -1,4 +1,4 @@
-"""R3 concept candidates (D-062) on synthetic data with a scripted model; no real model is called."""
+"""R3 concept candidates (D-065) on synthetic data with a scripted model; no real model is called."""
 
 from __future__ import annotations
 

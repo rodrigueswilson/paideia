@@ -1,4 +1,4 @@
-"""Retrieval layer (D-058/D-059) on synthetic data only; no models are loaded."""
+"""Retrieval layer (D-061/D-062) on synthetic data only; no models are loaded."""
 
 from __future__ import annotations
 

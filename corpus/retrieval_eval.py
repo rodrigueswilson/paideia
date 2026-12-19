@@ -1,4 +1,4 @@
-"""Retrieval evaluation (D-058): graded qrels, recall@k, nDCG@k, MRR and paired bootstrap.
+"""Retrieval evaluation (D-061): graded qrels, recall@k, nDCG@k, MRR and paired bootstrap.
 
 Qrels are ``{query_id: {unit_id: grade}}`` with grade 2 (answers the query),
 1 (related) or 0 (not relevant). Unjudged units count as 0, so every compared

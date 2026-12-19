@@ -1,6 +1,6 @@
 # R3 concept candidates: first run and held-out precision (2026-12-13)
 
-Decision D-062. Code: `corpus/concepts.py`; tests: `tests/test_corpus_concepts.py`. Store: the Git-ignored retrieval trial store (44 interference sources). READ 520 Frameworks seeds are left out of this store by owner decision, so the R3 check "every approved Frameworks concept maps to a registry entry" does not apply here.
+Decision D-065. Code: `corpus/concepts.py`; tests: `tests/test_corpus_concepts.py`. Store: the Git-ignored retrieval trial store (44 interference sources). READ 520 Frameworks seeds are left out of this store by owner decision, so the R3 check "every approved Frameworks concept maps to a registry entry" does not apply here.
 
 ## Method
 

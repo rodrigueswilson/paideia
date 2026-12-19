@@ -1,4 +1,4 @@
-"""Reviewed repair of symbol-font glyphs (D-058, design E4).
+"""Reviewed repair of symbol-font glyphs (D-061, design E4).
 
 Some PDFs set IPA in legacy symbol fonts (for example SIL IPA93), whose glyphs
 reach the text layer as Private Use codepoints (U+F0xx). A remap file lists,

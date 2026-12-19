@@ -1,6 +1,6 @@
 # Retrieval agent interface (R5), 2026-12-13
 
-A read-only way for agents to search and cite the retrieval store without opening SQLite. It implements R5 of the [retrieval design](RETRIEVAL_KG_DESIGN_2026-12-13.md) under D-061.
+A read-only way for agents to search and cite the retrieval store without opening SQLite. It implements R5 of the [retrieval design](RETRIEVAL_KG_DESIGN_2026-12-13.md) under D-064.
 
 ## Design
 - `corpus/access.py` is the single service layer. Its `Corpus` class opens the store with `mode=ro` and `PRAGMA query_only`, so any write raises an error.
@@ -26,7 +26,7 @@ A read-only way for agents to search and cite the retrieval store without openin
 The design's concept tools (`concept`, `neighbors`, `candidates`) wait for R3–R4.
 
 ## Use
-The CLI and server need the retrieval environment of D-060: GPU torch, the D-059 models in the Hugging Face cache, and `mcp`. Without the models, keyword search still works.
+The CLI and server need the retrieval environment of D-063: GPU torch, the D-062 models in the Hugging Face cache, and `mcp`. Without the models, keyword search still works.
 
 ```
 python -m corpus.access --db STORE search "epenthesis in -ed endings" --k 5

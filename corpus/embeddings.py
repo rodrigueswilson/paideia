@@ -1,4 +1,4 @@
-"""R2 (D-059): local embeddings, dense search, reciprocal rank fusion and reranking.
+"""R2 (D-062): local embeddings, dense search, reciprocal rank fusion and reranking.
 
 Models run through the installed ``transformers`` and ``torch``, offline, at
 pinned revisions. Vectors are derived data keyed by ``model_key`` (a hash of

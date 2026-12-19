@@ -1,4 +1,4 @@
-"""Benchmark harness for D-058/D-059: run systems over a frozen query set, pool, score.
+"""Benchmark harness for D-061/D-062: run systems over a frozen query set, pool, score.
 
 Usage (all files under Git-ignored ``data/``)::
 

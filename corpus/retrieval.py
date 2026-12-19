@@ -1,4 +1,4 @@
-"""Retrieval layer (D-058): zones, search units (chunks and table rows), unit FTS and search.
+"""Retrieval layer (D-061): zones, search units (chunks and table rows), unit FTS and search.
 
 The tables here are created only by ``ensure_schema`` on stores built for
 retrieval, so opening any existing corpus store with ``store.connect`` is

@@ -1,0 +1,13 @@
+  /* Paideia layout patch (owner request 2026-12-19): the word problem stays in view, pinned under the score bar,
+     while the learner reads and answers the questions below it, so there is no scrolling up to reread it. */
+  .card.problem { position:sticky; top:var(--hud-h, 52px); z-index:4; max-height:38vh; overflow:auto; margin-bottom:12px;
+                  box-shadow:0 6px 14px -8px rgba(0,0,0,.45); }
+  .card.problem #problem-text .textline { font-size:17px; }
+  #step, #summary { scroll-margin-top:calc(var(--hud-h, 52px) + var(--problem-h, 160px) + 12px); }
+  /* A phone: the pinned problem is smaller, so the question has room under it. */
+  @media (max-width:600px) {
+    .card.problem { padding:8px 12px; max-height:34vh; }
+    .card.problem #problem-label { font-size:11px; margin:0 0 2px; }
+    .card.problem #problem-text .textline { font-size:15px; line-height:1.35; margin:2px 0; }
+  }
+  @media (max-height:560px) { .card.problem { max-height:30vh; } }
