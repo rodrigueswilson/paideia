@@ -1,0 +1,337 @@
+{
+ "schema": "lp2.math_steps.v1",
+ "unit_id": "g6_math_u4",
+ "id": "g6_u4_finding_whole_p1_way2",
+ "title": {"en": "Finding the Whole · Problem 1 · Way 2", "pt": "Encontrando o todo · Problema 1 · Jeito 2"},
+ "eyebrow": "Grade 6 Math · Unit 4 · Step by step · The reciprocal rule",
+ "source": "Dividing Fractions Practice: Finding the Whole, problem 1 (Gochiz, 2026-12-17), solved with Lesson 11's rule",
+ "problem": {
+  "en": "Marcus has read 2/5 of a book. He has read 30 pages so far. How many pages are in the whole book?",
+  "pt": "Marcus leu 2/5 de um livro. Até agora, ele leu 30 páginas. Quantas páginas tem o livro inteiro?"
+ },
+ "finish": {
+  "en": "You solved it with the rule! 30 ÷ 2/5 = 30 × 5/2 = {s6_product} pages, the same answer as with the bar. Sofia's book has {s9_transfer} pages.",
+  "pt": "Você resolveu com a regra! 30 ÷ 2/5 = 30 × 5/2 = {s6_product} páginas, a mesma resposta da barra. O livro de Sofia tem {s9_transfer} páginas."
+ },
+ "not_whole": {"en": "The question asks for a number of pages, not a fraction of the book. Your answer is a whole number of pages.", "pt": "A pergunta pede um número de páginas, não uma fração do livro. A sua resposta é um número inteiro de páginas."},
+ "persist": {"en": "Keep thinking. Read the hint and try again.", "pt": "Continue pensando. Leia a dica e tente de novo."},
+ "persist_more": {"en": "Slow down. Read the problem again from the start, then read the hint one more time. You can figure this out.", "pt": "Vá com calma. Leia o problema de novo desde o começo e depois leia a dica mais uma vez. Você consegue descobrir."},
+ "steps": [
+  {
+   "title": {"en": "Same problem, a new way", "pt": "O mesmo problema, um jeito novo"},
+   "intro": {
+    "en": "This is the problem you solved with the bar. Now solve it with the rule from Lesson 11: dividing by a fraction is the same as multiplying by its reciprocal. Do you get the same answer?",
+    "pt": "Este é o problema que você resolveu com a barra. Agora resolva com a regra da Lição 11: dividir por uma fração é o mesmo que multiplicar pelo seu inverso. Você chega à mesma resposta?"
+   },
+   "questions": [
+    {
+     "id": "s1_known",
+     "type": "choice",
+     "text": {"en": "What do we know?", "pt": "O que nós sabemos?"},
+     "options": [
+      {"en": "2/5 of the book is 30 pages", "pt": "2/5 do livro são 30 páginas"},
+      {"en": "The whole book is 30 pages", "pt": "O livro inteiro tem 30 páginas"},
+      {"en": "Marcus has 2/5 of a page left", "pt": "Falta 2/5 de uma página para Marcus"}
+     ],
+     "answer": 0,
+     "hints": {
+      "1": {"en": "30 pages is only what Marcus has read. Did he read the whole book?", "pt": "30 páginas é só o que Marcus leu. Ele leu o livro inteiro?"},
+      "2": {"en": "Read the problem again. Marcus read 2/5 of the book, not of a page.", "pt": "Leia o problema de novo. Marcus leu 2/5 do livro, não de uma página."}
+     },
+     "hint": {"en": "Read the first two sentences again.", "pt": "Leia as duas primeiras frases de novo."},
+     "done": {"en": "Yes. 2/5 of the book is 30 pages.", "pt": "Isso. 2/5 do livro são 30 páginas."}
+    },
+    {
+     "id": "s1_unknown",
+     "type": "choice",
+     "text": {"en": "Let the letter b stand for the number of pages in the whole book. What do we need to find?", "pt": "Vamos usar a letra b para o número de páginas do livro inteiro. O que precisamos encontrar?"},
+     "options": [
+      {"en": "b, the pages in the whole book", "pt": "b, as páginas do livro inteiro"},
+      {"en": "30, the pages Marcus read", "pt": "30, as páginas que Marcus leu"},
+      {"en": "2/5, the part Marcus read", "pt": "2/5, a parte que Marcus leu"}
+     ],
+     "answer": 0,
+     "hints": {
+      "1": {"en": "We already know 30. What number don't we know yet?", "pt": "Nós já sabemos o 30. Que número ainda não sabemos?"},
+      "2": {"en": "We already know 2/5. What number don't we know yet?", "pt": "Nós já sabemos o 2/5. Que número ainda não sabemos?"}
+     },
+     "hint": {"en": "Read the question at the end of the problem.", "pt": "Leia a pergunta no fim do problema."},
+     "done": {"en": "Yes. We are looking for b, the pages in the whole book.", "pt": "Isso. Queremos encontrar b, as páginas do livro inteiro."}
+    }
+   ]
+  },
+  {
+   "title": {"en": "Write an equation", "pt": "Escrever uma equação"},
+   "questions": [
+    {
+     "id": "s2_equation",
+     "type": "choice",
+     "board": "2/5 × b = 30",
+     "text": {"en": "2/5 of the whole book is 30 pages. Which equation says that?", "pt": "2/5 do livro inteiro são 30 páginas. Qual equação diz isso?"},
+     "options": [
+      {"en": "2/5 × b = 30", "pt": "2/5 × b = 30"},
+      {"en": "30 × 2/5 = b", "pt": "30 × 2/5 = b"},
+      {"en": "b + 2/5 = 30", "pt": "b + 2/5 = 30"}
+     ],
+     "answer": 0,
+     "hints": {
+      "1": {"en": "That takes 2/5 of 30. But 30 is the part, not the whole. In our sentence, we take 2/5 of the whole book, b.", "pt": "Isso calcula 2/5 de 30. Mas 30 é a parte, não o todo. Na nossa frase, tiramos 2/5 do livro inteiro, b."},
+      "2": {"en": "\"Of\" means times, not plus. 2/5 of b is 2/5 × b.", "pt": "\"De\" aqui quer dizer vezes, não mais. 2/5 de b é 2/5 × b."}
+     },
+     "hint": {"en": "\"2/5 of the whole book\" is 2/5 × b. What does it equal?", "pt": "\"2/5 do livro inteiro\" é 2/5 × b. Isso é igual a quanto?"},
+     "done": {"en": "Yes. 2/5 × b = 30.", "pt": "Isso. 2/5 × b = 30."}
+    },
+    {
+     "id": "s2_operation",
+     "type": "choice",
+     "board": "b = 30 ÷ 2/5",
+     "text": {"en": "In 2/5 × b = 30, we know one factor (2/5) and the product (30). How do we find the missing factor b?", "pt": "Em 2/5 × b = 30, sabemos um fator (2/5) e o produto (30). Como encontramos o fator que falta, b?"},
+     "options": [
+      {"en": "Divide 30 by 2/5", "pt": "Dividir 30 por 2/5"},
+      {"en": "Multiply 30 by 2/5", "pt": "Multiplicar 30 por 2/5"},
+      {"en": "Subtract 2/5 from 30", "pt": "Subtrair 2/5 de 30"}
+     ],
+     "answer": 0,
+     "hints": {
+      "1": {"en": "Which operation undoes multiplication? Think: 3 × ? = 12. How do you find the ?", "pt": "Qual operação desfaz a multiplicação? Pense: 3 × ? = 12. Como você encontra o ?"},
+      "2": {"en": "There is no subtraction in the equation. Which operation undoes multiplication?", "pt": "Não há subtração na equação. Qual operação desfaz a multiplicação?"}
+     },
+     "hint": {"en": "Think: 3 × ? = 12. You find the ? with 12 ÷ 3.", "pt": "Pense: 3 × ? = 12. Você encontra o ? com 12 ÷ 3."},
+     "done": {"en": "Yes. Division undoes multiplication: b = 30 ÷ 2/5.", "pt": "Isso. A divisão desfaz a multiplicação: b = 30 ÷ 2/5."}
+    }
+   ]
+  },
+  {
+   "title": {"en": "Estimate first", "pt": "Estimar primeiro"},
+   "questions": [
+    {
+     "id": "s3_bigger",
+     "type": "choice",
+     "text": {"en": "Will 30 ÷ 2/5 be bigger or smaller than 30?", "pt": "30 ÷ 2/5 vai dar mais ou menos que 30?"},
+     "options": [
+      {"en": "Bigger than 30", "pt": "Mais que 30"},
+      {"en": "Smaller than 30", "pt": "Menos que 30"}
+     ],
+     "answer": 0,
+     "hints": {
+      "1": {"en": "Try a simpler one: how many halves are in 3 pizzas? Is that more or less than 3?", "pt": "Tente um mais fácil: quantas metades há em 3 pizzas? Isso é mais ou menos que 3?"}
+     },
+     "hint": {"en": "Try a simpler one: how many halves are in 3 pizzas?", "pt": "Tente um mais fácil: quantas metades há em 3 pizzas?"},
+     "done": {"en": "Yes. Dividing by a fraction less than 1 gives a bigger answer. The book has more than 30 pages.", "pt": "Isso. Dividir por uma fração menor que 1 dá uma resposta maior. O livro tem mais de 30 páginas."}
+    }
+   ]
+  },
+  {
+   "title": {"en": "Find the reciprocal", "pt": "Encontrar o inverso"},
+   "intro": {
+    "en": "Two numbers are reciprocals when they multiply to 1. To find the reciprocal of a fraction, flip it: the top number goes to the bottom, and the bottom number goes to the top.",
+    "pt": "Dois números são inversos (recíprocos) quando multiplicados dão 1. Para encontrar o inverso de uma fração, inverta-a: o número de cima vai para baixo, e o de baixo vai para cima."
+   },
+   "questions": [
+    {
+     "id": "s4_which",
+     "type": "choice",
+     "text": {"en": "In 30 ÷ 2/5, which number do we flip?", "pt": "Em 30 ÷ 2/5, qual número nós invertemos?"},
+     "options": [
+      {"en": "2/5, the divisor (the number after ÷)", "pt": "2/5, o divisor (o número depois do ÷)"},
+      {"en": "30, the first number", "pt": "30, o primeiro número"},
+      {"en": "Both numbers", "pt": "Os dois números"}
+     ],
+     "answer": 0,
+     "hints": {
+      "1": {"en": "The first number stays the same. Flip only the number after the ÷ sign.", "pt": "O primeiro número fica igual. Inverta só o número depois do sinal ÷."},
+      "2": {"en": "Flip only one number: the one after the ÷ sign.", "pt": "Inverta só um número: o que vem depois do sinal ÷."}
+     },
+     "hint": {"en": "The divisor is the number after the ÷ sign.", "pt": "O divisor é o número depois do sinal ÷."},
+     "done": {"en": "Yes. Flip only the divisor, 2/5.", "pt": "Isso. Inverta só o divisor, 2/5."}
+    },
+    {
+     "id": "s4_reciprocal",
+     "type": "number",
+     "text": {"en": "What is the reciprocal of 2/5?", "pt": "Qual é o inverso de 2/5?"},
+     "answer": "5/2",
+     "hints": {
+      "2/5": {"en": "That is the same fraction. Flip it: which number goes on top now?", "pt": "Essa é a mesma fração. Inverta: qual número fica em cima agora?"},
+      "3/5": {"en": "Flipping is not taking away from 1. Swap the top and bottom numbers of 2/5.", "pt": "Inverter não é tirar de 1. Troque o número de cima com o de baixo em 2/5."},
+      "5": {"en": "Close! Don't lose the 2. It goes to the bottom.", "pt": "Quase! Não perca o 2. Ele vai para baixo."},
+      "1/5": {"en": "Flip the whole fraction: the 2 goes to the bottom and the 5 goes to the top.", "pt": "Inverta a fração toda: o 2 vai para baixo e o 5 vai para cima."},
+      "1/2": {"en": "Flip the whole fraction: the 2 goes to the bottom and the 5 goes to the top.", "pt": "Inverta a fração toda: o 2 vai para baixo e o 5 vai para cima."},
+      "2": {"en": "Flip the fraction: the 5 goes on top and the 2 goes on the bottom.", "pt": "Inverta a fração: o 5 vai para cima e o 2 vai para baixo."}
+     },
+     "hint": {"en": "Swap the top number and the bottom number of 2/5.", "pt": "Troque o número de cima com o número de baixo de 2/5."},
+     "done": {"en": "Yes. 2/5 × 5/2 = 10/10 = 1, so 5/2 is the reciprocal of 2/5.", "pt": "Isso. 2/5 × 5/2 = 10/10 = 1, então 5/2 é o inverso de 2/5."}
+    }
+   ]
+  },
+  {
+   "title": {"en": "Change ÷ to ×", "pt": "Trocar ÷ por ×"},
+   "questions": [
+    {
+     "id": "s5_rewrite",
+     "type": "choice",
+     "board": "b = 30 × 5/2",
+     "text": {"en": "Keep the 30, change ÷ to ×, and flip 2/5. Which one is it?", "pt": "Mantenha o 30, troque ÷ por × e inverta 2/5. Qual é?"},
+     "options": [
+      {"en": "30 × 5/2", "pt": "30 × 5/2"},
+      {"en": "30 × 2/5", "pt": "30 × 2/5"},
+      {"en": "1/30 × 2/5", "pt": "1/30 × 2/5"},
+      {"en": "5/2 ÷ 30", "pt": "5/2 ÷ 30"}
+     ],
+     "answer": 0,
+     "hints": {
+      "1": {"en": "You changed ÷ to ×, but you did not flip 2/5.", "pt": "Você trocou ÷ por ×, mas não inverteu 2/5."},
+      "2": {"en": "Keep the first number as it is. Flip only the divisor.", "pt": "Mantenha o primeiro número como está. Inverta só o divisor."},
+      "3": {"en": "Keep the 30 first, and change ÷ to ×.", "pt": "Mantenha o 30 primeiro e troque ÷ por ×."}
+     },
+     "hint": {"en": "Keep 30. Change ÷ to ×. Flip 2/5.", "pt": "Mantenha 30. Troque ÷ por ×. Inverta 2/5."},
+     "done": {"en": "Yes. 30 ÷ 2/5 = 30 × 5/2.", "pt": "Isso. 30 ÷ 2/5 = 30 × 5/2."}
+    }
+   ]
+  },
+  {
+   "title": {"en": "Multiply", "pt": "Multiplicar"},
+   "intro": {
+    "en": "To multiply a whole number by a fraction, multiply by the top number, then divide by the bottom number: 30 × 5/2 = (30 × 5) ÷ 2.",
+    "pt": "Para multiplicar um número inteiro por uma fração, multiplique pelo número de cima e depois divida pelo de baixo: 30 × 5/2 = (30 × 5) ÷ 2."
+   },
+   "questions": [
+    {
+     "id": "s6_times5",
+     "type": "number",
+     "board": "b = 150 ÷ 2",
+     "text": {"en": "First, what is 30 × 5?", "pt": "Primeiro, quanto é 30 × 5?"},
+     "answer": "150",
+     "hints": {
+      "35": {"en": "That is 30 + 5. Multiply: 30 × 5.", "pt": "Isso é 30 + 5. Multiplique: 30 × 5."},
+      "15": {"en": "That is 30 ÷ 2. This step asks for 30 × 5.", "pt": "Isso é 30 ÷ 2. Este passo pede 30 × 5."},
+      "6": {"en": "That is 30 ÷ 5. Multiply: 30 × 5.", "pt": "Isso é 30 ÷ 5. Multiplique: 30 × 5."},
+      "75": {"en": "You went ahead and also divided by 2. This step asks only for 30 × 5.", "pt": "Você foi adiante e já dividiu por 2. Este passo pede só 30 × 5."},
+      "60": {"en": "That is 30 × 2. This step multiplies by the top number, 5.", "pt": "Isso é 30 × 2. Este passo multiplica pelo número de cima, 5."}
+     },
+     "hint": {"en": "30 × 5 is 5 groups of 30. Count by 30s five times.", "pt": "30 × 5 são 5 grupos de 30. Conte de 30 em 30 cinco vezes."},
+     "done": {"en": "Yes. 30 × 5 = 150.", "pt": "Isso. 30 × 5 = 150."}
+    },
+    {
+     "id": "s6_product",
+     "type": "number",
+     "board": "b = {s6_product}",
+     "unit": {"en": "pages", "pt": "páginas"},
+     "text": {"en": "Now divide by the bottom number. What is 150 ÷ 2?", "pt": "Agora divida pelo número de baixo. Quanto é 150 ÷ 2?"},
+     "answer": "75",
+     "hints": {
+      "300": {"en": "That is 150 × 2. Divide by 2: split 150 into 2 equal groups.", "pt": "Isso é 150 × 2. Divida por 2: separe 150 em 2 grupos iguais."},
+      "148": {"en": "That is 150 − 2. Divide: split 150 into 2 equal groups.", "pt": "Isso é 150 − 2. Divida: separe 150 em 2 grupos iguais."},
+      "152": {"en": "That is 150 + 2. Divide: split 150 into 2 equal groups.", "pt": "Isso é 150 + 2. Divida: separe 150 em 2 grupos iguais."},
+      "70": {"en": "Check: 70 + 70 = 140, not 150.", "pt": "Confira: 70 + 70 = 140, não 150."},
+      "80": {"en": "Check: 80 + 80 = 160, not 150.", "pt": "Confira: 80 + 80 = 160, não 150."}
+     },
+     "hint": {"en": "Half of 100 is 50, and half of 50 is 25. So what is half of 150?", "pt": "A metade de 100 é 50, e a metade de 50 é 25. Então, qual é a metade de 150?"},
+     "done": {"en": "Yes. b = 75: the whole book has 75 pages.", "pt": "Isso. b = 75: o livro inteiro tem 75 páginas."}
+    }
+   ]
+  },
+  {
+   "title": {"en": "Check your answer", "pt": "Conferir a resposta"},
+   "questions": [
+    {
+     "id": "s7_check",
+     "type": "number",
+     "board": "2/5 × 75 = 30 ✓",
+     "unit": {"en": "pages", "pt": "páginas"},
+     "text": {"en": "Check by multiplying back: what is 2/5 × 75? (Find 75 ÷ 5, then multiply by 2.)", "pt": "Confira multiplicando de volta: quanto é 2/5 × 75? (Encontre 75 ÷ 5 e depois multiplique por 2.)"},
+     "answer": "30",
+     "hints": {
+      "15": {"en": "15 is 1/5 of 75. Now multiply by 2 to get 2/5.", "pt": "15 é 1/5 de 75. Agora multiplique por 2 para ter 2/5."},
+      "150": {"en": "That is 2 × 75. You still need to divide by 5.", "pt": "Isso é 2 × 75. Você ainda precisa dividir por 5."},
+      "45": {"en": "45 is 3/5 of 75. How much is 2/5?", "pt": "45 são 3/5 de 75. Quanto são 2/5?"}
+     },
+     "hint": {"en": "75 ÷ 5 = ?, then multiply that by 2.", "pt": "75 ÷ 5 = ?, depois multiplique isso por 2."},
+     "done": {"en": "Yes. 2/5 × 75 = 30, the pages Marcus read. The answer checks.", "pt": "Isso. 2/5 × 75 = 30, as páginas que Marcus leu. A resposta confere."}
+    },
+    {
+     "id": "s7_estimate",
+     "type": "choice",
+     "text": {"en": "In Step 3 you said the answer would be bigger than 30. Is 75 bigger than 30?", "pt": "No Passo 3 você disse que a resposta seria maior que 30. 75 é maior que 30?"},
+     "options": [
+      {"en": "Yes", "pt": "Sim"},
+      {"en": "No", "pt": "Não"}
+     ],
+     "answer": 0,
+     "hints": {},
+     "hint": {"en": "Compare 75 and 30. Which is more?", "pt": "Compare 75 e 30. Qual é maior?"},
+     "done": {"en": "Yes. The answer fits the estimate.", "pt": "Isso. A resposta combina com a estimativa."}
+    }
+   ]
+  },
+  {
+   "title": {"en": "Connect to the bar", "pt": "Ligar com a barra"},
+   "intro": {
+    "en": "With the bar, you found 1 part = 15 pages, and then 5 parts = 75 pages.",
+    "pt": "Com a barra, você encontrou 1 parte = 15 páginas e depois 5 partes = 75 páginas."
+   },
+   "questions": [
+    {
+     "id": "s8_where",
+     "type": "choice",
+     "text": {"en": "Look at 30 × 5/2. Where is the 15 from the bar?", "pt": "Olhe para 30 × 5/2. Onde está o 15 da barra?"},
+     "options": [
+      {"en": "30 ÷ 2 = 15: dividing by 2 shares 30 between the 2 parts Marcus read", "pt": "30 ÷ 2 = 15: dividir por 2 reparte 30 entre as 2 partes que Marcus leu"},
+      {"en": "30 × 5 = 150", "pt": "30 × 5 = 150"},
+      {"en": "5 × 2 = 10", "pt": "5 × 2 = 10"}
+     ],
+     "answer": 0,
+     "hints": {
+      "1": {"en": "150 is not on the bar. On the bar, 15 was one part. Which part of 30 × 5/2 shares the 30 pages between 2 parts?", "pt": "150 não está na barra. Na barra, 15 era uma parte. Que parte de 30 × 5/2 reparte as 30 páginas entre 2 partes?"},
+      "2": {"en": "10 is not on the bar. Which part of 30 × 5/2 gives 15?", "pt": "10 não está na barra. Que parte de 30 × 5/2 dá 15?"}
+     },
+     "hint": {"en": "On the bar, the 30 pages were shared between 2 shaded parts.", "pt": "Na barra, as 30 páginas foram repartidas entre 2 partes pintadas."},
+     "done": {"en": "Yes. The bottom number, 2, finds one part: 30 ÷ 2 = 15.", "pt": "Isso. O número de baixo, 2, encontra uma parte: 30 ÷ 2 = 15."}
+    },
+    {
+     "id": "s8_rule",
+     "type": "choice",
+     "text": {"en": "So multiplying 30 by 5/2 means…", "pt": "Então, multiplicar 30 por 5/2 quer dizer…"},
+     "options": [
+      {"en": "divide by 2 to find one part, then multiply by 5 to get all 5 parts", "pt": "dividir por 2 para achar uma parte e depois multiplicar por 5 para ter as 5 partes"},
+      {"en": "add 5 and 2", "pt": "somar 5 e 2"},
+      {"en": "multiply by 2, then divide by 5", "pt": "multiplicar por 2 e depois dividir por 5"}
+     ],
+     "answer": 0,
+     "hints": {
+      "1": {"en": "The rule never adds. Look at the lines on Your work.", "pt": "A regra nunca soma. Olhe as linhas em Seu trabalho."},
+      "2": {"en": "That would be × 2/5, which makes the answer smaller. We flipped 2/5 to 5/2.", "pt": "Isso seria × 2/5, que deixa a resposta menor. Nós invertemos 2/5 para 5/2."}
+     },
+     "hint": {"en": "In 5/2, which number finds one part, and which number counts all the parts?", "pt": "Em 5/2, qual número acha uma parte e qual número conta todas as partes?"},
+     "done": {"en": "Yes! The rule does what the bar did, in one line: one part, then all the parts.", "pt": "Isso! A regra faz o que a barra fez, em uma linha: uma parte, depois todas as partes."}
+    }
+   ]
+  },
+  {
+   "title": {"en": "Try one on your own", "pt": "Tente sozinho"},
+   "transfer": {
+    "en": "Sofia has read 3/8 of a book. She has read 24 pages so far. How many pages are in the whole book?",
+    "pt": "Sofia leu 3/8 de um livro. Até agora, ela leu 24 páginas. Quantas páginas tem o livro inteiro?"
+   },
+   "questions": [
+    {
+     "id": "s9_transfer",
+     "type": "number",
+     "unit": {"en": "pages", "pt": "páginas"},
+     "text": {"en": "Use the rule: 24 ÷ 3/8. How many pages are in Sofia's whole book?", "pt": "Use a regra: 24 ÷ 3/8. Quantas páginas tem o livro inteiro de Sofia?"},
+     "answer": "64",
+     "hints": {
+      "9": {"en": "That is 24 × 3/8: you multiplied by the divisor. Flip 3/8 first.", "pt": "Isso é 24 × 3/8: você multiplicou pelo divisor. Inverta 3/8 primeiro."},
+      "8": {"en": "8 is 24 ÷ 3: one part, 1/8 of the book. The whole book is 8 parts.", "pt": "8 é 24 ÷ 3: uma parte, 1/8 do livro. O livro inteiro tem 8 partes."},
+      "192": {"en": "That is 24 × 8. You still need to divide by 3.", "pt": "Isso é 24 × 8. Você ainda precisa dividir por 3."},
+      "72": {"en": "That is 24 × 3. Flip 3/8 first: its reciprocal is 8 over 3.", "pt": "Isso é 24 × 3. Inverta 3/8 primeiro: o inverso tem 8 em cima e 3 embaixo."},
+      "24": {"en": "24 is only the part Sofia read. The whole book is bigger.", "pt": "24 é só a parte que Sofia leu. O livro inteiro é maior."},
+      "1": {"en": "You are right that the whole book is 8/8. But the question asks how many pages that is.", "pt": "Você está certo: o livro inteiro é 8/8. Mas a pergunta pede quantas páginas isso dá."}
+     },
+     "hint": {"en": "Keep 24. Change ÷ to ×. Flip 3/8. Then multiply.", "pt": "Mantenha 24. Troque ÷ por ×. Inverta 3/8. Depois multiplique."},
+     "hint2": {"en": "24 × 8/3: first 24 × 8, then divide by 3. Or first 24 ÷ 3, then × 8.", "pt": "24 × 8/3: primeiro 24 × 8, depois divida por 3. Ou primeiro 24 ÷ 3, depois × 8."},
+     "done": {"en": "Yes. 24 ÷ 3/8 = 24 × 8/3 = 64 pages.", "pt": "Isso. 24 ÷ 3/8 = 24 × 8/3 = 64 páginas."}
+    }
+   ]
+  }
+ ]
+}

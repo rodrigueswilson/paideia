@@ -48,6 +48,9 @@
 | D-045 | Confirmed | REQ-09 stays as written (Neo4j remains a candidate) and D-005 stays proposed; D-044 governs when the candidate is evaluated |
 | D-046 | Confirmed | Add `causes` (efficient cause) and `for_the_sake_of` (final cause) to the D-042 relation types, as attributed assertions that need an explicit source span |
 | D-047 | Confirmed | Add eight learning relations adapted from LP2 (contributes_to, criterion_for, evidence_for, practises, rehearses, addresses, concerns, responds_to) for Objective, LearningObject and review records; `for_the_sake_of` stays a source-attributed relation |
+| D-058 | Confirmed | Paideia's app gets a reusable cmi5 module: a local xAPI LRS and cmi5 launch on the loopback server, stored in SQLite under ignored `data/`. Fraction Quest is its first course: LP2's game is copied in and only its reporting layer changes |
+| D-059 | Confirmed | Assessing a guided multi-step problem: the game checks every answer. The record is unaided first-try success per question, with tries and hints seen. Stage and set results are counts of unaided first-try answers. Game points are kept beside them, not as the assessment. moveOn is Completed; no pass/fail or mastery claim. Records stay local until deleted |
+| D-060 | Confirmed | cmi5 games get a Games section, and each stage of a game (one problem solved one way) is a game post in a new feed page, played inside the post; game posts are a post type of their own, outside the D-023 claim workflow |
 
 For future decisions record ID, status, date, approver, context, alternatives, evidence, consequence, affected requirements and superseded decision. Do not rewrite history.
 
@@ -95,6 +98,103 @@ For future decisions record ID, status, date, approver, context, alternatives, e
 - Consequence: Commit and publish only reviewed nonprivate files. Keep local setup notes, credentials, databases and private source/learner material ignored. A public repository does not resolve the open source license decision.
 - Affected requirements: REQ-10/11/18 and governance of all public project files.
 - Superseded decision: None.
+
+## D-060 — Games section and game posts in the feed
+
+- Status/date/approver: Confirmed, 2026-12-19, owner: "This game can be available in a game section and can also
+  appear in the feed one problem/one way at a time, as a Paideia 'Post'."
+- Numbering: follows D-059. Renumber under D-032 if main differs at merge.
+- Context: D-058 made Fraction Quest a cmi5 course with a plain course list. Paideia's posts so far are the
+  Frameworks study posts. Each is built from reviewed source claims with page citations (D-023) and approved by the
+  agent as editor (D-024). The general mixed feed (REQ-06) is still a draft in open PR #14 (`paideia_feed/`).
+- Decision:
+  - **Course kinds.** A cmi5 course is imported as a `course`, a `game` or a `feed` course. `/games` lists the
+    games. `/cmi5` still lists every course.
+  - **Two packages.** The build makes two packages from the same LP2 engine and content. The whole game (36
+    stages, one AU) is a game. The stages package (36 AUs, one per problem solved one way, each rendered by LP2's
+    own single-stage mode) is a feed course.
+  - **Game posts.** Each AU of a feed course is one game post. `/feed` shows the next unplayed post: its title and
+    word problem in English and Portuguese, and a **Play this problem** button that opens the stage inside the post.
+    When the stage is completed, the post offers **Next post**. Played posts are listed with their D-059 result.
+    When the private Frameworks feed is configured, its approved posts are listed under **Reading posts** with a
+    link to the reader.
+  - **Progress.** The Games section and the feed keep separate cmi5 registrations and progress. Playing a stage in
+    the feed does not advance the whole game, and the reverse. Both are recorded under D-059.
+- Why game posts are their own type: they carry no source claims or citations. Their content is the owner's own
+  worksheet material from LP2, so the D-023 claim gate and D-024 editorial review do not apply to them. Frameworks
+  posts are unchanged.
+- Coordination: `GET /api/feed` returns the game posts (`type: "game_stage"`), so PR #14's mixed feed can include
+  them later instead of using this page.
+- Affected requirements: REQ-06 (mixed feed and sessions), REQ-08 (no status change).
+- Superseded decision: None. D-058's course list stays.
+
+## D-058 — cmi5 module with a local xAPI LRS; Fraction Quest as its first course
+
+- Status/date/approver: Confirmed, 2026-12-19, owner. The owner's words: "We would use this xAPI and LRS for cmi5 as
+  a module available for the app", and "For now, we will invest in giving a cmi5 format to this game with its xAPI,
+  LRS and SQlite database". The owner also said "you can bring the game from LP2 into this directory" and confirmed
+  that the game has no class, school or student names, so it is safe for the public repository.
+- Numbering: D-048 to D-057 are used by open PRs #14 and #15. Renumber under D-032 if main differs at merge.
+- Context: The owner built Fraction Quest in LP2 as a SCORM 2004 package for a Grade 6 class. The owner wants an
+  improved version to study with in Paideia, as cmi5 and under Paideia's own assessment. Paideia had no cmi5 or xAPI
+  support.
+- Alternatives considered:
+  - a local LRS module inside Paideia's loopback app (chosen by the owner);
+  - an existing open-source LRS run as a separate service (for example Yet Analytics SQL LRS, Apache-2.0, on the
+    JVM; Learning Locker is archived);
+  - browser-only progress with no LRS, which would not be cmi5.
+- Scope:
+  - `paideia_pilot/xapi_lrs.py` stores xAPI 1.0.3 statements, activity state and agent profiles in SQLite.
+  - `paideia_pilot/cmi5.py` imports cmi5 packages and handles registrations, sessions, the launch, the one-time
+    auth-token fetch and LaunchData. It applies the session rules: initialized first, nothing after terminated,
+    completed once, and moveOn evaluation with "satisfied".
+  - The server gets `/cmi5`, `/api/cmi5/*`, `/cmi5/content/*`, `/cmi5/fetch/*` and `/xapi/*`, on 127.0.0.1 only.
+  - Fraction Quest's LP2 code is copied unchanged into `fraction_quest/lp2/` (see `fraction_quest/PROVENANCE.md`).
+    `fraction_quest/build_cmi5.py` swaps the SCORM runtime for a cmi5 runtime. The owner also asked for a layout
+    change so that the learner does not scroll up to reread the problem.
+- Data: The owner's play produces real learner records. This decision approves them for cmi5 courses in this
+  module only. They are stored on this computer in the ignored `data/learning_records.sqlite`, with no backup, sync,
+  upload or external processing. D-013 still governs the synthetic pilot and every other real-data use. Retention
+  and deletion are set by D-059.
+- Not an LRS for general use: the module implements the xAPI subset cmi5 needs. There are no voiding queries,
+  attachments, activity profiles or paging, and the module has not been run against the cmi5 or xAPI conformance
+  suites.
+- Evidence: `tests/test_cmi5_lrs.py` and a full learner play-through in the in-app browser. Both are recorded in the
+  handoff. Neither validates learning.
+- Affected requirements: REQ-06 (sessions), REQ-08 (learning events), REQ-10 (internal reuse), REQ-14 (local-first),
+  REQ-17. No status changes.
+- Superseded decision: None. D-012 is unchanged: the module grades no Anki card. The owner deferred combining Anki
+  and cmi5 assessment.
+
+## D-059 — assessment of guided multi-step problems
+
+- Status/date/approver: Confirmed, 2026-12-19, owner ("Approve D-059"). The agent proposed it the same day, after
+  the play-through.
+- Context: Paideia's assessment rules so far:
+  - Self-ratings follow a reveal in the pilot (matched, partial, not yet, skip).
+  - Anki is the sole grader of Anki cards (D-012).
+  - Assistance or a skip is not counted as demonstrated mastery (pilot acceptance sheet).
+  - Attempts are stored apart from inferred mastery (domain model).
+  - Practice items stay separate from assessment items, and delayed and transfer tests are planned in advance
+    (evaluation protocol).
+
+  Fraction Quest checks every answer itself and never shows one. A hint appears only after a wrong try, so "right on
+  the first try" means "right without help".
+- Decision:
+  - Per question: one xAPI "answered" statement. `success` is right on the first try. Extensions record the tries,
+    the hints seen (tries − 1) and the points.
+  - Per stage (one problem solved one way): one "scored" statement. Its score is the questions right on the first
+    try out of the stage's questions. For the whole set, one "scored" statement out of 262.
+  - The game points stay on screen and on the arcade win screen. They are recorded as an extension, not as the
+    score, because later tries still earn points: "persistence pays".
+  - The course's moveOn is Completed: finishing every stage satisfies the course. There is no "passed" or "failed"
+    and no mastery claim. Replaying the same items is practice, not evidence of transfer or retention.
+  - Records are kept until the owner deletes them with `python -m paideia_pilot.cmi5 delete-records --course <key>`.
+    They are not deleted automatically.
+- Left open: whether to add a confidence rating before feedback (calibration, as in the pedagogical
+  framework). Whether a delayed test on new problems should be the real assessment. How cmi5 results and Anki
+  should combine (deferred by the owner on 2026-12-19).
+- Affected requirements: REQ-08, REQ-15, REQ-17.
 
 ## D-047 — learning relations adapted from LP2
 
