@@ -77,3 +77,11 @@ D-040 to D-045 follow the [ontology and graph research report](../06_open_source
 D-046 (owner) adds `causes` (efficient cause) and `for_the_sake_of` (final cause) to the D-042 relation types, with an explicit-span and attribution rule (REQ-09/13/16). No requirement changes status.
 
 D-047 (owner) adds eight learning relations, adapted from the owner's LP2 project, for Objective, LearningObject and review records (REQ-05/06/08/09). No requirement changes status.
+
+## cmi5 courses and the local LRS, 2026-12-19
+
+D-058 (owner) adds a reusable cmi5 module with a local xAPI LRS to the loopback app (REQ-06/08/10/14). Fraction Quest, copied from LP2 as internal reuse, is the first course. The module records real learner events for cmi5 courses only, on this computer. D-059 (owner) sets how guided multi-step problems are assessed (REQ-08/15/17). No requirement changes status.
+
+## Games and game posts, 2026-12-19
+
+D-060 (owner) adds a Games section and game posts to a feed page (REQ-06). Each game post is one cmi5 AU, one problem solved one way, assessed under D-059. Game posts are the owner's own material and carry no source claims, so the D-023/D-024 claim workflow does not apply to them. No status change: REQ-06's mixed feed is still open in PR #14, which can take the game posts from `GET /api/feed`.

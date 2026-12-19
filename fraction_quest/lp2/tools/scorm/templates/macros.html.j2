@@ -1,0 +1,56 @@
+{#- Small pieces shared by the SCORM vocabulary pages: flags, icons, the preference controls, speaker buttons. -#}
+
+{% macro flag_us() -%}
+{#- United States flag: 13 stripes, the canton, 50 stars drawn as dots (rows of 6 and 5). -#}
+{%- set w = 247 -%}{%- set h = 130 -%}{%- set stripe = h / 13 -%}{%- set cw = w * 0.4 -%}{%- set ch = stripe * 7 -%}
+<svg viewBox="0 0 {{ w }} {{ h }}" aria-hidden="true"><rect width="{{ w }}" height="{{ h }}" fill="#fff"/>
+{%- for i in range(0, 13, 2) %}<rect y="{{ '%.2f'|format(i * stripe) }}" width="{{ w }}" height="{{ '%.2f'|format(stripe) }}" fill="#B22234"/>{% endfor -%}
+<rect width="{{ '%.1f'|format(cw) }}" height="{{ '%.2f'|format(ch) }}" fill="#3C3B6E"/>
+{%- for row in range(9) %}{% set even = row is even %}{% for k in range(6 if even else 5) -%}
+<circle cx="{{ '%.1f'|format(cw / 12 * ((2 * k + 1) if even else (2 * k + 2))) }}" cy="{{ '%.1f'|format(ch / 10 * (row + 1)) }}" r="2.6" fill="#fff"/>
+{%- endfor %}{% endfor -%}
+</svg>
+{%- endmacro %}
+
+{% macro flag_br() -%}
+{#- Brazil flag: green field, yellow rhombus, blue globe with its white band. -#}
+<svg viewBox="0 0 200 140" aria-hidden="true"><rect width="200" height="140" fill="#009C3B"/>
+<polygon points="17,70 100,17 183,70 100,123" fill="#FFDF00"/>
+<clipPath id="br-globe"><circle cx="100" cy="70" r="35"/></clipPath>
+<circle cx="100" cy="70" r="35" fill="#002776"/>
+<path d="M58,58 Q105,48 145,84" stroke="#fff" stroke-width="7" fill="none" clip-path="url(#br-globe)"/></svg>
+{%- endmacro %}
+
+{% macro speaker_icon() -%}
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+{%- endmacro %}
+
+{% macro search_icon() -%}
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
+{%- endmacro %}
+
+{#- A speaker button with no visible words: the tooltip and the screen-reader label say what it reads. With `text`,
+    the shared script reads it aloud on click; without it, the page wires the button itself. -#}
+{% macro speak(label, text=none, code=none, id=none) -%}
+<button type="button" class="speak"{% if id %} id="{{ id }}"{% endif %}{% if text %} data-say="{{ text }}" data-lang="{{ code }}"{% endif %} title="{{ label }}" aria-label="{{ label }}">{{ speaker_icon() }}</button>
+{%- endmacro %}
+
+{#- Language (flags) and colors: small, quiet, top corner. Kept on this device only (ADR-033 §4). -#}
+{% macro prefs(printable=false) -%}
+<div class="prefs">
+  <div class="seg" role="radiogroup" aria-label="Language">
+    <label title="English"><input class="sr" type="radio" name="lang" value="en" aria-label="English only"><span class="flag">{{ flag_us() }}</span></label>
+    <label title="English + Português"><input class="sr" type="radio" name="lang" value="bi" checked aria-label="English and Portuguese"><span class="flag">{{ flag_us() }}</span><span class="flag">{{ flag_br() }}</span></label>
+  </div>
+  <span class="sep" aria-hidden="true"></span>
+  <div class="seg" role="radiogroup" aria-label="Colors">
+    <label title="Light colors"><input class="sr" type="radio" name="theme" value="light" aria-label="Light colors"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></label>
+    <label title="Dark colors"><input class="sr" type="radio" name="theme" value="dark" aria-label="Dark colors"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></label>
+    <label title="Same as this device"><input class="sr" type="radio" name="theme" value="auto" checked aria-label="Colors same as this device"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg></label>
+  </div>
+{% if printable %}
+  <span class="sep" aria-hidden="true"></span>
+  <button type="button" class="printbtn" id="print" title="Print what is shown: English only, or English and Portuguese" aria-label="Print"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg></button>
+{% endif %}
+</div>
+{%- endmacro %}

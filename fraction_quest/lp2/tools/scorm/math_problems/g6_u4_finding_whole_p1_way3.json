@@ -1,0 +1,315 @@
+{
+ "schema": "lp2.math_steps.v1",
+ "unit_id": "g6_math_u4",
+ "id": "g6_u4_finding_whole_p1_way3",
+ "title": {"en": "Finding the Whole · Problem 1 · Way 3", "pt": "Encontrando o todo · Problema 1 · Jeito 3"},
+ "eyebrow": "Grade 6 Math · Unit 4 · Step by step · Balance the equation",
+ "source": "Dividing Fractions Practice: Finding the Whole, problem 1 (Gochiz, 2026-12-17), solved as an equation",
+ "problem": {
+  "en": "Marcus has read 2/5 of a book. He has read 30 pages so far. How many pages are in the whole book?",
+  "pt": "Marcus leu 2/5 de um livro. Até agora, ele leu 30 páginas. Quantas páginas tem o livro inteiro?"
+ },
+ "finish": {
+  "en": "You solved it with an equation! b = {s6_right} pages: the bar, the rule and the equation all give the same answer. Leo's book has {s9_transfer} pages.",
+  "pt": "Você resolveu com uma equação! b = {s6_right} páginas: a barra, a regra e a equação dão a mesma resposta. O livro de Leo tem {s9_transfer} páginas."
+ },
+ "not_whole": {"en": "The question asks for a number of pages, not a fraction of the book. Your answer is a whole number of pages.", "pt": "A pergunta pede um número de páginas, não uma fração do livro. A sua resposta é um número inteiro de páginas."},
+ "persist": {"en": "Keep thinking. Read the hint and try again.", "pt": "Continue pensando. Leia a dica e tente de novo."},
+ "persist_more": {"en": "Slow down. Read the problem again from the start, then read the hint one more time. You can figure this out.", "pt": "Vá com calma. Leia o problema de novo desde o começo e depois leia a dica mais uma vez. Você consegue descobrir."},
+ "steps": [
+  {
+   "title": {"en": "Same problem, a third way", "pt": "O mesmo problema, um terceiro jeito"},
+   "intro": {
+    "en": "You solved this problem with the bar and with the rule. Now solve it as an equation, and keep the equation balanced. Will you get the same answer again?",
+    "pt": "Você resolveu este problema com a barra e com a regra. Agora resolva como uma equação, mantendo a equação equilibrada. Você vai chegar à mesma resposta de novo?"
+   },
+   "questions": [
+    {
+     "id": "s1_letter",
+     "type": "choice",
+     "text": {"en": "We use the letter b in the equation. What does b stand for?", "pt": "Usamos a letra b na equação. O que b representa?"},
+     "options": [
+      {"en": "The number of pages in the whole book", "pt": "O número de páginas do livro inteiro"},
+      {"en": "The 30 pages Marcus read", "pt": "As 30 páginas que Marcus leu"},
+      {"en": "The word \"book\"", "pt": "A palavra \"livro\""}
+     ],
+     "answer": 0,
+     "hints": {
+      "1": {"en": "We already know 30. The letter stands for the number we don't know yet.", "pt": "Nós já sabemos o 30. A letra representa o número que ainda não sabemos."},
+      "2": {"en": "In math, a letter stands for a number. Which number don't we know yet?", "pt": "Na matemática, uma letra representa um número. Que número ainda não sabemos?"}
+     },
+     "hint": {"en": "Read the question at the end of the problem.", "pt": "Leia a pergunta no fim do problema."},
+     "done": {"en": "Yes. b is the number of pages in the whole book.", "pt": "Isso. b é o número de páginas do livro inteiro."}
+    },
+    {
+     "id": "s1_equation",
+     "type": "choice",
+     "board": "2/5 × b = 30",
+     "text": {"en": "2/5 of the whole book is 30 pages. Which equation says that?", "pt": "2/5 do livro inteiro são 30 páginas. Qual equação diz isso?"},
+     "options": [
+      {"en": "2/5 × b = 30", "pt": "2/5 × b = 30"},
+      {"en": "2/5 × 30 = b", "pt": "2/5 × 30 = b"},
+      {"en": "b − 2/5 = 30", "pt": "b − 2/5 = 30"}
+     ],
+     "answer": 0,
+     "hints": {
+      "1": {"en": "That takes 2/5 of 30. But 30 is the part Marcus read, not the whole book.", "pt": "Isso calcula 2/5 de 30. Mas 30 é a parte que Marcus leu, não o livro inteiro."},
+      "2": {"en": "\"2/5 of\" means 2/5 times, not minus.", "pt": "\"2/5 de\" quer dizer 2/5 vezes, não menos."}
+     },
+     "hint": {"en": "\"2/5 of the whole book\" is 2/5 × b. What does it equal?", "pt": "\"2/5 do livro inteiro\" é 2/5 × b. Isso é igual a quanto?"},
+     "done": {"en": "Yes. 2/5 × b = 30. Now we find b.", "pt": "Isso. 2/5 × b = 30. Agora vamos encontrar b."}
+    }
+   ]
+  },
+  {
+   "title": {"en": "Estimate first", "pt": "Estimar primeiro"},
+   "questions": [
+    {
+     "id": "s2_estimate",
+     "type": "choice",
+     "text": {"en": "2/5 of b is 30. Is b more than 30 or less than 30?", "pt": "2/5 de b são 30. b é mais que 30 ou menos que 30?"},
+     "options": [
+      {"en": "More than 30", "pt": "Mais que 30"},
+      {"en": "Less than 30", "pt": "Menos que 30"}
+     ],
+     "answer": 0,
+     "hints": {
+      "1": {"en": "30 is only a part of the book. Is the whole book bigger or smaller than a part of it?", "pt": "30 é só uma parte do livro. O livro inteiro é maior ou menor que uma parte dele?"}
+     },
+     "hint": {"en": "30 is only a part of the book.", "pt": "30 é só uma parte do livro."},
+     "done": {"en": "Yes. b is more than 30, because 30 is only part of the book.", "pt": "Isso. b é mais que 30, porque 30 é só uma parte do livro."}
+    }
+   ]
+  },
+  {
+   "title": {"en": "Keep it balanced", "pt": "Manter o equilíbrio"},
+   "intro": {
+    "en": "An equation is like a balance scale: the two sides are equal. If you multiply one side by a number, multiply the other side by the same number. Then the two sides stay equal.",
+    "pt": "Uma equação é como uma balança: os dois lados são iguais. Se você multiplicar um lado por um número, multiplique o outro lado pelo mesmo número. Assim, os dois lados continuam iguais."
+   },
+   "questions": [
+    {
+     "id": "s3_balance",
+     "type": "choice",
+     "text": {"en": "We know 2 × 4 = 8. If we multiply the left side by 3, what must we do to the right side?", "pt": "Sabemos que 2 × 4 = 8. Se multiplicarmos o lado esquerdo por 3, o que devemos fazer com o lado direito?"},
+     "options": [
+      {"en": "Multiply it by 3 too", "pt": "Multiplicar por 3 também"},
+      {"en": "Leave it alone", "pt": "Deixar como está"},
+      {"en": "Add 3 to it", "pt": "Somar 3"}
+     ],
+     "answer": 0,
+     "hints": {
+      "1": {"en": "Left: 3 × 2 × 4 = 24. If the right side stays 8, is 24 = 8?", "pt": "Esquerda: 3 × 2 × 4 = 24. Se o lado direito continuar 8, 24 = 8?"},
+      "2": {"en": "Left: 3 × 2 × 4 = 24. Right: 8 + 3 = 11. Is 24 = 11? Do the same thing to both sides.", "pt": "Esquerda: 3 × 2 × 4 = 24. Direita: 8 + 3 = 11. 24 = 11? Faça a mesma coisa nos dois lados."}
+     },
+     "hint": {"en": "Do the same thing to both sides.", "pt": "Faça a mesma coisa nos dois lados."},
+     "done": {"en": "Yes. 3 × 2 × 4 = 3 × 8, and both sides are 24. Still balanced.", "pt": "Isso. 3 × 2 × 4 = 3 × 8, e os dois lados dão 24. Continua equilibrado."}
+    }
+   ]
+  },
+  {
+   "title": {"en": "Get b alone", "pt": "Deixar b sozinho"},
+   "intro": {
+    "en": "We want b alone, as 1 × b. So we multiply 2/5 by a number that turns it into 1.",
+    "pt": "Queremos b sozinho, como 1 × b. Então multiplicamos 2/5 por um número que o transforma em 1."
+   },
+   "questions": [
+    {
+     "id": "s4_one",
+     "type": "number",
+     "text": {"en": "What number times 2/5 gives 1?", "pt": "Que número vezes 2/5 dá 1?"},
+     "answer": "5/2",
+     "hints": {
+      "2/5": {"en": "2/5 × 2/5 = 4/25, not 1. Try the reciprocal: flip 2/5.", "pt": "2/5 × 2/5 = 4/25, não 1. Tente o inverso: inverta 2/5."},
+      "3/5": {"en": "2/5 + 3/5 makes 1, but we need times, not plus. Flip 2/5.", "pt": "2/5 + 3/5 dá 1, mas precisamos de vezes, não de mais. Inverta 2/5."},
+      "5": {"en": "2/5 × 5 = 2, not 1. Don't lose the 2: flip the whole fraction.", "pt": "2/5 × 5 = 2, não 1. Não perca o 2: inverta a fração toda."},
+      "1": {"en": "2/5 × 1 is still 2/5. Which number turns 2/5 into 1?", "pt": "2/5 × 1 continua 2/5. Que número transforma 2/5 em 1?"}
+     },
+     "hint": {"en": "A number times its reciprocal is 1. What is the reciprocal of 2/5?", "pt": "Um número vezes o seu inverso dá 1. Qual é o inverso de 2/5?"},
+     "done": {"en": "Yes. 5/2 × 2/5 = 10/10 = 1.", "pt": "Isso. 5/2 × 2/5 = 10/10 = 1."}
+    },
+    {
+     "id": "s4_both",
+     "type": "choice",
+     "board": "5/2 × 2/5 × b = 5/2 × 30",
+     "text": {"en": "Now multiply by 5/2 and keep the balance. Which one is right?", "pt": "Agora multiplique por 5/2 e mantenha o equilíbrio. Qual está certo?"},
+     "options": [
+      {"en": "5/2 × 2/5 × b = 5/2 × 30", "pt": "5/2 × 2/5 × b = 5/2 × 30"},
+      {"en": "5/2 × 2/5 × b = 30", "pt": "5/2 × 2/5 × b = 30"},
+      {"en": "2/5 × b = 5/2 × 30", "pt": "2/5 × b = 5/2 × 30"}
+     ],
+     "answer": 0,
+     "hints": {
+      "1": {"en": "You multiplied only the left side. The scale tips. Multiply the right side by 5/2 too.", "pt": "Você multiplicou só o lado esquerdo. A balança pende. Multiplique o lado direito por 5/2 também."},
+      "2": {"en": "You multiplied only the right side. The scale tips. Multiply the left side by 5/2 too.", "pt": "Você multiplicou só o lado direito. A balança pende. Multiplique o lado esquerdo por 5/2 também."}
+     },
+     "hint": {"en": "Multiply both sides by the same number.", "pt": "Multiplique os dois lados pelo mesmo número."},
+     "done": {"en": "Yes. Both sides are multiplied by 5/2, so the equation stays balanced.", "pt": "Isso. Os dois lados foram multiplicados por 5/2, então a equação continua equilibrada."}
+    }
+   ]
+  },
+  {
+   "title": {"en": "Simplify the left side", "pt": "Simplificar o lado esquerdo"},
+   "questions": [
+    {
+     "id": "s5_left",
+     "type": "number",
+     "board": "1 × b = 5/2 × 30",
+     "text": {"en": "What is 5/2 × 2/5?", "pt": "Quanto é 5/2 × 2/5?"},
+     "answer": "1",
+     "hints": {
+      "10": {"en": "5 × 2 = 10 is the top. What is the bottom? 2 × 5 = ?", "pt": "5 × 2 = 10 é o número de cima. E o de baixo? 2 × 5 = ?"},
+      "29/10": {"en": "That is 5/2 + 2/5. Multiply: top times top, bottom times bottom.", "pt": "Isso é 5/2 + 2/5. Multiplique: cima vezes cima, baixo vezes baixo."},
+      "0": {"en": "Multiply: top times top, bottom times bottom.", "pt": "Multiplique: cima vezes cima, baixo vezes baixo."}
+     },
+     "hint": {"en": "Top times top: 5 × 2. Bottom times bottom: 2 × 5. What fraction do you get?", "pt": "Cima vezes cima: 5 × 2. Baixo vezes baixo: 2 × 5. Que fração você obtém?"},
+     "done": {"en": "Yes. 5/2 × 2/5 = 1. They are reciprocals.", "pt": "Isso. 5/2 × 2/5 = 1. Eles são inversos."}
+    },
+    {
+     "id": "s5_alone",
+     "type": "choice",
+     "board": "b = 5/2 × 30",
+     "text": {"en": "What is 1 × b?", "pt": "Quanto é 1 × b?"},
+     "options": [
+      {"en": "b", "pt": "b"},
+      {"en": "1", "pt": "1"},
+      {"en": "1b + 1", "pt": "1b + 1"}
+     ],
+     "answer": 0,
+     "hints": {
+      "1": {"en": "1 × 7 = 7, and 1 × 20 = 20. So 1 × b = ?", "pt": "1 × 7 = 7, e 1 × 20 = 20. Então 1 × b = ?"},
+      "2": {"en": "There is no plus here. 1 × 7 = 7. So 1 × b = ?", "pt": "Aqui não tem mais. 1 × 7 = 7. Então 1 × b = ?"}
+     },
+     "hint": {"en": "Any number times 1 stays the same.", "pt": "Qualquer número vezes 1 continua igual."},
+     "done": {"en": "Yes. b is alone now: b = 5/2 × 30.", "pt": "Isso. Agora b está sozinho: b = 5/2 × 30."}
+    }
+   ]
+  },
+  {
+   "title": {"en": "Simplify the right side", "pt": "Simplificar o lado direito"},
+   "questions": [
+    {
+     "id": "s6_right",
+     "type": "number",
+     "board": "b = {s6_right}",
+     "unit": {"en": "pages", "pt": "páginas"},
+     "text": {"en": "What is 5/2 × 30? That is the number of pages in the whole book.", "pt": "Quanto é 5/2 × 30? Esse é o número de páginas do livro inteiro."},
+     "answer": "75",
+     "hints": {
+      "1": {"en": "You are right that the whole book is 5/5. But the question asks how many pages that is.", "pt": "Você está certo: o livro inteiro é 5/5. Mas a pergunta pede quantas páginas isso dá."},
+      "12": {"en": "That is 2/5 × 30. On the board we multiply by 5/2.", "pt": "Isso é 2/5 × 30. No quadro, multiplicamos por 5/2."},
+      "150": {"en": "That is 5 × 30. You still need to divide by 2.", "pt": "Isso é 5 × 30. Você ainda precisa dividir por 2."},
+      "15": {"en": "That is 30 ÷ 2, one part. Now multiply by 5.", "pt": "Isso é 30 ÷ 2, uma parte. Agora multiplique por 5."},
+      "60": {"en": "That is 2 × 30. Multiply by 5, then divide by 2.", "pt": "Isso é 2 × 30. Multiplique por 5 e depois divida por 2."},
+      "35": {"en": "That is 30 + 5. Multiply by 5, then divide by 2.", "pt": "Isso é 30 + 5. Multiplique por 5 e depois divida por 2."}
+     },
+     "hint": {"en": "30 ÷ 2 = ?, then multiply by 5.", "pt": "30 ÷ 2 = ?, depois multiplique por 5."},
+     "done": {"en": "Yes. b = 75: the whole book has 75 pages.", "pt": "Isso. b = 75: o livro inteiro tem 75 páginas."}
+    }
+   ]
+  },
+  {
+   "title": {"en": "Check your answer", "pt": "Conferir a resposta"},
+   "questions": [
+    {
+     "id": "s7_check",
+     "type": "number",
+     "board": "2/5 × 75 = 30 ✓",
+     "unit": {"en": "pages", "pt": "páginas"},
+     "text": {"en": "Put 75 in place of b: what is 2/5 × 75? It should be 30 if the answer is right.", "pt": "Coloque 75 no lugar de b: quanto é 2/5 × 75? Deve dar 30 se a resposta estiver certa."},
+     "answer": "30",
+     "hints": {
+      "15": {"en": "15 is 1/5 of 75. Now multiply by 2 to get 2/5.", "pt": "15 é 1/5 de 75. Agora multiplique por 2 para ter 2/5."},
+      "150": {"en": "That is 2 × 75. You still need to divide by 5.", "pt": "Isso é 2 × 75. Você ainda precisa dividir por 5."},
+      "45": {"en": "45 is 3/5 of 75. How much is 2/5?", "pt": "45 são 3/5 de 75. Quanto são 2/5?"}
+     },
+     "hint": {"en": "75 ÷ 5 = ?, then multiply that by 2.", "pt": "75 ÷ 5 = ?, depois multiplique isso por 2."},
+     "done": {"en": "Yes. 2/5 × 75 = 30, so b = 75 makes the equation true.", "pt": "Isso. 2/5 × 75 = 30, então b = 75 deixa a equação verdadeira."}
+    },
+    {
+     "id": "s7_estimate",
+     "type": "choice",
+     "text": {"en": "In Step 2 you said b is more than 30. Is 75 more than 30?", "pt": "No Passo 2 você disse que b é mais que 30. 75 é mais que 30?"},
+     "options": [
+      {"en": "Yes", "pt": "Sim"},
+      {"en": "No", "pt": "Não"}
+     ],
+     "answer": 0,
+     "hints": {},
+     "hint": {"en": "Compare 75 and 30. Which is more?", "pt": "Compare 75 e 30. Qual é maior?"},
+     "done": {"en": "Yes. The answer fits the estimate.", "pt": "Isso. A resposta combina com a estimativa."}
+    }
+   ]
+  },
+  {
+   "title": {"en": "Three ways, one answer", "pt": "Três jeitos, uma resposta"},
+   "intro": {
+    "en": "The bar: 30 ÷ 2 = 15, then 15 × 5 = 75. The rule: 30 ÷ 2/5 = 30 × 5/2 = 75. The equation: b = 5/2 × 30 = 75.",
+    "pt": "A barra: 30 ÷ 2 = 15, depois 15 × 5 = 75. A regra: 30 ÷ 2/5 = 30 × 5/2 = 75. A equação: b = 5/2 × 30 = 75."
+   },
+   "questions": [
+    {
+     "id": "s8_same",
+     "type": "choice",
+     "text": {"en": "What did all three ways do to the 30 pages?", "pt": "O que os três jeitos fizeram com as 30 páginas?"},
+     "options": [
+      {"en": "Multiplied 30 by 5/2", "pt": "Multiplicaram 30 por 5/2"},
+      {"en": "Multiplied 30 by 2/5", "pt": "Multiplicaram 30 por 2/5"},
+      {"en": "Added 5 and 2 to 30", "pt": "Somaram 5 e 2 a 30"}
+     ],
+     "answer": 0,
+     "hints": {
+      "1": {"en": "30 × 2/5 = 12, which is smaller than 30. Look at the three lines again: which fraction is next to 30?", "pt": "30 × 2/5 = 12, que é menor que 30. Olhe as três linhas de novo: que fração está junto do 30?"},
+      "2": {"en": "None of the three ways added. Look for × in the three lines.", "pt": "Nenhum dos três jeitos somou. Procure o × nas três linhas."}
+     },
+     "hint": {"en": "Dividing by 2 and then multiplying by 5 is the same as multiplying by which fraction?", "pt": "Dividir por 2 e depois multiplicar por 5 é o mesmo que multiplicar por qual fração?"},
+     "done": {"en": "Yes. ÷ 2 then × 5 is × 5/2. All three ways do the same math.", "pt": "Isso. ÷ 2 e depois × 5 é × 5/2. Os três jeitos fazem a mesma conta."}
+    },
+    {
+     "id": "s8_why",
+     "type": "choice",
+     "text": {"en": "In the equation, why did we multiply both sides by 5/2?", "pt": "Na equação, por que multiplicamos os dois lados por 5/2?"},
+     "options": [
+      {"en": "5/2 × 2/5 = 1, so b is left alone", "pt": "5/2 × 2/5 = 1, então b fica sozinho"},
+      {"en": "To make the answer smaller", "pt": "Para deixar a resposta menor"},
+      {"en": "Because 5 is the biggest number", "pt": "Porque 5 é o maior número"}
+     ],
+     "answer": 0,
+     "hints": {
+      "1": {"en": "Our answer, 75, is bigger than 30. Look at Step 4: what did 5/2 do to 2/5?", "pt": "A nossa resposta, 75, é maior que 30. Olhe o Passo 4: o que 5/2 fez com 2/5?"},
+      "2": {"en": "Look at Step 4: what did 5/2 do to 2/5?", "pt": "Olhe o Passo 4: o que 5/2 fez com 2/5?"}
+     },
+     "hint": {"en": "What is 5/2 × 2/5?", "pt": "Quanto é 5/2 × 2/5?"},
+     "done": {"en": "Yes! The reciprocal turns 2/5 into 1, so b stands alone.", "pt": "Isso! O inverso transforma 2/5 em 1, então b fica sozinho."}
+    }
+   ]
+  },
+  {
+   "title": {"en": "Try one on your own", "pt": "Tente sozinho"},
+   "transfer": {
+    "en": "Leo has read 4/7 of a book. He has read 28 pages so far. How many pages are in the whole book?",
+    "pt": "Leo leu 4/7 de um livro. Até agora, ele leu 28 páginas. Quantas páginas tem o livro inteiro?"
+   },
+   "questions": [
+    {
+     "id": "s9_transfer",
+     "type": "number",
+     "unit": {"en": "pages", "pt": "páginas"},
+     "text": {"en": "Solve 4/7 × b = 28. How many pages are in Leo's whole book?", "pt": "Resolva 4/7 × b = 28. Quantas páginas tem o livro inteiro de Leo?"},
+     "answer": "49",
+     "hints": {
+      "16": {"en": "That is 4/7 × 28. Multiply both sides by the reciprocal of 4/7.", "pt": "Isso é 4/7 × 28. Multiplique os dois lados pelo inverso de 4/7."},
+      "7": {"en": "7 is 28 ÷ 4: one part, 1/7 of the book. The whole book is 7 parts.", "pt": "7 é 28 ÷ 4: uma parte, 1/7 do livro. O livro inteiro tem 7 partes."},
+      "196": {"en": "That is 7 × 28. You still need to divide by 4.", "pt": "Isso é 7 × 28. Você ainda precisa dividir por 4."},
+      "112": {"en": "That is 4 × 28. Use the reciprocal of 4/7: 7 on top, 4 on the bottom.", "pt": "Isso é 4 × 28. Use o inverso de 4/7: 7 em cima, 4 embaixo."},
+      "28": {"en": "28 is only the part Leo read. The whole book is bigger.", "pt": "28 é só a parte que Leo leu. O livro inteiro é maior."},
+      "1": {"en": "You are right that the whole book is 7/7. But the question asks how many pages that is.", "pt": "Você está certo: o livro inteiro é 7/7. Mas a pergunta pede quantas páginas isso dá."}
+     },
+     "hint": {"en": "Multiply both sides by 7/4, the reciprocal of 4/7. Then b = 7/4 × 28.", "pt": "Multiplique os dois lados por 7/4, o inverso de 4/7. Então b = 7/4 × 28."},
+     "hint2": {"en": "7/4 × 28: first 28 ÷ 4, then × 7.", "pt": "7/4 × 28: primeiro 28 ÷ 4, depois × 7."},
+     "done": {"en": "Yes. b = 7/4 × 28 = 49 pages.", "pt": "Isso. b = 7/4 × 28 = 49 páginas."}
+    }
+   ]
+  }
+ ]
+}
