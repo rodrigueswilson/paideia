@@ -217,6 +217,35 @@ class Cmi5Test(unittest.TestCase):
         self.assertEqual((res[0]["part"], res[0]["raw"], res[0]["max"]), ("stage", 7, 8))
         self.assertEqual(self.call("POST", "/api/cmi5/launch", {"course": feed_key, "return": "https://x.test"})[0], 400)
 
+    def test_solved_stages_are_shown_on_the_partner_course(self):
+        game_xml = CMI5_XML.replace("course/synthetic", "course/game").replace("au/1", "game/au/all-stages")
+        stages_xml = CMI5_XML.replace("course/synthetic", "course/game-stages").replace(
+            """  <au id="https://example.test/au/1" moveOn="Completed"><title><langstring lang="en-US">AU one</langstring></title>
+    <url>index.html</url></au>""",
+            """  <au id="https://example.test/course/game-stages/stage/p01w1" moveOn="Completed"><title><langstring lang="en-US">Problem 1 · Way 1: The bar</langstring></title><url>index.html</url></au>
+  <au id="https://example.test/course/game-stages/stage/p01w2" moveOn="Completed"><title><langstring lang="en-US">Problem 1 · Way 2: The rule</langstring></title><url>index.html</url></au>""")
+        game_key = self.app.import_package(package(xml=game_xml), "game")["key"]
+        stages_key = self.app.import_package(package(xml=stages_xml), "feed")["key"]
+        by_key = {c["key"]: c for c in self.app.courses()}
+        self.assertEqual([a["stage"] for a in by_key[stages_key]["aus"]], ["p01w1", "p01w2"])
+        self.assertEqual(by_key[game_key]["related"]["key"], stages_key)
+        self.assertEqual([s["stage"] for s in by_key[game_key]["related"]["stages"]], ["p01w1", "p01w2"])
+        self.assertEqual(by_key[stages_key]["related"]["solved"], [])
+        self.assertNotIn("related", by_key[self.key])
+        # Solve stage p01w2 in the whole game: the stages course shows it as solved there; its own progress is unchanged.
+        self.key = game_key
+        q, auth, ld = self.launch()
+        V = "http://adlnet.gov/expapi/verbs/"
+        for s in (self.stmt(q, ld, V + "initialized"),
+                  self.stmt(q, ld, V + "scored", cmi5=False, object_id=q["activityId"] + "/stage/p01w2",
+                            result={"score": {"raw": 5, "max": 6}})):
+            self.assertEqual(self.call("POST", "/xapi/statements", s, auth=auth)[0], 200)
+        by_key = {c["key"]: c for c in self.app.courses()}
+        self.assertEqual(by_key[game_key]["solved"], ["p01w2"])
+        self.assertEqual(by_key[stages_key]["related"]["solved"], ["p01w2"])
+        self.assertNotIn("registration", by_key[stages_key])
+        self.assertEqual(self.app.feed_posts()["remaining"], 2)
+
     def test_delete_records(self):
         q, auth, ld = self.launch()
         self.call("POST", "/xapi/statements", self.stmt(q, ld, "http://adlnet.gov/expapi/verbs/initialized"), auth=auth)

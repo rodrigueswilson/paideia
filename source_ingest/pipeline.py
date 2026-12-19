@@ -116,7 +116,8 @@ def prepare(keys: list[str], client=None, search_online=False) -> dict:
         if not item or item["data"]["itemType"] in ("attachment", "note", "annotation"):
             raise ValueError(f"Zotero source item unavailable: {key}")
         children = client.children(key)
-        pdfs = [child for child in children if child["data"].get("contentType") == "application/pdf"]
+        pdfs = [child for child in children
+                if child["data"].get("contentType") == "application/pdf" and not child["data"].get("deleted")]
         if len(pdfs) != 1:
             raise ValueError(f"Expected exactly one PDF under Zotero item {key}; found {len(pdfs)}")
         path = enclosure_path(pdfs[0])
@@ -374,7 +375,21 @@ class IngestStore:
                     for name in ("sources", "documents", "extractions", "elements", "table_cells")}
 
 
-def ingest(manifest_path: Path, db_path: Path, commit=False, client=None, converter=None, *, book_manifest=None, folio_plans=()):
+def missing_folios(verified, plans, parent):
+    """Sources whose PDF has no reviewed printed folio plan, directly or through its parent book."""
+    return [source["zotero_item_key"] for source, path in verified
+            if page_map.select_review(source, page_map.records(source, path, parent), plans, parent) is None]
+
+
+def ingest(manifest_path: Path, db_path: Path, commit=False, client=None, converter=None, *, book_manifest=None,
+           folio_plans=(), without_folios=False, folio_dir=None):
+    """Preview or ingest an approved manifest.
+
+    A source with no reviewed folio plan, given or through its parent book, gets one made and
+    auto-reviewed first in ``folio_dir`` (default: ``folios`` beside the manifest). Sources whose
+    plans settle every page are ingested with them; pages left pending stop a commit, listed for
+    review (D-066). ``without_folios=True`` skips this on purpose.
+    """
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     client = client or Zotero()
     client.connect()
@@ -382,12 +397,34 @@ def ingest(manifest_path: Path, db_path: Path, commit=False, client=None, conver
     plans = folio_plan.load_plans(folio_plans)
     parent = page_map.ParentBook(book_manifest, plans) if book_manifest else None
     page_map.check_plan_targets(plans, (source for source, _ in verified), parent)
+    made, pending = {}, {}
+    if not without_folios and (missing := missing_folios(verified, plans, parent)):
+        folder = Path(folio_dir) if folio_dir else manifest_path.parent / "folios"
+        for source, path in verified:
+            if (key := source["zotero_item_key"]) in missing:
+                plan_path, open_pages = folio_plan.auto_plan(path, key, folder)
+                (pending if open_pages else made)[key] = (plan_path, open_pages)
+        if made:
+            plans = folio_plan.load_plans([*folio_plans, *(plan_path for plan_path, _ in made.values())])
+            parent = page_map.ParentBook(book_manifest, plans) if book_manifest else None
+            page_map.check_plan_targets(plans, (source for source, _ in verified), parent)
+        if unsettled := set(missing_folios(verified, plans, parent)) - set(pending):
+            raise ValueError("No reviewed printed folio plan for " + ", ".join(sorted(unsettled)) +
+                             "; run plan-folios, review it and pass --folio-plan (or --without-folios)")
+        if pending and commit:
+            raise ValueError(folio_plan.review_needed(pending))
+    folios = {**({"folio_plans_made": {key: str(path) for key, (path, _) in made.items()}} if made else {}),
+              **({"folio_review_needed": {key: {"plan": str(path), "pdf_pages": folio_plan.page_ranges(pages)}
+                                          for key, (path, pages) in pending.items()}} if pending else {})}
     if not commit:
         if parent or plans:
             for source, path in verified:
+                if source["zotero_item_key"] in pending:
+                    continue
                 pages = page_map.records(source, path, parent)
                 page_map.select_review(source, pages, plans, parent)
-        return {"ready": len(verified), "local_pdf_bytes": sum(source["source_bytes"] for source, _ in verified)}
+        return {"ready": len(verified) - len(pending),
+                "local_pdf_bytes": sum(source["source_bytes"] for source, _ in verified), **folios}
     if manifest.get("approved_local_only") is not True:
         raise ValueError("Owner-approved local-only policy must be recorded in manifest before commit")
     version = importlib.metadata.version("docling")
@@ -423,7 +460,7 @@ def ingest(manifest_path: Path, db_path: Path, commit=False, client=None, conver
             parent.verify_unchanged()
         counts = store.store(source, result.document, version, settings, pages, review)
         results.append({**counts, "status": "ingested"})
-    return {"results": results, "database": store.summary()}
+    return {"results": results, "database": store.summary(), **folios}
 
 
 def main():
@@ -439,6 +476,10 @@ def main():
     run.add_argument("--commit", action="store_true")
     run.add_argument("--book-manifest", type=Path, help="Use the approved parent PDF page labels")
     run.add_argument("--folio-plan", type=Path, action="append", default=[])
+    run.add_argument("--without-folios", action="store_true",
+                     help="Ingest sources that have no reviewed printed folio plan")
+    run.add_argument("--folio-dir", type=Path,
+                     help="Where missing folio plans are made and auto-reviewed (default: folios beside the manifest)")
     page_map.add_commands(sub)
     folio_plan.add_commands(sub)
     args = parser.parse_args()
@@ -454,8 +495,10 @@ def main():
                           "crossref_non_pdf_leads": sum(sum(x["kind"] == "crossref_fulltext_lead" for x in s["alternative_formats"])
                                                         for s in manifest["sources"])}))
     elif args.command == "ingest":
+        page_map.check_private_path(args.folio_dir or args.manifest.parent / "folios")
         print(json.dumps(ingest(args.manifest, args.db, args.commit, book_manifest=args.book_manifest,
-                                folio_plans=args.folio_plan),
+                                folio_plans=args.folio_plan, without_folios=args.without_folios,
+                                folio_dir=args.folio_dir),
                          ensure_ascii=False, indent=2))
     else:
         command = folio_plan if args.command in {"plan-folios", "label-pdf-copy"} else page_map

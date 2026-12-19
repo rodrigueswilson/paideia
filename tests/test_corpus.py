@@ -70,7 +70,8 @@ def synthetic_store(folder: Path, document=None):
     pdf.write_bytes(synthetic_book_pdf())
     document = document or FakeDocument(json.loads(DOCLING_JSON.read_text(encoding="utf-8")))
     db_path = folder / "corpus.sqlite"
-    result = builder.build(db_path, pdf, docling_json=DOCLING_JSON, load_document=fake_loader(document))
+    result = builder.build(db_path, pdf, docling_json=DOCLING_JSON, load_document=fake_loader(document),
+                           without_folios=True)
     return db_path, pdf, result
 
 
@@ -165,7 +166,8 @@ class StoreBuildTest(unittest.TestCase):
         with TemporaryDirectory() as folder:
             document = FakeDocument(json.loads(DOCLING_JSON.read_text(encoding="utf-8")))
             db_path, pdf, first = synthetic_store(Path(folder), document)
-            again = builder.build(db_path, pdf, docling_json=DOCLING_JSON, load_document=fake_loader(document))
+            again = builder.build(db_path, pdf, docling_json=DOCLING_JSON, load_document=fake_loader(document),
+                                  without_folios=True)
             self.assertEqual([stage["status"] for stage in again["stages"]], ["skipped"] * 5)
             db = connect(db_path)
             try:
