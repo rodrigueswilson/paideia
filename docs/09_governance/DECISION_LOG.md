@@ -55,6 +55,8 @@
 | D-052 | Confirmed | Read all decks and all cards in the active Anki profile through the local feed |
 | D-053 | Confirmed | Display supported Anki card structure and local media through a constrained feed renderer |
 | D-054 | Confirmed | Search all Anki cards and filter by exact deck or card state in the local feed |
+| D-055 | Confirmed | Let the local feed request Anki suspend/resume, flags and the latest collection undo through AnkiConnect; bury stays in Anki |
+| D-056 | Confirmed | Add a Study now view that shows Anki's native current queue through AnkiConnect; Anki stays scheduler and grader |
 | D-058 | Confirmed | Paideia's app gets a reusable cmi5 module: a local xAPI LRS and cmi5 launch on the loopback server, stored in SQLite under ignored `data/`. Fraction Quest is its first course: LP2's game is copied in and only its reporting layer changes |
 | D-059 | Confirmed | Assessing a guided multi-step problem: the game checks every answer. The record is unaided first-try success per question, with tries and hints seen. Stage and set results are counts of unaided first-try answers. Game points are kept beside them, not as the assessment. moveOn is Completed; no pass/fail or mastery claim. Records stay local until deleted |
 | D-060 | Confirmed | cmi5 games get a Games section, and each stage of a game (one problem solved one way) is a game post in a new feed page, played inside the post; game posts are a post type of their own, outside the D-023 claim workflow |
