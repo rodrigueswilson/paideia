@@ -37,8 +37,6 @@
 .part-grid td { padding: 2px 4px; }
 .part-grid tbody tr:hover th { color: #1d482f; }
 button.part { width: 100%; padding: 6px 10px; font-size: .88rem; border-color: #b9cdbe; font-weight: 600; }
-button.part.done { background: #e7f2e8; border-color: #8cb79a; color: #1f5434; }
-button.part.done:hover { background: #d6eadb; }
 .part-list { display: grid; gap: 6px; margin-top: 12px; }
 .part-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .part-row button.part { width: auto; }
@@ -47,3 +45,14 @@ button.part.done:hover { background: #d6eadb; }
 button.quiet { border-color: transparent; background: transparent; color: #4c5b55; font-weight: 600; padding: 6px 10px; font-size: .9rem; }
 button.quiet:hover { background: #f1f4ef; color: #214b33; }
 @media (max-width: 600px) { .course { padding: 14px; } .part-grid thead th:first-child { width: 5.5rem; } .part-label { display: none; } button.part { padding: 6px 4px; } }
+
+/* Stages solved in the partner course (the whole game, or one at a time in the feed): shown, not counted (D-060). */
+.progress-bar { display: flex; }
+.progress-bar span.there { background: repeating-linear-gradient(135deg, #a9cdb4 0 4px, #cfe3d4 4px 8px); border-radius: 0; }
+button.part.here { background: #e7f2e8; border-color: #8cb79a; color: #1f5434; }
+button.part.here:hover { background: #d6eadb; }
+button.part.there { border-style: dashed; border-color: #8cb79a; color: #2f6a45; background: #fbfdfb; }
+.part-mark { display: block; text-align: center; padding: 6px 10px; border-radius: 8px; font-size: .88rem; font-weight: 600; color: #9aa59f; border: 1px solid #e6ebe5; }
+.part-mark.here { background: #e7f2e8; border-color: #8cb79a; color: #1f5434; }
+.part-mark.there { border-style: dashed; border-color: #8cb79a; color: #2f6a45; }
+.legend { margin: 8px 0 0; }
