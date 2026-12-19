@@ -2,6 +2,12 @@
 
 The article and its PDF are created only through Zotero's loopback API. The
 manifest is private and source-hashed; no PDF bytes are sent to a web API.
+
+`plan` also writes the PDF's printed folio plan beside the manifest, with every
+margin-confirmed page accepted (`folio_plan.auto_review`) and the rest pending.
+`apply --commit` needs that plan fully reviewed and uploads a copy whose page
+labels are the printed page numbers. A manifest planned `--without-folios`
+uploads the PDF as it is.
 """
 
 import argparse
@@ -12,6 +18,7 @@ from urllib.parse import urlencode
 
 from book_chapters.pipeline import (ZOTERO_APP_NAME, Zotero, check_pdf, creators, digest,
                                     item_key, normalized)
+from .folio_plan import auto_review, labelled_source, labelled_target, load_plan, propose
 
 
 def validate_metadata(metadata):
@@ -61,10 +68,12 @@ def find_existing(zotero, record):
     return next(iter(found.values()), None)
 
 
-def plan(pdf, metadata, zotero=None):
+def plan(pdf, metadata, zotero=None, folio_out=None, without_folios=False):
     pdf = Path(pdf).resolve()
     reader = check_pdf(pdf)
     record = validate_metadata(metadata)
+    if (folio_out is None) == (not without_folios):
+        raise ValueError("Give a folio plan path, or plan without folios explicitly")
     client = zotero or Zotero()
     client.connect()
     existing = find_existing(client, record)
@@ -72,7 +81,15 @@ def plan(pdf, metadata, zotero=None):
     planned_attachment_key = item_key(client)
     while planned_attachment_key == planned_item_key:
         planned_attachment_key = item_key(client)
-    return {"schema_version": 1, "approved": False,
+    folios = {"without_folios": True}
+    if folio_out is not None:
+        folio_out = Path(folio_out).resolve()
+        reviewed = auto_review(propose(pdf), pdf)
+        with folio_out.open("x", encoding="utf-8") as stream:
+            json.dump(reviewed, stream, ensure_ascii=False, indent=2)
+        folios = {"folio_plan": str(folio_out),
+                  "folio_pending_pages": reviewed["auto_review"]["pending_pages"]}
+    return {"schema_version": 1, "approved": False, **folios,
             "zotero_server_id": client.server_id,
             "source_pdf": str(pdf), "source_sha256": digest(pdf),
             "source_bytes": pdf.stat().st_size, "source_pages": len(reader.pages),
@@ -110,14 +127,32 @@ def apply(manifest_path, commit=False, zotero=None):
         raise ValueError("A different Zotero record now matches; review before applying")
     item_key_value = existing["key"] if existing else manifest["planned_item_key"]
     children = client.children(item_key_value) if existing else []
-    pdf_children = [x for x in children if x["data"].get("contentType") == "application/pdf"]
+    pdf_children = [x for x in children
+                    if x["data"].get("contentType") == "application/pdf" and not x["data"].get("deleted")]
     if len(pdf_children) > 1:
         raise ValueError("Multiple PDFs under the matching Zotero item")
-    expected_md5 = digest(pdf, "md5")
+    upload, folios = pdf, "unreviewed"
+    if manifest.get("folio_plan"):
+        try:
+            load_plan(Path(manifest["folio_plan"]))
+        except ValueError as error:
+            if commit:
+                raise
+            folios = f"pending: {error}"
+        else:
+            labelled, _ = labelled_source(pdf, manifest["folio_plan"],
+                                          labelled_target(pdf, manifest_path.parent),
+                                          make=commit and manifest.get("approved") is True)
+            upload = labelled or pdf
+            folios = "reviewed" if labelled == pdf else (
+                "reviewed_labelled_copy" if labelled else "will_label_copy")
+    elif manifest.get("without_folios") is not True:
+        raise ValueError("Manifest has no folio plan; plan again, or plan --without-folios")
+    expected_md5 = digest(upload, "md5")
     if pdf_children and pdf_children[0]["data"].get("md5") not in (None, expected_md5):
         raise ValueError("Existing Zotero PDF differs from the supplied file")
     summary = {"existing_item": bool(existing), "existing_pdf": bool(pdf_children),
-               "pdf_pages": len(check_pdf(pdf).pages)}
+               "pdf_pages": len(check_pdf(pdf).pages), "folios": folios, "upload_pdf": str(upload)}
     if not commit:
         return summary
     if manifest.get("approved") is not True:
@@ -135,10 +170,10 @@ def apply(manifest_path, commit=False, zotero=None):
             client.create([{"key": attachment_key, "itemType": "attachment",
                            "title": "Article PDF", "parentItem": item_key_value,
                            "linkMode": "imported_file", "contentType": "application/pdf",
-                           "filename": pdf.name}])
+                           "filename": upload.name}])
         elif attachment["data"].get("parentItem") != item_key_value:
             raise ValueError("Planned attachment key belongs to another item")
-    client.upload(attachment_key, pdf)
+    client.upload(attachment_key, upload)
     item = client.item(item_key_value)
     attachment = client.item(attachment_key)
     if (not item or item["data"].get("itemType") != "journalArticle" or
@@ -160,6 +195,8 @@ def main():
     prep.add_argument("--pdf", type=Path, required=True)
     prep.add_argument("--metadata", type=Path, required=True)
     prep.add_argument("--out", type=Path, required=True)
+    prep.add_argument("--without-folios", action="store_true",
+                      help="Do not plan printed page labels; the PDF is uploaded as it is")
     run = sub.add_parser("apply")
     run.add_argument("manifest", type=Path)
     run.add_argument("--commit", action="store_true")
@@ -168,11 +205,15 @@ def main():
         if args.out.exists():
             parser.error("Manifest already exists")
         metadata = json.loads(args.metadata.read_text(encoding="utf-8"))
-        manifest = plan(args.pdf, metadata)
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        folio_out = None if args.without_folios else args.out.with_name(args.out.stem + ".folios.json")
+        manifest = plan(args.pdf, metadata, folio_out=folio_out, without_folios=args.without_folios)
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
         print(json.dumps({"existing_item": bool(manifest["existing_item_key"]),
-                          "pdf_pages": manifest["source_pages"]}))
+                          "pdf_pages": manifest["source_pages"],
+                          "folio_plan": manifest.get("folio_plan"),
+                          "folio_pending_pages": manifest.get("folio_pending_pages")}))
     else:
         print(json.dumps(apply(args.manifest, commit=args.commit)))
 

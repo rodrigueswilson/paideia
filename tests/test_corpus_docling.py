@@ -80,7 +80,8 @@ class IngestStoreImportTest(unittest.TestCase):
             manifest["sources"][0].update(original_pdf_start=31, printed_page_start=7)
             manifest_path = root / "manifest.json"
             manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-            ingest(manifest_path, root / "sources.sqlite", commit=True, client=zotero, converter=converter)
+            ingest(manifest_path, root / "sources.sqlite", commit=True, client=zotero, converter=converter,
+                   without_folios=True)
 
             imported = builder.build_from_ingest(root / "corpus.sqlite", root / "sources.sqlite",
                                                  zotero_library_id=42, zotero_item_key="SRC12345")
