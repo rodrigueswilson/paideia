@@ -8,6 +8,11 @@ identical PDF already attached is reported, not duplicated.
 Encrypted PDFs are refused unless the owner approves attaching that file as it
 is (--owner-approved-encrypted). The file is then uploaded unchanged: it is not
 decrypted, relabelled or rewritten, and the MD5 readback still applies.
+
+Every other PDF needs a reviewed printed folio plan (`plan-folios`, then review of
+any flagged pages). The upload is then a copy whose page labels are the printed
+page numbers, made beside the plan, unless the PDF already carries exactly those
+labels. `--without-folios` uploads an unreviewed PDF as it is and says so.
 """
 
 import argparse
@@ -17,6 +22,7 @@ from pathlib import Path
 from pypdf import PdfReader
 
 from book_chapters.pipeline import ZOTERO_APP_NAME, Zotero, check_pdf, digest, item_key
+from .folio_plan import labelled_source, labelled_target
 
 SKIP_TYPES = ("attachment", "note", "annotation")
 
@@ -30,7 +36,8 @@ def encrypted_page_count(pdf):
         return None
 
 
-def attach(parent_key, pdf, title, commit=False, zotero=None, owner_approved_encrypted=False):
+def attach(parent_key, pdf, title, commit=False, zotero=None, owner_approved_encrypted=False,
+           folio_plan=None, without_folios=False):
     pdf = Path(pdf).resolve()
     try:
         pages, encrypted = len(check_pdf(pdf).pages), False
@@ -40,6 +47,20 @@ def attach(parent_key, pdf, title, commit=False, zotero=None, owner_approved_enc
         pages, encrypted = encrypted_page_count(pdf), True
     if not title.strip():
         raise ValueError("An attachment title is required")
+    folios = "unchanged_encrypted" if encrypted else "unreviewed"
+    if not encrypted:
+        if folio_plan is not None:
+            source = pdf
+            target = labelled_target(pdf, Path(folio_plan).parent)
+            upload, upload_plan = labelled_source(pdf, folio_plan, target, make=commit)
+            if upload is None:
+                folios = "will_label_copy"
+            else:
+                pdf, folio_plan = upload, upload_plan
+                folios = "reviewed" if pdf == source else "reviewed_labelled_copy"
+        elif not without_folios:
+            raise ValueError("Review printed page labels first (python -m source_ingest plan-folios), "
+                             "then pass the folio plan; --without-folios uploads the PDF unreviewed")
     client = zotero or Zotero()
     client.connect()
     parent = client.item(parent_key)
@@ -48,12 +69,14 @@ def attach(parent_key, pdf, title, commit=False, zotero=None, owner_approved_enc
     if parent["data"].get("itemType") in SKIP_TYPES:
         raise ValueError("Attach to a regular item, not an attachment, note or annotation")
     md5 = digest(pdf, "md5")
-    pdfs = [c for c in client.children(parent_key) if c["data"].get("contentType") == "application/pdf"]
+    pdfs = [c for c in client.children(parent_key)
+            if c["data"].get("contentType") == "application/pdf" and not c["data"].get("deleted")]
     summary = {"parent_key": parent_key, "parent_title": parent["data"].get("title") or parent["data"].get("caseName"),
                "parent_type": parent["data"].get("itemType"), "existing_pdfs": len(pdfs),
                "pdf_pages": pages, "encrypted": encrypted, "pdf_bytes": pdf.stat().st_size,
-               "pdf_sha256": digest(pdf)}
-    same = [c["key"] for c in pdfs if c["data"].get("md5") == md5]
+               "pdf_sha256": digest(pdf), "folios": folios, "upload_pdf": str(pdf),
+               **({"folio_plan": str(folio_plan)} if folio_plan else {})}
+    same = [] if folios == "will_label_copy" else [c["key"] for c in pdfs if c["data"].get("md5") == md5]
     if same:
         return {**summary, "status": "already_attached", "attachment_key": same[0]}
     if not commit:
@@ -79,9 +102,13 @@ def main():
     parser.add_argument("--commit", action="store_true")
     parser.add_argument("--owner-approved-encrypted", action="store_true",
                         help="Upload an encrypted PDF unchanged; only with the owner's approval for this file")
+    parser.add_argument("--folio-plan", type=Path, help="Reviewed printed folio plan of this PDF")
+    parser.add_argument("--without-folios", action="store_true",
+                        help="Upload without reviewed printed page labels")
     args = parser.parse_args()
     print(json.dumps(attach(args.parent_key, args.pdf, args.title, commit=args.commit,
-                            owner_approved_encrypted=args.owner_approved_encrypted), indent=1))
+                            owner_approved_encrypted=args.owner_approved_encrypted,
+                            folio_plan=args.folio_plan, without_folios=args.without_folios), indent=1))
 
 
 if __name__ == "__main__":

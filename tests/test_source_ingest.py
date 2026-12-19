@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 from hashlib import sha256
 import zlib
 from contextlib import closing
@@ -80,15 +81,38 @@ class SourceIngestTests(unittest.TestCase):
         self.manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
         return manifest
 
+    def test_ingest_needs_a_reviewed_folio_plan_and_stores_it(self):
+        from source_ingest.folio_plan import auto_review, propose
+        manifest = self.manifest()
+        manifest["approved_local_only"] = True
+        self.manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "No reviewed printed folio plan for SRC12345"):
+            ingest(self.manifest_path, self.db_path, client=self.zotero)
+        self.assertFalse(self.db_path.exists())
+        plan_path = self.root / "folios.json"
+        plan = auto_review(propose(self.pdf), self.pdf)
+        self.assertEqual(plan["auto_review"]["pending_pages"], [1])
+        plan["pages"][0].update(status="unprinted")
+        plan_path.write_text(json.dumps(plan), encoding="utf-8")
+        self.assertEqual(ingest(self.manifest_path, self.db_path, client=self.zotero,
+                                folio_plans=[plan_path])["ready"], 1)
+        with patch("source_ingest.pipeline.importlib.metadata.version", return_value="2.154.0"):
+            ingest(self.manifest_path, self.db_path, commit=True, client=self.zotero,
+                   converter=FakeConverter(), folio_plans=[plan_path])
+        with closing(sqlite3.connect(self.db_path)) as db:
+            self.assertEqual(db.execute("SELECT reviewed_folio, folio_review_id IS NOT NULL FROM source_pages").fetchall(),
+                             [(None, 1)])
+
     def test_local_format_discovery_and_idempotent_structured_ingestion(self):
         manifest = self.manifest()
         self.assertEqual(len(manifest["sources"]), 1)
         self.assertEqual(manifest["sources"][0]["alternative_formats"], [])
-        preview = ingest(self.manifest_path, self.db_path, client=self.zotero)
+        preview = ingest(self.manifest_path, self.db_path, client=self.zotero, without_folios=True)
         self.assertEqual(preview["ready"], 1)
         self.assertFalse(self.db_path.exists())
         with self.assertRaisesRegex(ValueError, "Owner-approved"):
-            ingest(self.manifest_path, self.db_path, commit=True, client=self.zotero, converter=FakeConverter())
+            ingest(self.manifest_path, self.db_path, commit=True, client=self.zotero, converter=FakeConverter(),
+                   without_folios=True)
         manifest["approved_local_only"] = True
         manifest["sources"][0]["original_pdf_start"] = 12
         self.manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
@@ -96,8 +120,10 @@ class SourceIngestTests(unittest.TestCase):
         dependencies = {"docling": "2.154.0", "docling-core": "2.108.0", "torch": "2.5.1"}
         with patch("source_ingest.pipeline.importlib.metadata.version", return_value="2.154.0"), \
              patch("source_ingest.pipeline.dependency_versions", return_value=dependencies):
-            first = ingest(self.manifest_path, self.db_path, commit=True, client=self.zotero, converter=converter)
-            second = ingest(self.manifest_path, self.db_path, commit=True, client=self.zotero, converter=converter)
+            first = ingest(self.manifest_path, self.db_path, commit=True, client=self.zotero, converter=converter,
+                           without_folios=True)
+            second = ingest(self.manifest_path, self.db_path, commit=True, client=self.zotero, converter=converter,
+                            without_folios=True)
         self.assertEqual(converter.calls, 1)
         self.assertEqual(first["database"], {"sources": 1, "documents": 1, "extractions": 1,
                                              "elements": 3, "table_cells": 1})
@@ -140,7 +166,7 @@ class SourceIngestTests(unittest.TestCase):
         with patch("source_ingest.pipeline.importlib.metadata.version", return_value="2.82.0"):
             with self.assertRaisesRegex(ValueError, "Unreviewed Docling version: 2.82.0"):
                 ingest(self.manifest_path, self.db_path, commit=True, client=self.zotero,
-                       converter=FakeConverter())
+                       converter=FakeConverter(), without_folios=True)
         self.assertFalse(self.db_path.exists())
 
     def test_non_pdf_discovery_records_leads_without_ingesting_them(self):

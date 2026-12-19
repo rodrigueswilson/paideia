@@ -77,9 +77,9 @@ class BookPageIndexTests(unittest.TestCase):
         converter = FakeConverter()
         first, second = self.chapters
         with patch("source_ingest.pipeline.importlib.metadata.version", return_value="2.154.0"):
-            ingest(first[1], self.db, commit=True, client=first[2], converter=converter)
+            ingest(first[1], self.db, commit=True, client=first[2], converter=converter, without_folios=True)
             ingest(second[1], self.db, commit=True, client=second[2], converter=converter,
-                   book_manifest=self.book)
+                   book_manifest=self.book, without_folios=True)
         intakes = [first[1], second[1]]
         self.assertFalse(backfill(self.db, self.book, intakes)["committed"])
         self.assertEqual(backfill(self.db, self.book, intakes, commit=True)["parent_labels"], 3)
