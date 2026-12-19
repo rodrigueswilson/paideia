@@ -150,11 +150,16 @@
     if (!api || ended) return;
     if (final && NORMAL() && !S.cmi5Completed) {
       var right = firstTryRight(), ext = {}; ext[X.EXT + "points"] = S.pts || 0; ext[X.EXT + "points-max"] = ALLQ * 100;
-      statement("http://adlnet.gov/expapi/verbs/scored", "scored", act("set", P.id, "All stages"),
+      // A single stage (a feed post, D-060) already has its stage result; only the whole game adds a set result.
+      if (!SINGLE) statement("http://adlnet.gov/expapi/verbs/scored", "scored", act("set", P.id, "All stages"),
         { score: { raw: right, min: 0, max: ALLQ, scaled: +(right / ALLQ).toFixed(4) }, extensions: ext });
       statement("http://adlnet.gov/expapi/verbs/completed", "completed", null,
         { completion: true, duration: iso(Date.now() - started) }, { cmi5: true, moveon: true });
       S.cmi5Completed = true;
+    }
+    // Inside a feed post (D-060), tell the feed that this stage is done, so it can offer the next post.
+    if (final && window.parent !== window) {
+      try { window.parent.postMessage({ paideia: "cmi5-completed" }, location.origin); } catch (e) {}
     }
     save();
   }
@@ -174,7 +179,7 @@
     if (!api && launched) {
       // A launch link works once (cmi5's one-time token), so a reload lands here.
       n.textContent = "This launch has ended, so this page is not saving. ";
-      var again = document.createElement("a"); again.href = "/cmi5"; again.textContent = "Open the course again from Paideia";
+      var again = document.createElement("a"); again.href = "/cmi5"; again.target = "_top"; again.textContent = "Open the course again from Paideia";
       n.appendChild(again); n.appendChild(document.createTextNode(" to continue where you stopped."));
       return;
     }
@@ -182,7 +187,7 @@
     n.textContent = "Your work is saved in Paideia as you go. ";
     var back = api.launch.returnURL;
     if (back && /^\//.test(back)) {
-      var a = document.createElement("a"); a.href = back; a.textContent = "Back to Paideia";
+      var a = document.createElement("a"); a.href = back; a.target = "_top"; a.textContent = "Back to Paideia";
       n.appendChild(a);
     }
   })();

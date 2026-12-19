@@ -32,8 +32,12 @@ READER_FILES = {
 CMI5_FILES = {
     "/cmi5": ("cmi5.html", "text/html; charset=utf-8"),
     "/cmi5.js": ("cmi5.js", "text/javascript; charset=utf-8"),
+    "/games": ("games.html", "text/html; charset=utf-8"),
+    "/feed": ("feed.html", "text/html; charset=utf-8"),
+    "/feed.js": ("feed.js", "text/javascript; charset=utf-8"),
+    "/feed.css": ("feed.css", "text/css; charset=utf-8"),
 }
-CMI5_PREFIXES = ("/xapi/", "/cmi5/", "/api/cmi5/")
+CMI5_PREFIXES = ("/xapi/", "/cmi5/", "/api/cmi5/", "/api/feed")
 GRAPH_FILES = {
     "/frameworks/graph": ("frameworks-graph.html", "text/html; charset=utf-8"),
     "/frameworks-graph.js": ("frameworks-graph.js", "text/javascript; charset=utf-8"),

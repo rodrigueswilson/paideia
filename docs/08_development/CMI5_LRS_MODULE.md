@@ -1,7 +1,7 @@
 # cmi5 courses and the local LRS
 
 Decision D-058 (confirmed) adds cmi5 courses to Paideia's loopback app. D-059 (confirmed) sets how they are assessed.
-Fraction Quest is the first course.
+Fraction Quest is the first course. D-060 (confirmed) adds a Games section and game posts in the feed.
 
 ## Use it
 
@@ -13,13 +13,16 @@ From the repository root, in PowerShell:
 .\.venv\Scripts\python.exe -m paideia_pilot.server
 ```
 
-Open `http://127.0.0.1:8766/cmi5` and press **Start** (later, **Continue**). The game opens in the same tab, and
+Open `http://127.0.0.1:8766/games` and press **Start** (later, **Continue**) to play the whole game. Or open
+`http://127.0.0.1:8766/feed` to get one problem, solved one way, at a time as a post, and play it inside the post.
+`/cmi5` lists every course. The game opens in the same tab, and
 **Back to Paideia** returns to the course list. The list shows whether the course is finished, how many learning
 records it has, and the latest stage result.
 
 Other commands:
 
-- `python -m paideia_pilot.cmi5 import <package.zip>`: import any cmi5 package whose AUs are inside the zip.
+- `python -m paideia_pilot.cmi5 import <package.zip> [--kind course|game|feed]`: import any cmi5 package whose AUs
+  are inside the zip. A `game` is listed under Games. Each AU of a `feed` course becomes a post in the feed.
 - `python -m paideia_pilot.cmi5 list`: the courses and the learner's status.
 - `python -m paideia_pilot.cmi5 delete-records --course <key>`: delete every record of a course: statements,
   state, sessions and registrations. The course itself stays. This is the deletion route D-059 sets.
@@ -64,6 +67,19 @@ Other commands:
 Everything else is LP2's game as the owner's class has it: step-by-step questions that never show an answer, hints
 aimed at the mistake, read-aloud in English and Brazilian Portuguese, persistence lines, three ways per problem,
 chiptune music and sounds, the arcade win screen and the score bar.
+
+## Games and the feed (D-060)
+
+`build_cmi5.py --install` installs two packages:
+
+- `fraction_quest.zip`: the whole game, as a game.
+- `fraction_quest_stages.zip`: 36 AUs, one per problem and way, as a feed course. Each page is LP2's engine in its
+  single-stage mode, with the same cmi5 runtime and layout patch.
+
+`/feed` asks `GET /api/feed` for the next unplayed post, the number left and the played posts with their results.
+A post's stage opens in a frame inside the post. When the stage is completed, it tells the feed through
+`postMessage`, and the post offers **Next post**. Inside the frame, **Back to Paideia** leaves the whole page. The
+whole game and the stages keep separate progress.
 
 ## Limits
 

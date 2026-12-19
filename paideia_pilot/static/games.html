@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Paideia · Games</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/masthead.css">
+  <script src="/cmi5.js" defer></script>
+</head>
+<body data-kind="game" data-return="/games">
+  <header class="masthead">
+    <div class="bar">
+      <a class="brand" href="/">Paideia</a>
+      <nav class="masthead-links" aria-label="Paideia">
+        <a href="/feed">Feed</a>
+        <a href="/games" aria-current="page">Games</a>
+        <a href="/cmi5">Courses</a>
+        <a class="pilot-link" href="/">Technical pilot</a>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <header>
+      <div class="eyebrow">Paideia · games</div>
+      <h1>Games</h1>
+      <p class="intro">Whole games, played from start to finish. The same problems also come one at a time in the <a href="/feed">feed</a>. Your results are kept in Paideia's learning record store on this computer only.</p>
+    </header>
+    <section aria-labelledby="courses-title">
+      <div class="section-title"><span class="step">1</span><h2 id="courses-title">Choose a game</h2></div>
+      <p id="status" role="status" aria-live="polite"></p>
+      <div id="courses" class="object-list"></div>
+    </section>
+    <footer><span>Import a course with <code>python -m paideia_pilot.cmi5 import &lt;package.zip&gt;</code>.</span></footer>
+  </main>
+</body>
+</html>

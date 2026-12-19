@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Paideia · Feed</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/masthead.css">
+  <link rel="stylesheet" href="/feed.css">
+  <script src="/feed.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="bar">
+      <a class="brand" href="/">Paideia</a>
+      <nav class="masthead-links" aria-label="Paideia">
+        <a href="/feed" aria-current="page">Feed</a>
+        <a href="/games">Games</a>
+        <a href="/cmi5">Courses</a>
+        <a class="pilot-link" href="/">Technical pilot</a>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <header>
+      <div class="eyebrow">Paideia · feed</div>
+      <h1>Feed</h1>
+      <p class="intro">One post at a time. A game post is one problem, solved one way; play it here, and the next one comes up when you finish.</p>
+    </header>
+    <p id="status" role="status" aria-live="polite"></p>
+    <section aria-labelledby="next-title" id="next-section" hidden>
+      <div class="section-title"><span class="step">▶</span><h2 id="next-title">Next post</h2></div>
+      <article class="object post game-post" id="next-post"></article>
+    </section>
+    <section aria-labelledby="reading-title" id="reading-section" hidden>
+      <div class="section-title"><span class="step">¶</span><h2 id="reading-title">Reading posts</h2></div>
+      <div id="reading" class="object-list"></div>
+    </section>
+    <section aria-labelledby="done-title" id="done-section" hidden>
+      <div class="section-title"><span class="step">✓</span><h2 id="done-title">Played</h2></div>
+      <div id="done" class="object-list"></div>
+    </section>
+  </main>
+</body>
+</html>

@@ -50,6 +50,7 @@
 | D-047 | Confirmed | Add eight learning relations adapted from LP2 (contributes_to, criterion_for, evidence_for, practises, rehearses, addresses, concerns, responds_to) for Objective, LearningObject and review records; `for_the_sake_of` stays a source-attributed relation |
 | D-058 | Confirmed | Paideia's app gets a reusable cmi5 module: a local xAPI LRS and cmi5 launch on the loopback server, stored in SQLite under ignored `data/`. Fraction Quest is its first course: LP2's game is copied in and only its reporting layer changes |
 | D-059 | Confirmed | Assessing a guided multi-step problem: the game checks every answer. The record is unaided first-try success per question, with tries and hints seen. Stage and set results are counts of unaided first-try answers. Game points are kept beside them, not as the assessment. moveOn is Completed; no pass/fail or mastery claim. Records stay local until deleted |
+| D-060 | Confirmed | cmi5 games get a Games section, and each stage of a game (one problem solved one way) is a game post in a new feed page, played inside the post; game posts are a post type of their own, outside the D-023 claim workflow |
 
 For future decisions record ID, status, date, approver, context, alternatives, evidence, consequence, affected requirements and superseded decision. Do not rewrite history.
 
@@ -97,6 +98,35 @@ For future decisions record ID, status, date, approver, context, alternatives, e
 - Consequence: Commit and publish only reviewed nonprivate files. Keep local setup notes, credentials, databases and private source/learner material ignored. A public repository does not resolve the open source license decision.
 - Affected requirements: REQ-10/11/18 and governance of all public project files.
 - Superseded decision: None.
+
+## D-060 — Games section and game posts in the feed
+
+- Status/date/approver: Confirmed, 2026-12-19, owner: "This game can be available in a game section and can also
+  appear in the feed one problem/one way at a time, as a Paideia 'Post'."
+- Numbering: follows D-059. Renumber under D-032 if main differs at merge.
+- Context: D-058 made Fraction Quest a cmi5 course with a plain course list. Paideia's posts so far are the
+  Frameworks study posts. Each is built from reviewed source claims with page citations (D-023) and approved by the
+  agent as editor (D-024). The general mixed feed (REQ-06) is still a draft in open PR #14 (`paideia_feed/`).
+- Decision:
+  - **Course kinds.** A cmi5 course is imported as a `course`, a `game` or a `feed` course. `/games` lists the
+    games. `/cmi5` still lists every course.
+  - **Two packages.** The build makes two packages from the same LP2 engine and content. The whole game (36
+    stages, one AU) is a game. The stages package (36 AUs, one per problem solved one way, each rendered by LP2's
+    own single-stage mode) is a feed course.
+  - **Game posts.** Each AU of a feed course is one game post. `/feed` shows the next unplayed post: its title and
+    word problem in English and Portuguese, and a **Play this problem** button that opens the stage inside the post.
+    When the stage is completed, the post offers **Next post**. Played posts are listed with their D-059 result.
+    When the private Frameworks feed is configured, its approved posts are listed under **Reading posts** with a
+    link to the reader.
+  - **Progress.** The Games section and the feed keep separate cmi5 registrations and progress. Playing a stage in
+    the feed does not advance the whole game, and the reverse. Both are recorded under D-059.
+- Why game posts are their own type: they carry no source claims or citations. Their content is the owner's own
+  worksheet material from LP2, so the D-023 claim gate and D-024 editorial review do not apply to them. Frameworks
+  posts are unchanged.
+- Coordination: `GET /api/feed` returns the game posts (`type: "game_stage"`), so PR #14's mixed feed can include
+  them later instead of using this page.
+- Affected requirements: REQ-06 (mixed feed and sessions), REQ-08 (no status change).
+- Superseded decision: None. D-058's course list stays.
 
 ## D-058 — cmi5 module with a local xAPI LRS; Fraction Quest as its first course
 

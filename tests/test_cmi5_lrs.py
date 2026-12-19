@@ -179,6 +179,42 @@ class Cmi5Test(unittest.TestCase):
         self.assertEqual(self.call("GET", f"/cmi5/content/{self.key}/../lrs.sqlite")[0], 404)
         self.assertEqual(self.call("GET", f"/cmi5/content/{self.key}/cmi5.xml")[0], 200)
 
+    def test_kinds_feed_posts_and_return_pages(self):
+        xml = CMI5_XML.replace("""  <au id="https://example.test/au/1" moveOn="Completed"><title><langstring lang="en-US">AU one</langstring></title>
+    <url>index.html</url></au>""", """  <au id="https://example.test/s/1" moveOn="Completed"><title><langstring lang="en-US">Stage one</langstring><langstring lang="pt-BR">Fase um</langstring></title>
+    <description><langstring lang="en-US">Find the whole.</langstring></description><url>index.html</url></au>
+  <au id="https://example.test/s/2" moveOn="Completed"><title><langstring lang="en-US">Stage two</langstring></title><url>index.html</url></au>""")
+        xml = xml.replace("course/synthetic", "course/stages")
+        feed_key = self.app.import_package(package(xml=xml), "feed")["key"]
+        self.assertEqual([c["key"] for c in self.app.courses("feed")], [feed_key])
+        self.assertEqual(self.app.courses("game"), [])
+        with self.assertRaises(Cmi5Error):
+            self.app.import_package(package(), "poster")
+        feed = self.app.feed_posts()
+        self.assertEqual((feed["total"], feed["remaining"]), (2, 2))
+        self.assertEqual(feed["next"]["title"]["pt-BR"], "Fase um")
+        self.assertEqual(feed["next"]["text"]["en-US"], "Find the whole.")
+        st, j = self.call("POST", "/api/cmi5/launch", {"course": feed_key, "au": 0, "return": "/feed"})
+        self.assertEqual(st, 200)
+        q = {k: v[0] for k, v in parse_qs(urlsplit(j["url"]).query).items()}
+        auth = "Basic " + self.call("POST", urlsplit(q["fetch"]).path)[1]["auth-token"]
+        ld_url = "/xapi/activities/state?" + "&".join(f"{k}={v}" for k, v in {
+            "stateId": "LMS.LaunchData", "activityId": q["activityId"], "registration": q["registration"],
+            "agent": json.dumps(json.loads(q["actor"]))}.items())
+        ld = self.call("GET", ld_url, auth=auth)[1]
+        self.assertEqual(ld["returnURL"], "/feed")
+        V = "http://adlnet.gov/expapi/verbs/"
+        for s in (self.stmt(q, ld, V + "initialized"),
+                  self.stmt(q, ld, V + "scored", cmi5=False, object_id=q["activityId"] + "/stage/p01w1",
+                            result={"score": {"raw": 7, "max": 8}}),
+                  self.stmt(q, ld, V + "completed", moveon=True, result={"completion": True})):
+            self.assertEqual(self.call("POST", "/xapi/statements", s, auth=auth)[0], 200)
+        feed = self.app.feed_posts()
+        self.assertEqual(feed["remaining"], 1)
+        self.assertEqual(feed["next"]["au"], 1)
+        self.assertEqual((feed["done"][0]["result"]["raw"], feed["done"][0]["result"]["max"]), (7, 8))
+        self.assertEqual(self.call("POST", "/api/cmi5/launch", {"course": feed_key, "return": "https://x.test"})[0], 400)
+
     def test_delete_records(self):
         q, auth, ld = self.launch()
         self.call("POST", "/xapi/statements", self.stmt(q, ld, "http://adlnet.gov/expapi/verbs/initialized"), auth=auth)
@@ -210,6 +246,23 @@ class FractionQuestBuildTest(unittest.TestCase):
         self.assertEqual(len(s["lessons"]), 36)
         self.assertEqual(sum(len(st["questions"]) for l in s["lessons"] for st in l["steps"]), 262)
         self.assertIn(b"moveOn=\"Completed\"", xml)
+
+    def test_stages_package_has_one_au_per_problem_and_way(self):
+        from fraction_quest import build_cmi5 as b
+        data = b.build_stages_zip()
+        with zipfile.ZipFile(io.BytesIO(data)) as zf:
+            names = zf.namelist()
+            page = zf.read("stages/p03w2.html").decode("utf-8")
+        self.assertEqual(len([n for n in names if n.startswith("stages/")]), 36)
+        self.assertIn("cmi5 runtime (Paideia", page)
+        self.assertIn("Problem 3 of 12 · Way 2 of 3", page)
+        with tempfile.TemporaryDirectory() as d:
+            app = Cmi5(Path(d) / "l.sqlite", Path(d) / "c")
+            info = app.import_package(data, "feed")
+            self.assertEqual((info["aus"], info["kind"]), (36, "feed"))
+            feed = app.feed_posts()
+            self.assertEqual(feed["next"]["title"]["en-US"], "Problem 1 · Way 1: The bar")
+            self.assertIn("Marcus", feed["next"]["text"]["en-US"])
 
 
 if __name__ == "__main__":

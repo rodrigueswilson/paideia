@@ -9,7 +9,7 @@ with the cmi5 query parameters. The AU trades the one-time fetch URL for an auth
 Learning records stay on this computer: no backup, sync or upload (D-058). `delete-records` removes a course's
 records on the owner's request.
 
-    python -m paideia_pilot.cmi5 import path/to/package.zip
+    python -m paideia_pilot.cmi5 import path/to/package.zip [--kind game|feed|course]
     python -m paideia_pilot.cmi5 list
     python -m paideia_pilot.cmi5 delete-records --course <key>
 """
@@ -53,6 +53,8 @@ AU_VERBS = {VERBS[v] for v in ("initialized", "completed", "passed", "failed", "
 MOVE_ON = {"Passed", "Completed", "CompletedAndPassed", "CompletedOrPassed", "NotApplicable"}
 LEARNER = {"objectType": "Agent", "name": "Paideia learner",
            "account": {"homePage": "http://127.0.0.1/paideia", "name": "learner"}}
+KINDS = ("course", "game", "feed")  # where Paideia lists a course: the course list, the Games section, the feed (D-060)
+RETURN_PAGES = ("/cmi5", "/games", "/feed")
 MAX_PACKAGE = 64 * 1024 * 1024
 MAX_BODY = 1024 * 1024
 CONTENT_CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
@@ -94,6 +96,10 @@ def _lang(el) -> str:
     return (strings[0].text or "").strip() if strings else ""
 
 
+def _langs(el) -> dict:
+    return {} if el is None else {s.get("lang") or "": (s.text or "").strip() for s in el.findall(f"{NS}langstring")}
+
+
 def parse_structure(xml: bytes) -> dict:
     if b"<!DOCTYPE" in xml or b"<!ENTITY" in xml:
         raise Cmi5Error("cmi5.xml must not declare a DOCTYPE or entities")
@@ -118,6 +124,7 @@ def parse_structure(xml: bytes) -> dict:
             raise Cmi5Error(f"AU {i + 1}: only a relative url inside the package is supported")
         mastery = au.get("masteryScore")
         aus.append({"index": i, "id": au.get("id"), "title": _lang(au.find(f"{NS}title")), "url": url,
+                    "titles": _langs(au.find(f"{NS}title")), "descriptions": _langs(au.find(f"{NS}description")),
                     "moveOn": move_on, "launchMethod": au.get("launchMethod", "AnyWindow"),
                     "masteryScore": float(mastery) if mastery else None})
     if not aus:
@@ -132,9 +139,13 @@ class Cmi5:
         self.learner = learner or LEARNER
         with self.lrs.connect() as db:
             db.executescript(SCHEMA)
+            if "kind" not in {r["name"] for r in db.execute("PRAGMA table_info(cmi5_courses)")}:
+                db.execute("ALTER TABLE cmi5_courses ADD COLUMN kind TEXT NOT NULL DEFAULT 'course'")
 
     # ------------------------------------------------------------------------------------------------ courses
-    def import_package(self, data: bytes) -> dict:
+    def import_package(self, data: bytes, kind: str = "course") -> dict:
+        if kind not in KINDS:
+            raise Cmi5Error(f"kind must be one of {', '.join(KINDS)}")
         if len(data) > MAX_PACKAGE:
             raise Cmi5Error("package too large")
         digest = hashlib.sha256(data).hexdigest()
@@ -171,16 +182,17 @@ class Cmi5:
                     old = db.execute("SELECT course_id FROM cmi5_courses WHERE key=?", (key,)).fetchone()
                     if old and old["course_id"] != structure["course_id"]:
                         raise Cmi5Error(f"course key {key} is used by another course")
-                    db.execute("INSERT OR REPLACE INTO cmi5_courses VALUES(?,?,?,?,?,?)",
+                    db.execute("INSERT OR REPLACE INTO cmi5_courses(key, course_id, title, package_sha256, structure, "
+                               "imported, kind) VALUES(?,?,?,?,?,?,?)",
                                (key, structure["course_id"], structure["title"], digest,
-                                json.dumps(structure, ensure_ascii=False), now()))
+                                json.dumps(structure, ensure_ascii=False), now(), kind))
                 if target.exists():
                     shutil.rmtree(target)
                 tmp.rename(target)
             finally:
                 if tmp.exists():
                     shutil.rmtree(tmp)
-        return {"key": key, "title": structure["title"], "aus": len(structure["aus"]), "sha256": digest}
+        return {"key": key, "title": structure["title"], "aus": len(structure["aus"]), "sha256": digest, "kind": kind}
 
     def course(self, key: str, db: sqlite3.Connection | None = None) -> dict:
         own = db is None
@@ -201,10 +213,12 @@ class Cmi5:
         """The LMS's id for an AU in this import: stable for the same course and AU (cmi5 section 9.6.2)."""
         return "urn:uuid:" + str(uuid.uuid5(uuid.NAMESPACE_URL, f"paideia-cmi5:{course['course_id']}:{au['id']}"))
 
-    def courses(self) -> list[dict]:
+    def courses(self, kind: str | None = None) -> list[dict]:
         out = []
         with self.lrs.connect() as db:
-            for row in db.execute("SELECT key FROM cmi5_courses ORDER BY title").fetchall():
+            rows = db.execute("SELECT key FROM cmi5_courses" + (" WHERE kind=?" if kind else "") + " ORDER BY title",
+                              (kind,) if kind else ()).fetchall()
+            for row in rows:
                 c = self.course(row["key"], db)
                 reg = db.execute("SELECT * FROM cmi5_registrations WHERE course_key=? AND actor_key=? "
                                  "ORDER BY created DESC LIMIT 1", (c["key"], agent_key(self.learner))).fetchone()
@@ -216,10 +230,40 @@ class Cmi5:
                               "statements": db.execute("SELECT COUNT(*) FROM statements WHERE registration=?",
                                                        (reg["id"],)).fetchone()[0],
                               "results": self.results(reg["id"], db)}
-                out.append({"key": c["key"], "title": c["title"], "imported": c["imported"],
+                out.append({"key": c["key"], "title": c["title"], "imported": c["imported"], "kind": c["kind"],
                             "aus": [{"index": a["index"], "title": a["title"], "moveOn": a["moveOn"]}
                                     for a in c["structure"]["aus"]], **status})
         return out
+
+    def feed_posts(self) -> dict:
+        """Each AU of a feed course is one post (D-060): the next unfinished one first, then the finished ones."""
+        posts = []
+        with self.lrs.connect() as db:
+            for row in db.execute("SELECT key FROM cmi5_courses WHERE kind='feed' ORDER BY title").fetchall():
+                c = self.course(row["key"], db)
+                reg = db.execute("SELECT id FROM cmi5_registrations WHERE course_key=? AND actor_key=? "
+                                 "ORDER BY created DESC LIMIT 1", (c["key"], agent_key(self.learner))).fetchone()
+                done = set()
+                if reg:
+                    done = {r["au_index"] for r in db.execute(
+                        "SELECT au_index FROM cmi5_au_status WHERE registration=? AND completed=1", (reg["id"],))}
+                for au in c["structure"]["aus"]:
+                    result = None
+                    if reg and au["index"] in done:
+                        hit = db.execute("SELECT body FROM statements WHERE registration=? AND verb=? AND activity LIKE ? "
+                                         "ORDER BY seq DESC LIMIT 1",
+                                         (reg["id"], "http://adlnet.gov/expapi/verbs/scored",
+                                          self.activity_id(c, au) + "/stage/%")).fetchone()
+                        if hit:
+                            body = json.loads(hit["body"])
+                            score = body.get("result", {}).get("score", {})
+                            result = {"raw": score.get("raw"), "max": score.get("max"), "timestamp": body["timestamp"]}
+                    posts.append({"type": "game_stage", "course": c["key"], "course_title": c["title"], "au": au["index"],
+                                  "title": au.get("titles", {}) or {"en-US": au["title"]},
+                                  "text": au.get("descriptions", {}), "done": au["index"] in done, "result": result})
+        pending = [p for p in posts if not p["done"]]
+        finished = sorted((p for p in posts if p["done"]), key=lambda p: (p["result"] or {}).get("timestamp", ""), reverse=True)
+        return {"next": pending[0] if pending else None, "remaining": len(pending), "total": len(posts), "done": finished}
 
     def results(self, registration: str, db: sqlite3.Connection) -> list[dict]:
         """Each "scored" statement of a registration, oldest first: what the learner sees as their record."""
@@ -234,7 +278,10 @@ class Cmi5:
         return out
 
     # --------------------------------------------------------------------------------------------------- launch
-    def launch(self, key: str, au_index: int, origin: str, new_registration: bool = False) -> dict:
+    def launch(self, key: str, au_index: int, origin: str, new_registration: bool = False,
+               return_url: str = "/cmi5") -> dict:
+        if return_url not in RETURN_PAGES:
+            raise Cmi5Error("unknown return page")
         actor = self.learner
         with self.lrs.connect() as db:
             course = self.course(key, db)
@@ -265,7 +312,7 @@ class Cmi5:
                 "contextTemplate": {"contextActivities": {"grouping": [{"id": au["id"]}]},
                                     "extensions": {SESSION_EXT: session}},
                 "launchMode": "Normal", "launchMethod": au["launchMethod"], "moveOn": au["moveOn"],
-                "returnURL": "/cmi5",
+                "returnURL": return_url,
             }
             if au["masteryScore"] is not None:
                 launch_data["masteryScore"] = au["masteryScore"]
@@ -436,12 +483,15 @@ def handle(app: Cmi5, method: str, path: str, query: str, headers, body: bytes, 
         if path.startswith("/cmi5/fetch/") and method == "POST":
             return _json(200, app.fetch(path.removeprefix("/cmi5/fetch/")))
         if path == "/api/cmi5/courses" and method == "GET":
-            return _json(200, {"courses": app.courses()})
+            return _json(200, {"courses": app.courses(q.get("kind") or None)})
+        if path == "/api/feed" and method == "GET":
+            return _json(200, app.feed_posts())
         if path == "/api/cmi5/launch" and method == "POST":
             data = json.loads(body or b"{}")
             if not isinstance(data, dict) or not isinstance(data.get("course"), str):
                 return _json(400, {"error": "course required"})
-            return _json(200, app.launch(data["course"], int(data.get("au", 0)), origin, bool(data.get("new_registration"))))
+            return _json(200, app.launch(data["course"], int(data.get("au", 0)), origin, bool(data.get("new_registration")),
+                                         str(data.get("return") or "/cmi5")))
         if path == "/xapi/about" and method == "GET":
             return _json(200, {"version": [XAPI_VERSION]})
         if path.startswith("/xapi/"):
@@ -549,7 +599,9 @@ def main(argv=None) -> int:
     ap.add_argument("--db", type=Path, default=Path("data/learning_records.sqlite"))
     ap.add_argument("--courses", type=Path, default=Path("data/cmi5/courses"))
     sub = ap.add_subparsers(dest="action", required=True)
-    sub.add_parser("import").add_argument("zip", type=Path)
+    imp = sub.add_parser("import")
+    imp.add_argument("zip", type=Path)
+    imp.add_argument("--kind", choices=KINDS, default="course", help="list it in the course list, Games, or the feed")
     sub.add_parser("list")
     d = sub.add_parser("delete-records", help="delete every learning record of a course (not the course itself)")
     d.add_argument("--course", required=True)
@@ -557,7 +609,7 @@ def main(argv=None) -> int:
     app = Cmi5(args.db, args.courses)
     try:
         if args.action == "import":
-            out = app.import_package(args.zip.read_bytes())
+            out = app.import_package(args.zip.read_bytes(), args.kind)
         elif args.action == "list":
             out = app.courses()
         else:

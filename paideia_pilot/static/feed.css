@@ -1,0 +1,8 @@
+/* The feed (D-060): a game post can open its stage inside the post. */
+.post .problem-text { font-family: Georgia, "Times New Roman", serif; font-size: 1.1rem; line-height: 1.5; margin: .4rem 0; }
+.post .problem-text.pt { color: #2f6f4f; }
+.post .post-actions { display: flex; gap: .6rem; flex-wrap: wrap; margin-top: .8rem; }
+.post iframe.stage { display: block; width: 100%; height: 86vh; min-height: 560px; border: 1px solid #c9c9c9; border-radius: 8px; margin-top: .8rem; background: #111; }
+.post .done-line { font-weight: 600; }
+.played { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; align-items: baseline; }
+@media (max-width: 600px) { .post iframe.stage { height: 80vh; min-height: 480px; } }
