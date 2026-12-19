@@ -95,3 +95,11 @@ D-054 adds paged Anki-authoritative search across the active profile, with exact
 D-055 adds AnkiConnect-mediated suspend/resume, flags 0–7 and a constrained latest-action undo. This extends partial REQ-05/08 interaction evidence and retains D-012/REQ-18 Anki collection authority. Synthetic request tests and live read-only browser checks passed; a disposable-profile native transaction test remains pending because Anki reported `editorConflict` on profile switch. Bury and full reviewer parity remain open. No requirement closes.
 
 D-056 adds Study now from AnkiConnect's native current queue while leaving every deck and card accessible in Browse. A disposable-profile browser run verified queue advance after a native rating and restoration after Anki Undo. This adds partial REQ-05/06/08 evidence without changing D-012 or closing a requirement. The live profile was inspected read-only.
+
+## cmi5 courses and the local LRS, 2026-12-19
+
+D-058 (owner) adds a reusable cmi5 module with a local xAPI LRS to the loopback app (REQ-06/08/10/14). Fraction Quest, copied from LP2 as internal reuse, is the first course. The module records real learner events for cmi5 courses only, on this computer. D-059 (owner) sets how guided multi-step problems are assessed (REQ-08/15/17). No requirement changes status.
+
+## Games and game posts, 2026-12-19
+
+D-060 (owner) adds a Games section and game posts to a feed page (REQ-06). Each game post is one cmi5 AU, one problem solved one way, assessed under D-059. Game posts are the owner's own material and carry no source claims, so the D-023/D-024 claim workflow does not apply to them. No status change: REQ-06's mixed feed is still open in PR #14, which can take the game posts from `GET /api/feed`.

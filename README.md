@@ -27,6 +27,8 @@ python -m venv .venv
 
 Open `http://127.0.0.1:8766`. Import the bundled synthetic PDF and approve its three fixture-authored passages. The feed then shows an excerpt, a claim attributed to the fixture, study guidance, and a question. Filter the posts, inspect their supporting excerpt, then start a timed session. The fixed feed order is explained under “Why shown.” Each pilot question has a front and a Show answer step (Space or Enter while the card is focused), followed by Paideia self-ratings without saving typed text. The server binds to loopback only, and its SQLite data is under ignored `data/`.
 
+cmi5 courses (D-058) open at `http://127.0.0.1:8766/cmi5`. Games such as Fraction Quest are listed at `/games`, and `/feed` gives one game post at a time: one problem solved one way, played inside the post (D-060). See [the module guide](docs/08_development/CMI5_LRS_MODULE.md) for building and importing a course.
+
 Run the focused checks with `.\.venv\Scripts\python.exe -m unittest discover -s tests -v`. The pilot does not import arbitrary PDFs, connect to Zotero/Obsidian/Kindle/Anki, grade Anki cards, or provide Android offline access. Its [PDF dependency decision](docs/06_open_source/ADOPTION_PYPDF_PILOT.md) is limited to this synthetic fixture.
 
 ## Run the existing-content feed
