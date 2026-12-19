@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -94,6 +95,47 @@ class CorpusFolioOptionsTest(unittest.TestCase):
         self.assertIn("--without-folios", without)
         planned = trial.build_arguments({"pdf": "x.pdf", "folio_plans": ["p.json"]}, Path("db.sqlite"), None)
         self.assertNotIn("--without-folios", planned)
+
+
+class ChooseDocumentTest(unittest.TestCase):
+    """An item with an original PDF and its labelled copy in the ingest store (D-066)."""
+
+    def store(self, copy_text="Page one", copy_folio="7"):
+        db = sqlite3.connect(":memory:")
+        db.executescript("""
+            CREATE TABLE documents (document_id TEXT, format TEXT, byte_size INTEGER, first_seen TEXT);
+            CREATE TABLE source_documents (source_id TEXT, document_id TEXT, zotero_attachment_key TEXT);
+            CREATE TABLE extractions (extraction_id TEXT, document_id TEXT);
+            CREATE TABLE source_pages (source_id TEXT, document_id TEXT, local_page INTEGER, pdf_text TEXT,
+                                       reviewed_folio TEXT, folio_review_id TEXT);""")
+        for doc, attachment, seen, text, folio in (("ORIG", "OLDPDF22", "2026-12-13", "Page one", "7"),
+                                                   ("COPY", "NEWPDF22", "2026-12-19", copy_text, copy_folio)):
+            db.execute("INSERT INTO documents VALUES (?,?,?,?)", (doc, "application/pdf", 10, seen))
+            db.execute("INSERT INTO source_documents VALUES (?,?,?)", ("SRC", doc, attachment))
+            db.execute("INSERT INTO extractions VALUES (?,?)", (f"EX-{doc}", doc))
+            db.execute("INSERT INTO source_pages VALUES (?,?,?,?,?,?)", ("SRC", doc, 1, text, folio, "rev"))
+        return db
+
+    def test_same_pages_relabelled_take_the_newest_document(self):
+        self.assertEqual(builder.choose_document(self.store(), "SRC"),
+                         ("COPY", "application/pdf", 10, "newest_of_identical"))
+
+    def test_different_pages_need_an_attachment_key(self):
+        for db in (self.store(copy_text="Other text"), self.store(copy_folio="8")):
+            with self.assertRaisesRegex(ValueError, "pages differ .*OLDPDF22 .*NEWPDF22.*--attachment-key"):
+                builder.choose_document(db, "SRC")
+            self.assertEqual(builder.choose_document(db, "SRC", attachment_key="OLDPDF22")[0], "ORIG")
+
+    def test_extraction_or_attachment_key_picks_one(self):
+        db = self.store()
+        self.assertEqual(builder.choose_document(db, "SRC", extraction_id="EX-ORIG")[::3], ("ORIG", "extraction"))
+        self.assertEqual(builder.choose_document(db, "SRC", attachment_key="NEWPDF22")[::3],
+                         ("COPY", "attachment_key"))
+        for options in ({"attachment_key": "MISSING2"}, {"extraction_id": "EX-NONE"}):
+            with self.assertRaises(ValueError):
+                builder.choose_document(db, "SRC", **options)
+        with self.assertRaisesRegex(ValueError, "Expected exactly one"):
+            builder.choose_document(db, "NO-SUCH-SOURCE")
 
 
 if __name__ == "__main__":

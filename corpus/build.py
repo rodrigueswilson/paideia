@@ -8,6 +8,7 @@ from pathlib import Path
 import sqlite3
 
 from book_chapters.pipeline import check_pdf, digest
+from source_ingest import page_map
 
 from . import convert, pages, search, sentences, structure
 from .runner import Stage, run_stage
@@ -142,13 +143,51 @@ def build(db_path, pdf_path, *, docling_json=None, converter=None, original_pdf_
         db.close()
 
 
+def choose_document(source_db, source_id: str, *, attachment_key=None, extraction_id=None) -> tuple:
+    """The ingested document of a source: ``(document_id, format, byte_size, choice)``.
+
+    A source may hold several documents, for example an original PDF and its labelled copy
+    (D-066). ``attachment_key`` or ``extraction_id`` picks one. Otherwise documents whose page
+    text and reviewed folios are identical are the same pages relabelled, and the newest
+    (the current Zotero attachment) is used; documents that differ need ``attachment_key``.
+    """
+    linked = source_db.execute("""SELECT sd.document_id, d.format, d.byte_size, sd.zotero_attachment_key,
+                                         d.first_seen FROM source_documents sd JOIN documents d USING(document_id)
+                                  WHERE sd.source_id=? ORDER BY d.first_seen""", (source_id,)).fetchall()
+    if not linked:
+        raise ValueError("Expected exactly one ingested document for that Zotero item")
+    if attachment_key is not None:
+        linked = [row for row in linked if row[3] == attachment_key]
+        if len(linked) != 1:
+            raise ValueError("No ingested document of that Zotero item has that attachment key")
+        return (*linked[0][:3], "attachment_key")
+    if extraction_id is not None and len(linked) > 1:
+        owner = source_db.execute("SELECT document_id FROM extractions WHERE extraction_id=?",
+                                  (extraction_id,)).fetchone()
+        linked = [row for row in linked if owner and row[0] == owner[0]]
+        if len(linked) != 1:
+            raise ValueError("That extraction belongs to no ingested document of this Zotero item")
+        return (*linked[0][:3], "extraction")
+    if len(linked) == 1:
+        return (*linked[0][:3], "only")
+    has_folios = page_map.folio_columns(source_db)
+    folio = "reviewed_folio" if has_folios else "NULL"
+    pages = [source_db.execute(f"""SELECT pdf_text, {folio} FROM source_pages WHERE source_id=? AND document_id=?
+                                   ORDER BY local_page""", (source_id, row[0])).fetchall() for row in linked]
+    if any(not rows or rows != pages[0] for rows in pages):
+        found = ", ".join(f"{row[3]} ({row[4][:10]})" for row in linked)
+        raise ValueError(f"This Zotero item has {len(linked)} ingested documents whose pages differ "
+                         f"(attachments {found}); pass --attachment-key")
+    return (*linked[-1][:3], "newest_of_identical")
+
+
 def build_from_ingest(db_path, source_db_path, *, zotero_library_id: int, zotero_item_key: str,
                       extraction_id: str | None = None, force=False, load_document=convert.load_document,
-                      without_folios=False) -> dict:
+                      without_folios=False, attachment_key=None) -> dict:
     """Build from an existing ``source_ingest`` store: its page map and its saved Docling export.
 
     Every page must carry a reviewed printed folio in the ingest store (D-066), unless
-    ``without_folios=True``.
+    ``without_folios=True``. When the item has several documents, ``choose_document`` picks one.
 
     Opens the ingest store read-only. Reads neither the PDF nor Zotero, and does not run
     Docling. Extractions ingested before exports were saved have no ``docling_exports`` row;
@@ -158,12 +197,8 @@ def build_from_ingest(db_path, source_db_path, *, zotero_library_id: int, zotero
     db = connect(db_path)
     try:
         source_id = stable_id(zotero_library_id, zotero_item_key)
-        linked = source_db.execute("""SELECT sd.document_id, d.format, d.byte_size FROM source_documents sd
-                                      JOIN documents d USING(document_id) WHERE sd.source_id=?""",
-                                   (source_id,)).fetchall()
-        if len(linked) != 1:
-            raise ValueError("Expected exactly one ingested document for that Zotero item")
-        document_id, kind, size = linked[0]
+        document_id, kind, size, choice = choose_document(source_db, source_id, attachment_key=attachment_key,
+                                                          extraction_id=extraction_id)
         if not source_db.execute("SELECT 1 FROM sqlite_master WHERE name='docling_exports'").fetchone():
             raise ValueError("The ingest store predates saved Docling exports; rebuild from the PDF")
         saved = [row[0] for row in source_db.execute(
@@ -200,7 +235,7 @@ def build_from_ingest(db_path, source_db_path, *, zotero_library_id: int, zotero
                                  hash_value({"extraction_id": extraction_id, "export_sha256": export_sha}),
                                  force=force))
         results.extend(structure_stages(db, extraction_id, load_document=load_document, force=force))
-        return _report(document_id, extraction_id, results, db)
+        return {**_report(document_id, extraction_id, results, db), "document_choice": choice}
     finally:
         db.close()
         source_db.close()

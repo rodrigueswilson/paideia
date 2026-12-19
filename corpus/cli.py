@@ -52,6 +52,8 @@ def parser() -> argparse.ArgumentParser:
     ingest.add_argument("--zotero-library-id", type=int, required=True)
     ingest.add_argument("--zotero-item-key", required=True)
     ingest.add_argument("--extraction", help="Extraction ID when the document has several saved exports")
+    ingest.add_argument("--attachment-key",
+                        help="Zotero attachment key, when the item has several ingested documents that differ")
     ingest.add_argument("--without-folios", action="store_true",
                         help="Import pages that have no reviewed printed folio (D-066)")
     ingest.add_argument("--force", action="store_true")
@@ -298,7 +300,8 @@ def main(argv=None):
             raise SystemExit("No ingest store at the given --source-db path")
         _print(builder.build_from_ingest(args.db, args.source_db, zotero_library_id=args.zotero_library_id,
                                          zotero_item_key=args.zotero_item_key, extraction_id=args.extraction,
-                                         force=args.force, without_folios=args.without_folios))
+                                         force=args.force, without_folios=args.without_folios,
+                                         attachment_key=args.attachment_key))
         return
     if args.command == "score":
         db = connect(_existing(args.db)) if args.db else None
