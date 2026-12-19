@@ -55,6 +55,16 @@ LEARNER = {"objectType": "Agent", "name": "Paideia learner",
            "account": {"homePage": "http://127.0.0.1/paideia", "name": "learner"}}
 KINDS = ("course", "game", "feed")  # where Paideia lists a course: the course list, the Games section, the feed (D-060)
 RETURN_PAGES = ("/cmi5", "/games", "/feed")
+# A game's stages package has the game's course id plus this suffix (fraction_quest/build_cmi5.py), and both name a
+# stage by the same key at the end of its activity id ("/stage/p01w1"). That lets each course show the stages solved
+# in the other. Progress stays separate (D-060): this is display only and changes no registration.
+STAGES_SUFFIX = "-stages"
+STAGE_KEY = re.compile(r"/stage/([A-Za-z0-9_.-]+)$")
+
+
+def stage_key(activity_id: str) -> str | None:
+    m = STAGE_KEY.search(activity_id or "")
+    return m.group(1) if m else None
 MAX_PACKAGE = 64 * 1024 * 1024
 MAX_BODY = 1024 * 1024
 CONTENT_CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
@@ -230,10 +240,32 @@ class Cmi5:
                               "statements": db.execute("SELECT COUNT(*) FROM statements WHERE registration=?",
                                                        (reg["id"],)).fetchone()[0],
                               "results": self.results(reg["id"], db)}
+                    status["solved"] = sorted({r["stage"] for r in status["results"] if r["stage"]})
                 out.append({"key": c["key"], "title": c["title"], "imported": c["imported"], "kind": c["kind"],
-                            "aus": [{"index": a["index"], "title": a["title"], "moveOn": a["moveOn"]}
-                                    for a in c["structure"]["aus"]], **status})
+                            "aus": [{"index": a["index"], "title": a["title"], "moveOn": a["moveOn"],
+                                     "stage": stage_key(a["id"])} for a in c["structure"]["aus"]], **status})
+            self._link_related(out, db)
         return out
+
+    def _link_related(self, out: list[dict], db: sqlite3.Connection) -> None:
+        """Pair each game with its stages course (and back), with the stages solved in the partner's registration."""
+        everyone = {}
+        for row in db.execute("SELECT key FROM cmi5_courses").fetchall():
+            c = self.course(row["key"], db)
+            everyone[c["course_id"]] = c
+        for item in out:
+            mine = self.course(item["key"], db)["course_id"]
+            partner_id = mine[:-len(STAGES_SUFFIX)] if mine.endswith(STAGES_SUFFIX) else mine + STAGES_SUFFIX
+            partner = everyone.get(partner_id)
+            if not partner:
+                continue
+            reg = db.execute("SELECT id FROM cmi5_registrations WHERE course_key=? AND actor_key=? "
+                             "ORDER BY created DESC LIMIT 1", (partner["key"], agent_key(self.learner))).fetchone()
+            solved = sorted({r["stage"] for r in self.results(reg["id"], db) if r["stage"]}) if reg else []
+            stages = [{"stage": stage_key(a["id"]), "title": a["title"]} for a in partner["structure"]["aus"]
+                      if stage_key(a["id"])]
+            item["related"] = {"key": partner["key"], "title": partner["title"], "kind": partner["kind"],
+                               "solved": solved, "stages": stages}
 
     def feed_posts(self) -> dict:
         """Each AU of a feed course is one post (D-060): the next unfinished one first, then the finished ones."""
@@ -277,6 +309,7 @@ class Cmi5:
             parts = s["object"]["id"].rsplit("/", 2)
             out.append({"activity": s["object"].get("definition", {}).get("name", {}).get("en-US", s["object"]["id"]),
                         "id": s["object"]["id"], "part": parts[-2] if len(parts) == 3 else "",
+                        "stage": stage_key(s["object"]["id"]),
                         "raw": score.get("raw"), "max": score.get("max"), "timestamp": s["timestamp"],
                         "points": ext.get("https://paideia.local/xapi/extensions/points"),
                         "points_max": ext.get("https://paideia.local/xapi/extensions/points-max")})

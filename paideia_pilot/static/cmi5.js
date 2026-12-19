@@ -13,11 +13,20 @@
       .then(function (j) { location.assign(j.url); })
       .catch(function (e) { status.textContent = "Could not open the course: " + e.message; });
   }
+  // Where a stage was solved (D-060 keeps the two courses' progress apart; the marks only show it):
+  // "here" in this course, "there" only in its partner course (the whole game, or the stages one at a time).
+  function where(c, a) {
+    var here = (c.solved || []).indexOf(a.stage) >= 0 || (a.index !== undefined && (c.completed || []).indexOf(a.index) >= 0);
+    var there = !!c.related && (c.related.solved || []).indexOf(a.stage) >= 0;
+    return here ? "here" : there ? "there" : "";
+  }
+  function elsewhere(c) { return c.related && c.related.kind === "game" ? "in the whole game" : "one at a time, in the feed"; }
+  function shortElsewhere(c) { return c.related && c.related.kind === "game" ? "In game" : "In feed"; }
   // Part titles such as "Problem 3 · Way 2: The reciprocal rule" become a grid: one row per problem, one column per way.
   var PART = /^(.+?) · (.+?): (.+)$/;
-  function grid(c, done) {
+  function grid(items, cell) {
     var rows = [], cols = [], cells = {};
-    var ok = c.aus.length > 1 && c.aus.every(function (a) {
+    var ok = items.length > 1 && items.every(function (a) {
       var m = PART.exec(a.title); if (!m) return false;
       if (rows.indexOf(m[1]) < 0) rows.push(m[1]);
       var col = m[2] + "\u0000" + m[3]; if (cols.indexOf(col) < 0) cols.push(col);
@@ -36,7 +45,7 @@
       var tr = el("tr"), th = el("th", "", row); th.scope = "row"; tr.appendChild(th);
       cols.forEach(function (col) {
         var td = el("td"), a = cells[row + "\u0001" + col];
-        if (a) td.appendChild(partButton(c, a, done));
+        if (a) td.appendChild(cell(a));
         tr.appendChild(td);
       });
       body.appendChild(tr);
@@ -45,20 +54,54 @@
     var wrap = el("div", "part-grid-wrap"); wrap.appendChild(table);
     return wrap;
   }
-  function partButton(c, a, done) {
-    var finished = done.indexOf(a.index) >= 0;
-    var b = el("button", finished ? "part done" : "part", finished ? "\u2713 Done" : "Start");
-    b.setAttribute("aria-label", (finished ? "Play again: " : "Start: ") + a.title);
-    b.title = a.title;
+  function partList(items, cell) {
+    var parts = el("div", "part-list");
+    items.forEach(function (a) {
+      var row = el("div", "part-row"); row.appendChild(el("span", "", a.title));
+      row.appendChild(cell(a)); parts.appendChild(row);
+    });
+    return parts;
+  }
+  // A part of this course: a button that opens it.
+  function partButton(c, a) {
+    var w = where(c, a);
+    var text = w === "here" ? "\u2713 Solved" : w === "there" ? "\u2713 " + shortElsewhere(c) : "Start";
+    var b = el("button", "part" + (w ? " " + w : ""), text);
+    b.setAttribute("aria-label", (w === "here" ? "Play again: " : "Start: ") + a.title +
+      (w === "there" ? " (already solved " + elsewhere(c) + ")" : ""));
+    b.title = a.title + (w === "here" ? ": solved here" : w === "there" ? ": solved " + elsewhere(c) + ", not yet here" : "");
     b.addEventListener("click", function () { launch(c.key, a.index, false); });
     return b;
+  }
+  // A stage inside a one-part game: a mark only, since the game opens as a whole.
+  function stageMark(c, a) {
+    var w = where(c, a);
+    var m = el("span", "part-mark" + (w ? " " + w : ""), w === "here" ? "\u2713 Solved" : w === "there" ? "\u2713 " + shortElsewhere(c) : "\u2013");
+    m.title = a.title + (w === "here" ? ": solved" : w === "there" ? ": solved " + elsewhere(c) + ", not yet in this game" : ": not solved yet");
+    m.setAttribute("aria-label", m.title);
+    return m;
+  }
+  function progress(c, items, label) {
+    var here = items.filter(function (a) { return where(c, a) === "here"; }).length;
+    var there = items.filter(function (a) { return where(c, a) === "there"; }).length;
+    var prog = el("div", "course-progress");
+    var bar = el("div", "progress-bar"); bar.setAttribute("role", "progressbar");
+    bar.setAttribute("aria-valuemin", "0"); bar.setAttribute("aria-valuemax", String(items.length));
+    bar.setAttribute("aria-valuenow", String(here)); bar.setAttribute("aria-label", label);
+    var fill = el("span"); fill.style.width = Math.round(100 * here / items.length) + "%"; bar.appendChild(fill);
+    var fill2 = el("span", "there"); fill2.style.width = Math.round(100 * there / items.length) + "%"; bar.appendChild(fill2);
+    prog.appendChild(bar);
+    var text = here + " of " + items.length + " " + label.toLowerCase();
+    if (there) text += " · " + there + " more solved " + elsewhere(c);
+    prog.appendChild(el("span", "meta", text));
+    return prog;
   }
   function show(courses) {
     list.innerHTML = "";
     if (!courses.length) { status.textContent = kind === "game" ? "No game is installed yet." : "No course is imported yet."; return; }
     status.textContent = "";
     courses.forEach(function (c) {
-      var done = c.completed || [], many = c.aus.length > 1;
+      var many = c.aus.length > 1;
       var box = el("article", "object course");
       var head = el("div", "course-head"), titles = el("div");
       titles.appendChild(el("h3", "", c.title));
@@ -76,26 +119,15 @@
         head.appendChild(go);
       }
       box.appendChild(head);
-      if (many) {
-        var pct = Math.round(100 * done.length / c.aus.length);
-        var prog = el("div", "course-progress");
-        var bar = el("div", "progress-bar"); bar.setAttribute("role", "progressbar");
-        bar.setAttribute("aria-valuemin", "0"); bar.setAttribute("aria-valuemax", String(c.aus.length));
-        bar.setAttribute("aria-valuenow", String(done.length)); bar.setAttribute("aria-label", "Parts done");
-        var fill = el("span"); fill.style.width = pct + "%"; bar.appendChild(fill);
-        prog.appendChild(bar);
-        prog.appendChild(el("span", "meta", done.length + " of " + c.aus.length + " parts done"));
-        box.appendChild(prog);
-        var g = grid(c, done);
-        if (g) box.appendChild(g);
-        else {
-          var parts = el("div", "part-list");
-          c.aus.forEach(function (a) {
-            var row = el("div", "part-row"); row.appendChild(el("span", "", a.title));
-            row.appendChild(partButton(c, a, done)); parts.appendChild(row);
-          });
-          box.appendChild(parts);
-        }
+      // The parts to show: this course's own parts, or for a one-part game the stages inside it.
+      var items = many ? c.aus : (c.related && c.related.stages.length > 1 ? c.related.stages : []);
+      if (items.length) {
+        var cell = many ? function (a) { return partButton(c, a); } : function (a) { return stageMark(c, a); };
+        box.appendChild(progress(c, items, many ? "Parts solved" : "Stages solved"));
+        box.appendChild(grid(items, cell) || partList(items, cell));
+        if (items.some(function (a) { return where(c, a) === "there"; }))
+          box.appendChild(el("p", "meta legend", "\u201c" + shortElsewhere(c) + "\u201d marks a stage solved " + elsewhere(c) +
+            ". The two keep separate progress, so it still counts as new here."));
       }
       if (c.registration && (c.results || []).length) box.appendChild(window.PaideiaResults(c.results));
       var foot = el("div", "course-foot");
