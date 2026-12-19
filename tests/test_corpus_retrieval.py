@@ -157,6 +157,7 @@ class RunningChaptersTest(unittest.TestCase):
         self.assertEqual(retrieval.running_chapters([(1, "12"), (2, "")]), {})
 
 
+@unittest.skipUnless(HAS_CORE, "docling-core is not installed")
 class UnitsFromDoclingTest(unittest.TestCase):
     def test_units_have_exact_locators_and_are_searchable(self):
         with TemporaryDirectory() as folder:
