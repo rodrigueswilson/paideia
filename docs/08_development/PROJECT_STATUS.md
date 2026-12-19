@@ -67,3 +67,5 @@ Ontology and graph research, 2026-12-12: The [research report](../06_open_source
 Relation types, 2026-12-12: The owner added efficient and final cause (D-046), bringing the relation types to nine. Causal relations need a source span that states them and are attributed to their source.
 
 Learning relations, 2026-12-12: The owner approved eight relations linking objectives, study objects, criteria and evidence (D-047), adapted from the LP2 project's design. Paideia now has seventeen relation types. None is implemented yet; the D-041 experiment will exercise them on fictional data.
+
+cmi5 courses, 2026-12-19: Under D-058 the loopback app has a cmi5 module: a local xAPI LRS in SQLite, course import, launch and the session rules. The owner's Fraction Quest game from LP2 is its first course. The game's code was copied unchanged; only its reporting layer was replaced, and the word problem now stays in view while the learner answers. Automated tests and a full play-through of all 36 stages as a learner are recorded in the handoff. The assessment rule (D-059) is proposed and awaits the owner. See [the module guide](CMI5_LRS_MODULE.md).

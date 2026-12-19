@@ -12,6 +12,7 @@ from shutil import copyfileobj
 import sqlite3
 from urllib.parse import urlsplit
 
+from . import cmi5 as cmi5_module
 from .core import PilotError, Store
 from .frameworks_graph import original_pdf, project_graph
 from .private_feed import open_private_feed, reader_posts
@@ -28,6 +29,11 @@ READER_FILES = {
     "/frameworks.js": ("frameworks.js", "text/javascript; charset=utf-8"),
     "/frameworks.css": ("frameworks.css", "text/css; charset=utf-8"),
 }
+CMI5_FILES = {
+    "/cmi5": ("cmi5.html", "text/html; charset=utf-8"),
+    "/cmi5.js": ("cmi5.js", "text/javascript; charset=utf-8"),
+}
+CMI5_PREFIXES = ("/xapi/", "/cmi5/", "/api/cmi5/")
 GRAPH_FILES = {
     "/frameworks/graph": ("frameworks-graph.html", "text/html; charset=utf-8"),
     "/frameworks-graph.js": ("frameworks-graph.js", "text/javascript; charset=utf-8"),
@@ -35,7 +41,7 @@ GRAPH_FILES = {
 }
 
 
-def handler_for(store: Store, private_feed=None):
+def handler_for(store: Store, private_feed=None, learning=None):
     graph_enabled = private_feed is not None and private_feed.graph_topics is not None
 
     class Handler(BaseHTTPRequestHandler):
@@ -57,13 +63,59 @@ def handler_for(store: Store, private_feed=None):
             host = self.headers.get("Host", "")
             return host in {f"127.0.0.1:{self.server.server_port}", f"localhost:{self.server.server_port}"}
 
+        def _cmi5(self, method: str) -> bool:
+            """cmi5 launch, course content and the local LRS (D-058). True when the request was answered."""
+            parts = urlsplit(self.path)
+            if learning is None or not parts.path.startswith(CMI5_PREFIXES):
+                return False
+            if method != "GET":
+                origin = self.headers.get("Origin")
+                if origin not in (None, f"http://127.0.0.1:{self.server.server_port}", f"http://localhost:{self.server.server_port}"):
+                    self._json(403, {"error": "Cross-origin request refused"})
+                    return True
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                length = -1
+            if length < 0 or length > cmi5_module.MAX_BODY:
+                self._json(413, {"error": "Request too large"})
+                return True
+            body = self.rfile.read(length) if length else b""
+            status, headers, out = cmi5_module.handle(learning, method, parts.path, parts.query, self.headers, body,
+                                                      f"http://{self.headers.get('Host')}")
+            self.send_response(status)
+            for name, value in headers.items():
+                self.send_header(name, value)
+            self.send_header("Content-Length", str(len(out)))
+            self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+            if "Content-Security-Policy" not in headers:
+                self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            self.wfile.write(out)
+            return True
+
+        def do_PUT(self):
+            if not self._allowed_host():
+                self._json(403, {"error": "Loopback host required"})
+            elif not self._cmi5("PUT"):
+                self._json(404, {"error": "Not found"})
+
+        def do_DELETE(self):
+            if not self._allowed_host():
+                self._json(403, {"error": "Loopback host required"})
+            elif not self._cmi5("DELETE"):
+                self._json(404, {"error": "Not found"})
+
         def do_GET(self):
             if not self._allowed_host():
                 self._json(403, {"error": "Loopback host required"})
                 return
+            if self._cmi5("GET"):
+                return
             path = urlsplit(self.path).path
             asset = (FILES.get(path) or (READER_FILES.get(path) if private_feed is not None else None)
-                     or (GRAPH_FILES.get(path) if graph_enabled else None))
+                     or (GRAPH_FILES.get(path) if graph_enabled else None)
+                     or (CMI5_FILES.get(path) if learning is not None else None))
             if asset:
                 filename, mime = asset
                 body = (STATIC / filename).read_bytes()
@@ -77,7 +129,8 @@ def handler_for(store: Store, private_feed=None):
                 self.wfile.write(body)
             elif path == "/api/state":
                 self._json(200, {"summary": store.summary(), "objects": store.objects(), "mode": "synthetic-only",
-                                 "private_feed": private_feed is not None, "knowledge_graph": graph_enabled})
+                                 "private_feed": private_feed is not None, "knowledge_graph": graph_enabled,
+                                 "cmi5": learning is not None})
             elif path == "/api/next":
                 self._json(200, {"next": store.next_object()})
             elif path == "/api/frameworks" and private_feed is not None:
@@ -121,6 +174,8 @@ def handler_for(store: Store, private_feed=None):
         def do_POST(self):
             if not self._allowed_host():
                 self._json(403, {"error": "Loopback host required"})
+                return
+            if self._cmi5("POST"):
                 return
             origin = self.headers.get("Origin")
             if origin not in (None, f"http://127.0.0.1:{self.server.server_port}", f"http://localhost:{self.server.server_port}"):
@@ -167,15 +222,20 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=8766)
     parser.add_argument("--db", type=Path, default=Path("data/pilot.sqlite"))
     parser.add_argument("--private-feed-config", type=Path)
+    parser.add_argument("--learning-records", type=Path, default=Path("data/learning_records.sqlite"),
+                        help="the local LRS for cmi5 courses (D-058)")
+    parser.add_argument("--cmi5-courses", type=Path, default=Path("data/cmi5/courses"))
     args = parser.parse_args()
     try:
         feed = open_private_feed(args.private_feed_config) if args.private_feed_config else None
     except (ValueError, OSError, sqlite3.Error, KeyError, TypeError):
         parser.error("Could not open the private feed configuration, databases, or manifests")
     store = Store(args.db)
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), handler_for(store, feed))
+    learning = cmi5_module.Cmi5(args.learning_records, args.cmi5_courses)
+    server = ThreadingHTTPServer(("127.0.0.1", args.port), handler_for(store, feed, learning))
     path = "/frameworks" if feed is not None else "/"
     print(f"Paideia: http://127.0.0.1:{server.server_port}{path}", flush=True)
+    print(f"cmi5 courses: http://127.0.0.1:{server.server_port}/cmi5", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
