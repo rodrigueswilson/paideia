@@ -67,6 +67,7 @@
 | D-064 | Confirmed | R5 read-only agent interface over the retrieval store |
 | D-065 | Confirmed | R3 concept candidates (phase 3 of the extraction redesign, first part) |
 | D-066 | Confirmed | Every PDF that goes into Zotero or the source store carries reviewed printed page labels: `plan-folios` accepts only margin-confirmed folios and flags the rest for review; `paper_import` and `attach_pdf` upload a labelled copy and `ingest` refuses an unreviewed source, unless `--without-folios` is given |
+| D-067 | Confirmed | Bounded agent pilot for R3 concepts (D-028 option b): Claude Code agents list and define concepts in three named retrieval-store sources, extended on 2026-12-19 to ten more; code checks every quote; the method changes only by a later decision |
 
 For future decisions record ID, status, date, approver, context, alternatives, evidence, consequence, affected requirements and superseded decision. Do not rewrite history.
 
@@ -114,6 +115,37 @@ For future decisions record ID, status, date, approver, context, alternatives, e
 - Consequence: Commit and publish only reviewed nonprivate files. Keep local setup notes, credentials, databases and private source/learner material ignored. A public repository does not resolve the open source license decision.
 - Affected requirements: REQ-10/11/18 and governance of all public project files.
 - Superseded decision: None.
+
+## D-067 — bounded agent pilot for R3 concepts
+
+- Status/date/approver: Confirmed, 2026-12-19, owner. Asked whether an agent with access to the sources should list and define concepts instead of the local drafter, and told that this sends source text to Anthropic and needs consent: "Yes, pilot it" (task T-ccc94b23).
+- Context: The R3 verifying pass (D-065 as amended) left judgment errors that the local drafter does not catch. These include a quote that defines a longer term, examples given instead of a definition, study-specific variables, and duplicates. It also missed concepts that the drafter never proposed. An external review of the queue (NotebookLM, run by the owner) listed many of them. D-035 is the precedent for a bounded hosted comparison.
+- Alternatives considered: keep the local pipeline only; hosted processing of all sources (needs a later decision); a bounded pilot on named sources (chosen).
+- Consequence:
+  - Named sources: three sources of the retrieval trial store. They are chapter 1 of the trial book `UCL3GI6D`, the phonology paper `6XNQNI52` and the syntax paper `ZQR3NYRB`.
+  - Hosted processor: Claude Code agents run in an owner session, as for D-034 and D-035. No other external service receives source text, and no batch API job is submitted.
+  - Agents read source text only. They write proposals (concept, unit, verbatim quote) to Git-ignored files, and never write to the store.
+  - Code aligns every quote with its unit text under the R3 rules. Quotes that do not align are dropped.
+  - The local pipeline's output for the same sources is the comparison. Both are judged blind by a model of another family or size, and the owner spot-checks a sample under D-034.
+  - Results stay under Git-ignored `data/`. Nothing is accepted without a `decisions` row (D-042).
+  - Using agents beyond these three sources, or replacing the local drafter, needs a later owner decision on the results.
+- Extension, 2026-12-19 (owner: "Run agents on the next 10 sources, track the costs."). This was given after the pilot results and the recommendation, and before the owner's D-034 spot-check of the pilot.
+  - Ten more sources get the same method: `PQRPZT2I`, `M2GF6ES7`, `9JNJ7LGP`, `5KMLPXH8`, `2I357WCC`, `7JVYLY2H`, `DGSJ6MU6`, `6HHVBY9D`, `LKID9QJF` and `D66NXERV`. They were chosen to cover concepts the external review found missing.
+  - The same brief, code check and Git-ignored outputs apply. A blind sample is judged.
+  - Agent and judge token use is logged per source.
+  - Replacing the local drafter, or going beyond these thirteen sources, still needs a later owner decision.
+- Second extension, 2026-12-19 (owner: "Run agents on the remaining sources"). This was given after the ten-source results (0.84 against 0.63 precision with a span; 1.37M tokens) and still before the owner's D-034 spot-check.
+  - The same method now covers the other 31 retrieval-store sources and the rest of `UCL3GI6D` after chapter 1. The two books are split into parts at unit boundaries.
+  - Every quote is code-checked, a random sample is judged blind, and costs go in the same ledger.
+  - Outputs stay in Git-ignored data/ and are not imported into the store.
+  - Replacing the local drafter, and importing the entries as `candidate` rows, each still need an owner decision.
+- Import, 2026-12-19 (owner: "import the agent entries into the store"). This was given after the all-sources results and after a same-family Claude review of the 20 pilot spot-check entries (17 of 20 usable), and before the owner's own D-034 spot-check.
+  - The 929 code-checked agent entries are imported as `candidate` rows with origin `agent`. Each quote is checked again at import.
+  - An entry whose normalised label matches an existing seed or extracted concept adds a definition to that concept. Otherwise it creates a new candidate concept.
+  - The local pipeline's reruns leave agent rows alone, and agent rows stay out of the local review queue and its evaluation.
+  - No `decisions` rows are written. Replacing the local drafter still needs an owner decision.
+- Affected requirements: REQ-04, REQ-12, REQ-13.
+- Superseded decision: None. D-017, D-028 and D-033 stay in force outside this pilot.
 
 ## D-066 — printed page labels for every imported PDF
 
@@ -168,7 +200,10 @@ For future decisions record ID, status, date, approver, context, alternatives, e
   - Seeds: the code can import reviewed concept profiles as accepted seeds. The owner decided (2026-12-13) to leave the READ 520 Frameworks seeds out of the interference store for now, because they are a different subject; whether to seed later is to be decided from data.
 - Review gate: D-042 is unchanged. Every machine-proposed concept, alias and merge stays `candidate` until a `decisions` row records a reviewer's decision on its exact revision. Agent relevance judgments made for the precision measurement are evaluation labels, not decisions.
 - Not in scope: relations (R4), external vocabulary matching (ERIC, Wikidata), query expansion from accepted aliases (needs accepted aliases first), and the interference-pattern record (design D6).
-- Affected requirements: REQ-14 (implementation evidence only).
+- Amendment, 2026-12-19 (owner: "Start R3 verifying pass", then "Approve, build it" for the corpus-wide option; task T-ccc94b23):
+  - A defining span may come from any unit in the retrieval store, not only the chunk where the term was proposed. Candidate units are found with the R2 hybrid search, the local drafter picks and quotes the defining passage, and code aligns the quote with the unit text and requires the term or an alias in it. The rule "no concept without an aligned defining span" is unchanged.
+  - The local drafter also gives a verdict per concept candidate (domain concept or not, with a category) and labels embedding merge pairs as same, broader/narrower, related or unrelated. Broader/narrower pairs are kept as hierarchy candidates, not merges.
+  - These are derived, cached rows in new tables. D-042 is unchanged: nothing is accepted, rejected or merged without a `decisions` row.
 - Superseded decision: None.
 
 ## D-064 — R5 read-only agent interface over the retrieval store
