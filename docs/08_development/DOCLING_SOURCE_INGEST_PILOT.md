@@ -15,7 +15,7 @@ The local database, manifest, source paths and extracted text are ignored by Git
 
 ## Where the source store lives
 
-Since 2026-12-19, the real-source store is `data/source_store/real_sources.sqlite` in the main checkout, which is git-ignored. Pass that path as `--db`. Before that it was kept in the ignored `data/` of a Codex branch worktree. Handoffs up to 2026-12-19 name that old path, and they stay as written. The old copy was made read-only. Task T-4514c524 and its handoff record the move and its checks. Before every write to the store, put a timestamped copy beside it (`real_sources.pre-<purpose>-<YYYYMMDD>.sqlite`). These are manual rollback copies, not an automatic backup. Never keep the store in a branch worktree: removing the worktree or running `git clean -x` there deletes it.
+Since 2026-12-19, the real-source store is `data/source_store/real_sources.sqlite` in the main checkout, which is git-ignored. Pass that path as `--db`. Before that it was kept in the ignored `data/` of a Codex branch worktree. Handoffs up to 2026-12-19 name that old path, and they stay as written. The old copy was made read-only. Task T-4514c524 and its handoff record the move and its checks. Before every write to the store, put a timestamped copy beside it (`real_sources.pre-<purpose>-<YYYYMMDD>.sqlite`). These are manual rollback copies, not an automatic backup. Keep only the three newest (owner, 2026-12-19): after making a new copy, move the oldest beyond three to the Windows Recycle Bin, not a permanent delete, so a mistake can still be undone. On 2026-12-19 the four oldest of seven went there this way. Never keep the store in a branch worktree: removing the worktree or running `git clean -x` there deletes it.
 
 ## Quality and format limits
 
