@@ -25,6 +25,11 @@ class ConceptGraphTest(unittest.TestCase):
         data = json.loads(page[start:page.index("</script>", start)].replace("<\\/", "</"))
         self.assertEqual(data["concepts"][0]["label"], "x</script><b>")
 
+    def test_page_offers_reference_and_author_views(self):
+        page = G.render_page({"concepts": [], "sources": [], "edges": []})
+        for marker in ('id="bySource"', 'id="byAuthor"', "function chosen()", "Show only this reference"):
+            self.assertIn(marker, page)
+
 
 if __name__ == "__main__":
     unittest.main()

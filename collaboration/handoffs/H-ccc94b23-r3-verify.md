@@ -73,4 +73,5 @@
 - Graph: `concept_graph.py` reads agent definitions from the store. The page was rebuilt: 1,168 concepts, 44 sources.
 - Tests: `tests/test_corpus_concept_agent.py` (new, 7 tests) and one fixture updated in `test_corpus_concept_verify.py`. Full suite: 291, OK (7 skipped).
 - Note: the next local verify run will also label the 117 alias merges with the local model, because they are `candidate` merges.
+- Views (owner request): the graph page has a reference selector and an author selector, using Zotero authors when built with `--zotero`. A view shows the concepts the chosen reference(s) define, plus the other references that define the same concepts. Source nodes are labelled by author and year.
 - **Move before the worktree goes:** copy the whole `data/retrieval/concepts/verify_20261219/` folder, including `agent_batch2`, `agent_batch3` and `agent_costs.json`, to the main checkout's Git-ignored `data/`.

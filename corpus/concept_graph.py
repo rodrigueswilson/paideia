@@ -166,7 +166,7 @@ PAGE = """<!DOCTYPE html>
 :root{--bg:#fbfaf7;--ink:#1f2328;--muted:#6b7280;--line:#d8d4cc;--accent:#2f5d8a;--src:#a0522d;--agent:#6a4c93}
 *{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);background:var(--bg);display:grid;grid-template-columns:1fr 380px;grid-template-rows:auto 1fr;height:100vh}
 header{grid-column:1/3;padding:10px 16px;border-bottom:1px solid var(--line);display:flex;gap:14px;align-items:center;flex-wrap:wrap}
-header h1{font-size:15px;margin:0 8px 0 0}header label{color:var(--muted);font-size:13px;display:flex;gap:5px;align-items:center}
+header h1{font-size:15px;margin:0 8px 0 0}header select{padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:#fff;max-width:260px}header label{color:var(--muted);font-size:13px;display:flex;gap:5px;align-items:center}
 input[type=search]{padding:5px 8px;border:1px solid var(--line);border-radius:6px;width:200px;background:#fff}
 #graph{position:relative;overflow:hidden;min-height:0}aside{min-height:0}svg{width:100%;height:100%}
 aside{border-left:1px solid var(--line);padding:14px 16px;overflow:auto;background:#fff}
@@ -182,6 +182,8 @@ a{color:var(--accent)}ul{padding-left:18px;margin:4px 0}
 <label><input type="checkbox" id="showAgent" checked> agent definitions</label>
 <label><input type="checkbox" id="showRelated"> “related” links</label>
 <label><input type="checkbox" id="showSources" checked> sources</label>
+<select id="bySource" title="Show the concepts one reference defines"><option value="">all references</option></select>
+<select id="byAuthor" title="Show the concepts an author's references define"><option value="">all authors</option></select>
 <span class="legend"><span><i class="sw" style="background:var(--accent)"></i>concept</span><span><i class="sw" style="background:var(--agent)"></i>agent-only</span><span><i class="sw" style="background:var(--src)"></i>source</span><span>→ narrower than (verifier; grey: by label) · ═ same · ┄ defined in</span></span>
 <span class="muted" id="count"></span></header>
 <div id="graph"><svg id="svg"></svg></div>
@@ -196,6 +198,14 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const NS='http://www.w3.org/2000/svg',svg=document.getElementById('svg');
 const mk=(t,a)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);return e};
 let view={x:0,y:0,k:1},root,nodes=[],links=[],raf=null;
+const short=s=>{const a=s.authors||[];return a.length?a[0]+(a.length>2?' et al.':a.length===2?' & '+a[1]:'')+' '+(s.year||'n.d.'):s.key};
+D.sources.sort((a,b)=>short(a).localeCompare(short(b)));
+D.sources.forEach(s=>bySource.add(new Option(short(s)+' — '+String(s.title).slice(0,60),s.key)));
+[...new Set(D.sources.flatMap(s=>s.authors||[]))].filter(Boolean).sort((a,b)=>a.localeCompare(b)).forEach(a=>byAuthor.add(new Option(a,a)));
+if(byAuthor.options.length<2)byAuthor.style.display='none';
+// The references in view: one reference, or every reference by one author; null means all of them.
+function chosen(){if(bySource.value)return new Set([bySource.value]);
+  if(byAuthor.value)return new Set(D.sources.filter(s=>(s.authors||[]).includes(byAuthor.value)).map(s=>s.key));return null}
 function cite(s){return s.bib?s.bib:esc((s.authors||[]).join(', '))+' ('+esc(s.year||'n.d.')+'). '+esc(s.title)+'.'}
 const hasFull=c=>c.definitions.some(d=>d.strength==='defines');
 const agentOnly=c=>c.definitions.every(d=>d.origin!=='local');
@@ -228,12 +238,13 @@ function draw(){lineEls.forEach(([el,e])=>{const a=e.s,b=e.t;el.setAttribute('x1
   nodeEls.forEach(([el,d])=>el.setAttribute('transform',`translate(${d.x},${d.y})`))}
 function render(){
   const onlyDef=onlyDefines.checked,agent=showAgent.checked,rel=showRelated.checked,srcs=showSources.checked,q=document.getElementById('q').value.trim().toLowerCase();
-  const cs=D.concepts.filter(c=>(agent||!agentOnly(c))&&(!onlyDef||hasFull(c))),ids=new Set(cs.map(c=>c.id));
+  const only=chosen(),inView=c=>!only||c.definitions.some(d=>only.has(d.source)&&(agent||d.origin==='local'));
+  const cs=D.concepts.filter(c=>(agent||!agentOnly(c))&&(!onlyDef||hasFull(c))&&inView(c)),ids=new Set(cs.map(c=>c.id));
   let es=D.edges.filter(e=>ids.has(e.source)&&(e.kind==='defined_in'?srcs&&(agent||e.origin==='local'):ids.has(e.target))&&(rel||e.kind!=='related'));
   const used=new Set(es.filter(e=>e.kind==='defined_in').map(e=>e.target));
-  nodes=cs.map(c=>Object.assign(c,{type:'concept'})).concat(srcs?D.sources.filter(s=>used.has('s:'+s.key)).map(s=>Object.assign(s,{id:'s:'+s.key,type:'source',label:s.key})):[]);
+  nodes=cs.map(c=>Object.assign(c,{type:'concept'})).concat(srcs?D.sources.filter(s=>used.has('s:'+s.key)).map(s=>Object.assign(s,{id:'s:'+s.key,type:'source',label:short(s)})):[]);
   const byId=new Map(nodes.map(d=>[d.id,d]));links=es.filter(e=>byId.has(e.target));
-  document.getElementById('count').textContent=cs.length+' concepts · '+(nodes.length-cs.length)+' sources · '+links.filter(e=>e.kind!=='defined_in').length+' concept links';
+  document.getElementById('count').textContent=(only?only.size+' reference(s) chosen · ':'')+cs.length+' concepts · '+(nodes.length-cs.length)+' sources · '+links.filter(e=>e.kind!=='defined_in').length+' concept links';
   svg.innerHTML='';const defs=mk('defs',{});const m=mk('marker',{id:'arr',viewBox:'0 -4 8 8',refX:14,markerWidth:6,markerHeight:6,orient:'auto'});m.appendChild(mk('path',{d:'M0,-4L8,0L0,4',fill:'#555'}));defs.appendChild(m);svg.appendChild(defs);
   root=mk('g',{});svg.appendChild(root);applyView();
   const lg=mk('g',{}),ng=mk('g',{});root.appendChild(lg);root.appendChild(ng);
@@ -259,7 +270,7 @@ function show(d){
   const p=document.getElementById('panel');
   if(d.type==='source'){
     const defs=D.edges.filter(e=>e.kind==='defined_in'&&e.target===d.id).map(e=>conceptById[e.source]).filter(Boolean);
-    p.innerHTML=`<h2>${esc(d.key)}</h2><div class="cite">${cite(d)}</div><p><a href="zotero://select/library/items/${esc(d.key)}">Open in Zotero</a></p><p class="muted">${new Set(defs.map(c=>c.label)).size} concepts defined here</p><ul>${[...new Set(defs.map(c=>c.label))].sort().map(l=>`<li>${esc(l)}</li>`).join('')}</ul>`;return}
+    p.innerHTML=`<h2>${esc(d.key)}</h2><div class="cite">${cite(d)}</div><p><a href="#" onclick="bySource.value='${esc(d.key)}';byAuthor.value='';render();return false">Show only this reference</a> · <a href="zotero://select/library/items/${esc(d.key)}">Open in Zotero</a></p><p class="muted">${new Set(defs.map(c=>c.label)).size} concepts defined here</p><ul>${[...new Set(defs.map(c=>c.label))].sort().map(l=>`<li>${esc(l)}</li>`).join('')}</ul>`;return}
   const rel=D.edges.filter(e=>e.kind!=='defined_in'&&(e.source===d.id||e.target===d.id)).map(e=>{const o=e.source===d.id?e.target:e.source,c=conceptById[o];
     const dir=(e.kind==='broader'||e.kind==='broader_label')?(e.source===d.id?'narrower than':'broader than')+(e.kind==='broader_label'?' (by label)':''):e.kind==='same'?'possibly the same as':'related to';
     return c?`<li>${dir} <b>${esc(c.label)}</b></li>`:''}).join('');
@@ -269,6 +280,8 @@ function show(d){
     `<p class="muted">Quotes are verbatim and aligned by code with the source text. “Partial” definitions describe rather than define.</p>`;
 }
 ['onlyDefines','showAgent','showRelated','showSources'].forEach(i=>document.getElementById(i).addEventListener('change',render));
+bySource.addEventListener('change',()=>{if(bySource.value)byAuthor.value='';render()});
+byAuthor.addEventListener('change',()=>{if(byAuthor.value)bySource.value='';render()});
 document.getElementById('q').addEventListener('input',render);
 render();
 </script></body></html>
