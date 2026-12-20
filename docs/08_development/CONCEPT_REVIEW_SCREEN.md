@@ -1,0 +1,37 @@
+# Concept review screen (D-068)
+
+A local page for deciding on R3 concept candidates. Every decision is a `decisions` row bound to the exact revision you saw (D-042). The candidate rows are never changed.
+
+## Start it
+
+```powershell
+.\.venv\Scripts\python.exe -m corpus.concept_review_server --db data\retrieval\interference.sqlite
+```
+
+Open <http://127.0.0.1:8770/>. The server accepts only that address. Before the first write each day, it copies the store to `interference.pre-review-YYYYMMDD.sqlite` beside it (skip with `--no-backup`). Use `--reviewer NAME` to change the default reviewer name, and `--no-zotero` to skip the Zotero lookups. Stop it with Ctrl+C.
+
+## What it shows
+
+- **Concepts** (`/`): open concepts first, ordered by how many sources define them, then by how many full ("defines") definitions they have. You can filter by label and switch between open, decided and all.
+- **A concept**: each quote, with its strength, who found it (local pipeline, agent, search), the source, the printed page where the quote starts, and a link that opens the PDF in Zotero at that page.
+  - When the local pipeline and the agent found the same quote, it appears once.
+  - If the link says "current Zotero copy, same page count", the Zotero PDF was relabelled after ingest (D-066). The pages are the same, but check the page if in doubt.
+- **Merges** (`/merges`): the 177 "same" verdicts and alias proposals, side by side, with their quotes.
+
+## Deciding
+
+| Target | Choices | Rules |
+|---|---|---|
+| Quote | accept, reject, or leave | Check it against the page first |
+| Concept | accept, reject, defer, or "quotes only" | Accepting needs at least one accepted quote. Rejecting needs a reason; "Other" also needs a rationale |
+| Merge | merge (keeping one concept), different concepts, defer | The concept with more quotes, then the longer label, is preselected |
+
+Saving a concept or merge decision opens the next open item. Keys: <kbd>Alt+A</kbd> accept or merge, <kbd>Alt+R</kbd> reject, <kbd>Alt+D</kbd> defer, <kbd>Alt+S</kbd> save, <kbd>Alt+N</kbd> next open concept, <kbd>Alt+F</kbd> filter. Firefox uses <kbd>Alt+Shift</kbd>.
+
+A decision counts only for the revision it was made on. If a later run changes a concept, its quotes or a merge pair, the item is open again. The old decision stays in the table.
+
+## Not done yet
+
+- Accepted merges are recorded, not applied: the two concepts remain separate rows.
+- The concept graph page still shows every concept as `candidate`.
+- No audit sampling or reviewer-agreement measure (proposal A2, item 6).

@@ -68,6 +68,7 @@
 | D-065 | Confirmed | R3 concept candidates (phase 3 of the extraction redesign, first part) |
 | D-066 | Confirmed | Every PDF that goes into Zotero or the source store carries reviewed printed page labels: `plan-folios` accepts only margin-confirmed folios and flags the rest for review; `paper_import` and `attach_pdf` upload a labelled copy and `ingest` refuses an unreviewed source, unless `--without-folios` is given |
 | D-067 | Confirmed | Bounded agent pilot for R3 concepts (D-028 option b): Claude Code agents list and define concepts in three named retrieval-store sources, extended on 2026-12-19 to ten more; code checks every quote; the method changes only by a later decision |
+| D-068 | Confirmed | Concept review screen: a separate loopback server over the retrieval store (amends D-030's placement) that writes D-042 decisions on exact revisions; candidate rows are never changed |
 
 For future decisions record ID, status, date, approver, context, alternatives, evidence, consequence, affected requirements and superseded decision. Do not rewrite history.
 
@@ -115,6 +116,26 @@ For future decisions record ID, status, date, approver, context, alternatives, e
 - Consequence: Commit and publish only reviewed nonprivate files. Keep local setup notes, credentials, databases and private source/learner material ignored. A public repository does not resolve the open source license decision.
 - Affected requirements: REQ-10/11/18 and governance of all public project files.
 - Superseded decision: None.
+
+## D-068 — concept review screen (amends D-030's placement)
+
+- Status/date/approver: Confirmed, 2026-12-20, owner. The owner asked to "build the concept review screen". Asked where it should live, given that D-030 places review screens in the existing loopback app, the owner chose "Own small server (Recommended)".
+- Context: 1,168 R3 concepts with a definition and 177 merge proposals ("same" verdicts and alias proposals) are `candidate`, and no `decisions` rows exist (D-042). The pilot app's server (`paideia_pilot/server.py`) serves the learner app from the pilot store. Proposal L4 says its POST checks need tightening before it gets write routes. The concepts live in the retrieval store.
+- Alternatives considered: Follow D-030 and harden the pilot server first; or build a small separate loopback server on the `anki_evidence/queue.py` model (chosen).
+- Consequence:
+  - `corpus/concept_review_server.py` serves review pages on 127.0.0.1 only, with no scripts. It requires an exact Host, an exact Origin on every POST and a per-process CSRF token, and sets a strict CSP, a body limit and quiet logs.
+  - `corpus/concept_review.py` is the only writer of concept decisions:
+    - `concept`: accept, reject with a reason code, or defer;
+    - `concept_definition`: accept or reject;
+    - `concept_merge`: merge, naming the concept to keep, or reject or defer.
+  - Each decision is bound to the exact revision shown, and a stale revision is refused. Accepting a concept needs an accepted definition.
+  - `decisions` gains a nullable `detail_json` column for the reason code, the kept concept and the seconds taken.
+  - The candidate rows are never changed. Review state is derived from the latest decision on the current revision.
+  - The server backs up the store once a day before writing.
+  - "Open in Zotero" links use read-only local API calls. Where the store's PDF bytes differ from the current Zotero copy, which was relabelled under D-066, the link uses the item's only PDF attachment with the same page count, and the page says so.
+- Not decided here: applying accepted merges to the candidate rows, showing review state in the concept graph, audit sampling (proposal A2 item 6), and R4 relations (D-029).
+- Affected requirements: REQ-09, REQ-13, REQ-14.
+- Superseded decision: None. It amends D-030 for concept review only; claim review stays under D-030.
 
 ## D-067 — bounded agent pilot for R3 concepts
 
