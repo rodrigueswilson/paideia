@@ -151,6 +151,50 @@ class ConceptReviewTest(unittest.TestCase):
         self.assertEqual(R.merge_queue(self.db)[0]["status"], "candidate")
 
 
+    def count(self):
+        return self.db.execute("SELECT COUNT(*) FROM decisions").fetchone()[0]
+
+    def test_a_repeated_decision_is_not_recorded_again(self):
+        R.review_concept(self.db, concept_id="c1", revision="rev1", decision="accept", definitions=self.members("c1"),
+                         reviewer="owner", shown_at=R.now())
+        self.assertEqual(self.count(), 3)
+        # saving the same page again, or a double click, adds nothing
+        self.assertEqual(R.review_concept(self.db, concept_id="c1", revision="rev1", decision="accept",
+                                          definitions=self.members("c1"), reviewer="owner", shown_at=R.now()), [])
+        self.assertEqual(R.review_concept(self.db, concept_id="c1", revision="rev1", decision=None,
+                                          definitions=self.members("c1"), reviewer="owner"), [])
+        self.assertEqual(self.count(), 3)
+        # a different rationale or a different decision is recorded
+        R.review_concept(self.db, concept_id="c1", revision="rev1", decision="accept", definitions={},
+                         reviewer="owner", rationale="checked p. 12")
+        R.review_concept(self.db, concept_id="c1", revision="rev1", decision="defer", definitions={}, reviewer="owner")
+        self.assertEqual(self.count(), 5)
+        self.assertEqual(R.concept_detail(self.db, "c1")["status"], "deferred")
+        # a different reject reason is a new decision
+        R.review_concept(self.db, concept_id="c2", revision="rev2", decision="reject", definitions={}, reviewer="o",
+                         reason="too_generic")
+        R.review_concept(self.db, concept_id="c2", revision="rev2", decision="reject", definitions={}, reviewer="o",
+                         reason="too_generic")
+        R.review_concept(self.db, concept_id="c2", revision="rev2", decision="reject", definitions={}, reviewer="o",
+                         reason="not_a_concept")
+        self.assertEqual(self.count(), 7)
+
+    def test_a_repeat_on_a_changed_concept_is_still_refused_as_stale(self):
+        R.review_concept(self.db, concept_id="c2", revision="rev2", decision="defer", definitions={}, reviewer="owner")
+        self.db.execute("UPDATE concepts SET revision='rev2b' WHERE concept_id='c2'")
+        with self.assertRaisesRegex(ValueError, "changed after it was shown"):
+            R.review_concept(self.db, concept_id="c2", revision="rev2", decision="defer", definitions={},
+                             reviewer="owner")
+
+    def test_a_repeated_merge_decision_is_not_recorded_again(self):
+        merge = R.merge_queue(self.db)[0]
+        args = dict(merge_id=merge["merge_id"], revision=merge["revision"], decision="merge", reviewer="owner")
+        self.assertTrue(R.review_merge(self.db, keep="c1", **args))
+        self.assertEqual(R.review_merge(self.db, keep="c1", **args), "")
+        self.assertTrue(R.review_merge(self.db, keep="c2", **args))  # keeping the other concept is a new decision
+        self.assertEqual(self.count(), 2)
+
+
 class ReviewServerTest(unittest.TestCase):
     def setUp(self):
         self.tmp = TemporaryDirectory()
@@ -223,6 +267,40 @@ class ReviewServerTest(unittest.TestCase):
             rows = db.execute("SELECT target_kind, target_id, decision FROM decisions ORDER BY target_kind, target_id")
             self.assertEqual(rows.fetchall(), [("concept", "c1", "accept"), ("concept_definition", "d1", "accept"),
                                                ("concept_definition", "d2", "accept")])
+
+
+    def test_quotes_only_save_says_the_concept_is_still_open(self):
+        fields, page = self.form("/concept/c1")
+        self.assertIn("the concept stays open", page)
+        origin = {"Content-Type": "application/x-www-form-urlencoded", "Origin": f"http://{self.host}"}
+        body = urlencode({**fields, "def0": "accept", "decision": "", "reviewer": "owner"})
+        for _ in range(2):  # the second save repeats the first and is accepted without a new row
+            response, _ = self.request("POST", "/concept/c1", body, origin)
+            self.assertEqual(response.status, 303)
+            self.assertEqual(response.getheader("Location"), "/concept/c1?saved=here")
+        response, page = self.request("GET", "/concept/c1?saved=here")
+        self.assertIn("The concept is still open", page)
+        with closing(sqlite3.connect(self.path)) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM decisions").fetchone()[0], 2)  # d1 and d2 once each
+
+    def test_a_closed_connection_is_ignored_quietly(self):
+        handler = self.server.RequestHandlerClass
+        original = handler._get
+
+        def aborted(self):
+            raise ConnectionAbortedError(10053, "aborted by the browser")
+
+        handler._get = aborted
+        try:
+            conn = HTTPConnection("127.0.0.1", self.port, timeout=10)
+            conn.request("GET", "/", headers={"Host": self.host})
+            with self.assertRaises(Exception):  # no error page is attempted on the closed connection
+                conn.getresponse()
+            conn.close()
+        finally:
+            handler._get = original
+        response, _ = self.request("GET", "/")
+        self.assertEqual(response.status, 200)
 
 
 if __name__ == "__main__":

@@ -64,6 +64,31 @@ def latest(db, kind: str) -> dict[str, dict]:
     return out
 
 
+def _latest_one(db, kind: str, target_id: str) -> dict | None:
+    row = db.execute("""SELECT revision, decision, rationale, detail_json FROM decisions
+                        WHERE target_kind=? AND target_id=? ORDER BY decided_at DESC, rowid DESC LIMIT 1""",
+                     (kind, target_id)).fetchone()
+    return dict(zip(("revision", "decision", "rationale", "detail_json"), row)) if row else None
+
+
+def repeats(db, kind: str, target_id: str, revision: str, decision: str, rationale: str = "",
+            detail: dict | None = None) -> bool:
+    """True when the latest decision on this target already says the same thing on the same revision.
+
+    Saving a page twice, or a double click, would otherwise add identical rows. A different rationale, reject reason
+    or kept concept is a new decision and is recorded.
+    """
+    if current_revision(db, kind, target_id) != revision:
+        return False  # let decide() refuse the stale revision
+    last = _latest_one(db, kind, target_id)
+    if last is None or last["revision"] != revision or last["decision"] != decision:
+        return False
+    if (last["rationale"] or "") != rationale.strip():
+        return False
+    meaning = lambda d: {k: v for k, v in (d or {}).items() if k != "elapsed_s"}
+    return meaning(json.loads(last["detail_json"]) if last["detail_json"] else None) == meaning(detail)
+
+
 def state(decision: dict | None, revision: str) -> str:
     if decision is None:
         return "candidate"
@@ -231,7 +256,8 @@ def review_concept(db, *, concept_id: str, revision: str, decision: str | None, 
     """Record definition decisions ``{definition_id: (decision, revision)}`` and the concept decision, all or none.
 
     ``decision`` may be None to record only definition decisions. Accepting the concept needs at least one of its
-    definitions accepted on its current revision, in this call or earlier.
+    definitions accepted on its current revision, in this call or earlier. A decision that repeats the latest one on
+    the same revision is not recorded again, so the returned ids can be fewer than the choices, or none.
     """
     at = now()
     ids = []
@@ -241,10 +267,12 @@ def review_concept(db, *, concept_id: str, revision: str, decision: str | None, 
                                (definition_id,)).fetchone()
             if owner is None or owner[0] != concept_id:
                 raise ValueError("A definition does not belong to this concept")
+            if repeats(db, "concept_definition", definition_id, def_revision, choice):
+                continue
             ids.append(decide(db, kind="concept_definition", target_id=definition_id, revision=def_revision,
                               decision=choice, reviewer=reviewer, at=at))
         if decision is None:
-            if not ids:
+            if not definitions:
                 raise ValueError("Choose a decision for the concept or for at least one definition")
             return ids
         detail = {"elapsed_s": _elapsed(shown_at, at)}
@@ -258,14 +286,18 @@ def review_concept(db, *, concept_id: str, revision: str, decision: str | None, 
             if reason == "other" and not rationale.strip():
                 raise ValueError("Say why in the rationale")
             detail["reason"] = reason
-        ids.append(decide(db, kind="concept", target_id=concept_id, revision=revision, decision=decision,
-                          reviewer=reviewer, rationale=rationale, detail=detail, at=at))
+        if not repeats(db, "concept", concept_id, revision, decision, rationale, detail):
+            ids.append(decide(db, kind="concept", target_id=concept_id, revision=revision, decision=decision,
+                              reviewer=reviewer, rationale=rationale, detail=detail, at=at))
     return ids
 
 
 def review_merge(db, *, merge_id: str, revision: str, decision: str, reviewer: str, keep: str = "",
                  rationale: str = "", shown_at: str | None = None) -> str:
-    """Record a merge decision; ``merge`` must name the concept to keep. Nothing is merged in the candidate rows."""
+    """Record a merge decision; ``merge`` must name the concept to keep. Nothing is merged in the candidate rows.
+
+    Returns the new decision id, or "" when the decision repeats the latest one on the same revision.
+    """
     at = now()
     pair = db.execute("SELECT concept_a, concept_b FROM concept_merges WHERE merge_id=?", (merge_id,)).fetchone()
     if pair is None:
@@ -276,6 +308,8 @@ def review_merge(db, *, merge_id: str, revision: str, decision: str, reviewer: s
             raise ValueError("Choose which concept to keep")
         detail["keep"] = keep
     with db:
+        if repeats(db, "concept_merge", merge_id, revision, decision, rationale, detail):
+            return ""
         return decide(db, kind="concept_merge", target_id=merge_id, revision=revision, decision=decision,
                       reviewer=reviewer, rationale=rationale, detail=detail, at=at)
 
