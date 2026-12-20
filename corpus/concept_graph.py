@@ -4,7 +4,8 @@ Nodes are concepts with a kept definition and the sources that define them. Edge
 source, with the printed page), and the verifier's merge labels: "same" and "broader/narrower" (and, hidden by
 default, "related"). Every concept shows its verbatim defining quote and its review status, which is always
 ``candidate`` here: the page decides nothing (D-042). Citations come from the local Zotero API when it is
-running (read-only GET), otherwise from the store's title and year.
+running (read-only GET), otherwise from the store's title and year. With ``--zotero``, each quote also links into
+Zotero: at its Paideia highlight when ``corpus.quote_highlights`` has made one (D-069), otherwise at its page.
 
 The page holds verbatim source quotes, so write it under the Git-ignored ``data/`` folder and do not publish it.
 
@@ -29,7 +30,7 @@ from urllib.request import urlopen
 
 from .concept_agent import queue as agent_queue
 from .concept_verify import queue
-from .quote_pages import page_label
+from .quote_pages import page_label, quote_pages
 from .concepts import norm_key
 
 ZOTERO = "http://127.0.0.1:23119/api/users/0/items/{key}?include=bib,data&style=apa"
@@ -64,6 +65,36 @@ def citations(db, keys, *, zotero: bool) -> dict[str, dict]:
                 pass
         out[key] = entry
     return out
+
+
+def _span(row) -> dict:
+    """Where a quote sits, kept beside its definition until the Zotero link is made, then dropped."""
+    return {"_span": (row["unit_id"], row["char_start"], row["char_end"])}
+
+
+class ZoteroLinks:
+    """``zotero://open-pdf`` links for the quotes: at the quote's Paideia highlight when Zotero holds one (D-069),
+    otherwise at its page. Read-only local API calls, as for the review screen."""
+
+    def __init__(self, db):
+        from .concept_review_server import Attachments
+        from .quote_highlights import Readback
+
+        self.db, self.attachments, self.highlights = db, Attachments(True), Readback(True, ttl=3600)
+
+    def link(self, source: str, unit_id: str, start: int, end: int, quote: str) -> tuple[str | None, str | None]:
+        from .quote_highlights import open_link
+
+        doc = self.db.execute("""SELECT e.document_id, d.page_count FROM units u JOIN extractions e USING(extraction_id)
+                                 LEFT JOIN documents d ON d.document_id=e.document_id WHERE u.unit_id=?""",
+                              (unit_id,)).fetchone()
+        found = quote_pages(self.db, unit_id, start, end)
+        pdf_page = found[1][0] if found and found[1] else None
+        attachment = self.attachments.key(source, doc[0], doc[1]) if doc else None
+        if not attachment or not pdf_page:
+            return None, None
+        marked = self.highlights.find(attachment[0], pdf_page - 1, quote)
+        return open_link(attachment[0], pdf_page, marked), "quote" if marked else "page"
 
 
 def label_hierarchy(nodes) -> list[dict]:
@@ -115,7 +146,7 @@ def build_graph(db, extra=(), *, zotero=False) -> dict:
                 "sources": feats.get("sources"), "definitions": []}
         source = _source_key(db, r["unit_id"])
         node["definitions"].append({"source": source, "page": _page(db, r["unit_id"], r["char_start"]),
-                                    "quote": r["quote"], "strength": r["strength"], "origin": "local"})
+                                    "quote": r["quote"], "strength": r["strength"], "origin": "local", **_span(r)})
         concepts[node["id"]] = node
         by_key.setdefault(norm_key(r["pref_label"]), node["id"])
     for r in agent_queue(db):  # D-067 agent definitions imported into the store
@@ -128,12 +159,13 @@ def build_graph(db, extra=(), *, zotero=False) -> dict:
             by_key.setdefault(norm_key(r["pref_label"]), cid)
         concepts[cid]["definitions"].append({"source": _source_key(db, r["unit_id"]),
                                              "page": _page(db, r["unit_id"], r["char_start"]), "quote": r["quote"],
-                                             "strength": r["strength"], "origin": "agent"})
+                                             "strength": r["strength"], "origin": "agent", **_span(r)})
     for node in concepts.values():
         node["sources"] = len({d["source"] for d in node["definitions"] if d["source"]}) or node["sources"]
     for e in extra:
         definition = {"source": e["source"], "page": _page(db, e["unit_id"], e["char_start"]), "quote": e["quote"],
-                      "strength": e["strength"], "origin": e.get("origin", "extra"), "grade": e.get("grade")}
+                      "strength": e["strength"], "origin": e.get("origin", "extra"), "grade": e.get("grade"),
+                      **_span(e)}
         cid = by_key.get(norm_key(e["label"]))
         if cid is None:
             cid = "x:" + norm_key(e["label"])
@@ -142,8 +174,13 @@ def build_graph(db, extra=(), *, zotero=False) -> dict:
                                  "definitions": []}
                 by_key[norm_key(e["label"])] = cid
         concepts[cid]["definitions"].append(definition)
+    links = ZoteroLinks(db) if zotero else None
     for node in concepts.values():
         node["definitions"] = merge_same_quotes(node["definitions"])
+        for d in node["definitions"]:
+            span = d.pop("_span", None)
+            if links and span and d["source"]:
+                d["zotero"], d["zotero_at"] = links.link(d["source"], *span, d["quote"])
     edges = []
     for node in concepts.values():
         for d in node["definitions"]:
@@ -289,7 +326,7 @@ function show(d){
     const dir=(e.kind==='broader'||e.kind==='broader_label')?(e.source===d.id?'narrower than':'broader than')+(e.kind==='broader_label'?' (by label)':''):e.kind==='same'?'possibly the same as':'related to';
     return c?`<li>${dir} <b>${esc(c.label)}</b></li>`:''}).join('');
   p.innerHTML=`<h2>${esc(d.label)}</h2><span class="tag">status: candidate</span>${d.sources?`<span class="tag">in ${d.sources} source(s)</span>`:''}`+
-    d.definitions.map(x=>{const s=srcById['s:'+x.source]||{key:x.source,title:x.source};return `<blockquote>${esc(x.quote)}</blockquote><span class="tag">${esc(x.strength)}</span>${(x.found_by||[x.origin]).map(o=>`<span class="tag">${o==='local'?'local pipeline':'agent'}</span>`).join('')}${x.grade?`<span class="tag">judge: ${esc(x.grade)}</span>`:''}<div class="cite">${cite(s)} ${x.page?'p. '+esc(x.page):''} · <a href="zotero://select/library/items/${esc(x.source)}">Zotero</a></div>`}).join('')+
+    d.definitions.map(x=>{const s=srcById['s:'+x.source]||{key:x.source,title:x.source};return `<blockquote>${esc(x.quote)}</blockquote><span class="tag">${esc(x.strength)}</span>${(x.found_by||[x.origin]).map(o=>`<span class="tag">${o==='local'?'local pipeline':'agent'}</span>`).join('')}${x.grade?`<span class="tag">judge: ${esc(x.grade)}</span>`:''}<div class="cite">${cite(s)} ${x.page?'p. '+esc(x.page):''} · <a href="${esc(x.zotero||'zotero://select/library/items/'+x.source)}">${x.zotero_at==='quote'?'Open at the quote in Zotero':x.zotero_at==='page'?'Open the page in Zotero':'Zotero'}</a></div>`}).join('')+
     (rel?`<p class="muted">Candidate links (unreviewed):</p><ul>${rel}</ul>`:'')+
     `<p class="muted">Quotes are verbatim and aligned by code with the source text. “Partial” definitions describe rather than define.</p>`;
 }
