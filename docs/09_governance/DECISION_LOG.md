@@ -67,7 +67,7 @@
 | D-064 | Confirmed | R5 read-only agent interface over the retrieval store |
 | D-065 | Confirmed | R3 concept candidates (phase 3 of the extraction redesign, first part) |
 | D-066 | Confirmed | Every PDF that goes into Zotero or the source store carries reviewed printed page labels: `plan-folios` accepts only margin-confirmed folios and flags the rest for review; `paper_import` and `attach_pdf` upload a labelled copy and `ingest` refuses an unreviewed source, unless `--without-folios` is given |
-| D-067 | Confirmed | Bounded agent pilot for R3 concepts (D-028 option b): Claude Code agents list and define concepts in three named retrieval-store sources; code checks every quote; the method changes only by a later decision |
+| D-067 | Confirmed | Bounded agent pilot for R3 concepts (D-028 option b): Claude Code agents list and define concepts in three named retrieval-store sources, extended on 2026-12-19 to ten more; code checks every quote; the method changes only by a later decision |
 
 For future decisions record ID, status, date, approver, context, alternatives, evidence, consequence, affected requirements and superseded decision. Do not rewrite history.
 
@@ -129,6 +129,11 @@ For future decisions record ID, status, date, approver, context, alternatives, e
   - The local pipeline's output for the same sources is the comparison. Both are judged blind by a model of another family or size, and the owner spot-checks a sample under D-034.
   - Results stay under Git-ignored `data/`. Nothing is accepted without a `decisions` row (D-042).
   - Using agents beyond these three sources, or replacing the local drafter, needs a later owner decision on the results.
+- Extension, 2026-12-19 (owner: "Run agents on the next 10 sources, track the costs."). This was given after the pilot results and the recommendation, and before the owner's D-034 spot-check of the pilot.
+  - Ten more sources get the same method: `PQRPZT2I`, `M2GF6ES7`, `9JNJ7LGP`, `5KMLPXH8`, `2I357WCC`, `7JVYLY2H`, `DGSJ6MU6`, `6HHVBY9D`, `LKID9QJF` and `D66NXERV`. They were chosen to cover concepts the external review found missing.
+  - The same brief, code check and Git-ignored outputs apply. A blind sample is judged.
+  - Agent and judge token use is logged per source.
+  - Replacing the local drafter, or going beyond these thirteen sources, still needs a later owner decision.
 - Affected requirements: REQ-04, REQ-12, REQ-13.
 - Superseded decision: None. D-017, D-028 and D-033 stay in force outside this pilot.
 

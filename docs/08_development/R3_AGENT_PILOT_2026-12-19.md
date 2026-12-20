@@ -45,6 +45,41 @@ Pooled recall can't count concepts both methods missed. The agents' own lists of
 4. **The v2/v3 additions to the local queue are weak (0.49),** no better than the queue's average. They mostly add specific phrases rather than the missing core concepts.
 5. **Cost:** about 270k agent tokens for about 160k characters of source text. Running all 44 sources this way would cost on the order of a few million tokens, plus judging.
 
+## Extension: ten more sources (2026-12-19)
+The owner said "Run agents on the next 10 sources, track the costs." (D-067 extension).
+
+The ten sources were `PQRPZT2I`, `M2GF6ES7`, `9JNJ7LGP`, `5KMLPXH8`, `2I357WCC`, `7JVYLY2H`, `DGSJ6MU6`, `6HHVBY9D`, `LKID9QJF` and `D66NXERV`. They were chosen to cover concepts the external review found missing. The method was the same as the pilot: one agent per source with the same brief, then the same code check.
+
+All 139 kept agent entries and all 75 local queue items from these sources were judged blind and mixed by seven Sonnet judges.
+
+**Code check.** The agents proposed 144 entries and 139 were kept. The 5 dropped all had the term missing from the quote: "phonological process", "voiced sound", "quantitative awareness", "qualitative awareness" and "tense-prominent language".
+
+**Precision** (95% bootstrap intervals):
+
+| | n | Real concept | With a defining span | Fully defined |
+|---|---|---|---|---|
+| Agents | 139 | 0.89 (0.84–0.94) | **0.84 (0.78–0.90)** | 0.45 (0.37–0.53) |
+| Agents, claimed `defines` | 51 | 0.92 | 0.92 | **0.88 (0.78–0.96)** |
+| Agents, claimed `partial` | 88 | 0.88 | 0.80 | 0.19 |
+| Local, same sources | 75 | 0.67 (0.56–0.77) | 0.63 (0.52–0.73) | 0.27 (0.17–0.37) |
+
+**Pooled recall.** The pool is the good concepts either method found: 140 across the ten sources. Agents found **117 (0.84)** and the local pipeline found 47 (0.34); 24 were found by both. Agents found more in every source. The gap is widest in `PQRPZT2I` (20 against 4), `6HHVBY9D` (19 against 5) and `D66NXERV` (19 against 6).
+
+**Agent non-concepts.** The agents' misses as concepts were mostly study-design terms, such as "experimental approach", "listener variable" and "familiarity variable".
+
+**What it confirms.** The pilot's result holds on sources the method wasn't tuned on. Precision with a span is 0.84 against 0.88 in the pilot, and an agent's `defines` is again right about 9 times in 10. Recall is again about 2.5 times the local pipeline's.
+
+**Cost.** Tokens are the per-agent totals Claude Code reports, cache included; the ledger is the Git-ignored `agent_costs.json`.
+
+| | Tokens |
+|---|---|
+| Extraction, 10 Opus agents (69k–106k each, 28–64 s) | 874k |
+| Blind judging, 7 Sonnet agents | 498k |
+| Total | 1.37M |
+
+That is about 87k tokens per source and about 6,300 extraction tokens per kept entry. For comparison, the pilot cost 266k for extraction and 488k for judging.
+
 ## Not done / next decisions (owner)
-- An owner spot-check of at least 20 agent-written entries against the pages (D-034) before this decides a method.
-- Whether to extend agent extraction beyond these three sources. That needs a further decision under D-067, and so does replacing the local drafter for R3.
+- An owner spot-check of at least 20 agent-written entries against the pages (D-034) before this decides a method. A 20-entry pilot sheet is ready.
+- Whether to extend agent extraction beyond these thirteen sources, or to replace the local drafter for R3. Both need a further decision under D-067.
+- The 211 kept agent entries from both runs are not imported into the store; they are files in Git-ignored data/. Importing them as `candidate` rows is a separate step.

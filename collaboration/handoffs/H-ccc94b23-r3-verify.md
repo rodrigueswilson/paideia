@@ -49,3 +49,10 @@
 - **Owner decision, 2026-12-19:** "We will leave the insufficient concepts as they are. If we need to define them later, we will look for new sources and definitions." The 1,063 domain concepts with no kept definition stay `candidate` with their verdicts, outside the review queue. Nothing is deleted. Coverage is not pursued in bulk: a definition is sought, from a new source if needed, only when a concept is needed. Do not schedule a 93-source rebuild to raise R3 coverage.
 - Decide how to treat `partial` definitions, as definitions or as "described in" evidence, before the review UI.
 - R4 relation candidates need their own approval (D-029).
+
+## D-067 extension: ten more sources (2026-12-19)
+- Agent extraction ran on ten more sources, and 139 of 144 entries passed the code check.
+- Results, blind-judged: agents 0.84 with a defining span (local 0.63); agent `defines` 0.88 fully defined; pooled recall 117 of 140 against the local pipeline's 47.
+- Cost: 874k extraction tokens plus 498k judging, 1.37M in total. The ledger is `data/retrieval/concepts/verify_20261219/agent_costs.json`.
+- Outputs are in `data/retrieval/concepts/verify_20261219/agent_batch2/`, Git-ignored. They are not imported into the store.
+- Next: the owner's D-034 spot-check (`agent_pilot/SPOT_CHECK_AGENT.md`), then an owner decision on going wider or importing.
