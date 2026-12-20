@@ -31,7 +31,7 @@ Open <http://127.0.0.1:8770/>. The server accepts only that address. Before the 
 | Concept | accept, reject, defer, or "quotes only" | Accepting needs at least one accepted quote. Rejecting needs a reason; "Other" also needs a rationale |
 | Merge | merge (keeping one concept), different concepts, defer | The concept with more quotes, then the longer label, is preselected |
 
-Saving a concept or merge decision opens the next open item. Keys: <kbd>Alt+A</kbd> accept or merge, <kbd>Alt+R</kbd> reject, <kbd>Alt+D</kbd> defer, <kbd>Alt+S</kbd> save, <kbd>Alt+N</kbd> next open concept, <kbd>Alt+F</kbd> filter. Firefox uses <kbd>Alt+Shift</kbd>.
+Saving a concept or merge decision opens the next open item. A "quotes only" save records the quote decisions and stays on the page with a note that the concept is still open. Until it gets a concept decision, it comes back as the next open concept. A save that repeats the latest decision on the same revision records nothing new. A different rationale, reject reason or kept concept counts as a new decision. Keys: <kbd>Alt+A</kbd> accept or merge, <kbd>Alt+R</kbd> reject, <kbd>Alt+D</kbd> defer, <kbd>Alt+S</kbd> save, <kbd>Alt+N</kbd> next open concept, <kbd>Alt+F</kbd> filter. Firefox uses <kbd>Alt+Shift</kbd>.
 
 A decision counts only for the revision it was made on. If a later run changes a concept, its quotes or a merge pair, the item is open again. The old decision stays in the table.
 

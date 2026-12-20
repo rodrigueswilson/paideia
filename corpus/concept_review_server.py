@@ -31,6 +31,8 @@ from . import concept_review as R
 
 ZOTERO = "http://127.0.0.1:23119/api/users/0/items/{key}"
 PAGE_SIZE = 50
+QUOTES_ONLY = ("Quotes saved. The concept is still open: choose accept, reject or defer under Concept decision, "
+               "then save. Until then it comes back as the next open concept.")
 STYLE = """
 body{font:1rem/1.45 system-ui,sans-serif;max-width:60rem;margin:1.5rem auto;padding:0 1rem;color:#1f2c28;background:#f7f7f3}
 a{color:#14583d}nav a{margin-right:1rem}table{border-collapse:collapse;width:100%}td,th{padding:.35rem .5rem;
@@ -237,11 +239,13 @@ count=len(c["definitions"]))}{"".join(blocks)}
 <label><input type="radio" name="decision" value="accept" accesskey="a"> <kbd>Alt+A</kbd> accept</label>
 <label><input type="radio" name="decision" value="reject" accesskey="r"> <kbd>Alt+R</kbd> reject</label>
 <label><input type="radio" name="decision" value="defer" accesskey="d"> <kbd>Alt+D</kbd> defer</label>
-<label><input type="radio" name="decision" value="" checked> quotes only</label>
+<label><input type="radio" name="decision" value="" checked> quotes only (the concept stays open)</label>
 <p><label>Reason for rejecting <select name="reason"><option value="">—</option>{reasons}</select></label></p>
 <p><label>Rationale (optional unless the reason is "Other")<textarea name="rationale"></textarea></label></p>
 <p><label>Reviewer <input type="text" name="reviewer" value="{esc(reviewer)}" required></label>
-<button accesskey="s"><kbd>Alt+S</kbd> Save and go to the next open concept</button></p></fieldset></form>
+<button accesskey="s"><kbd>Alt+S</kbd> Save</button></p>
+<p class="muted">With a concept decision, saving opens the next open concept. With "quotes only", this concept stays
+open and comes back as the next open concept.</p></fieldset></form>
 {"<h2>Merge proposals</h2><ul>" + merges + "</ul>" if merges else ""}""", status)
 
         def merge_list(self):
@@ -301,6 +305,8 @@ proposals. A merge decision is recorded only; the candidate rows are not changed
         def do_GET(self):
             try:
                 return self._get()
+            except ConnectionError:  # the browser closed the connection (reload, fast click); nothing to answer
+                return None
             except Exception as exc:  # show the failure instead of dropping the connection
                 return self.send_page("Error", f'<h1>Something went wrong</h1><p class="err">{esc(type(exc).__name__)}: {esc(exc)}</p>', 500)
 
@@ -317,7 +323,8 @@ proposals. A merge decision is recorded only; the candidate rows are not changed
             if path == "/next":
                 return self.redirect(self.next_open("concept"))
             if match := concept_route.fullmatch(path):
-                return self.concept_page(match.group(1), {"next": "Saved. This is the next open concept.", "here": "Saved."}.get(query.get("saved", [""])[0], ""))
+                return self.concept_page(match.group(1), {"next": "Saved. This is the next open concept.",
+                                                                 "here": QUOTES_ONLY}.get(query.get("saved", [""])[0], ""))
             if match := merge_route.fullmatch(path):
                 return self.merge_page(match.group(1))
             return self.send_error(404)
@@ -325,6 +332,8 @@ proposals. A merge decision is recorded only; the candidate rows are not changed
         def do_POST(self):
             try:
                 return self._post()
+            except ConnectionError:  # the browser closed the connection (reload, fast click); nothing to answer
+                return None
             except Exception as exc:
                 return self.send_page("Error", f'<h1>Something went wrong</h1><p class="err">{esc(type(exc).__name__)}: {esc(exc)}</p>', 500)
 
