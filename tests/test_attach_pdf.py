@@ -29,13 +29,13 @@ class AttachPdfTests(unittest.TestCase):
         self.pdf = make_pdf(tempfile.mkdtemp())
 
     def test_dry_run_writes_nothing_then_commit_attaches_and_is_idempotent(self):
-        self.assertEqual(attach("PARENT22", self.pdf, "Full text", zotero=self.client)["status"], "will_attach")
+        self.assertEqual(attach("PARENT22", self.pdf, "Full text", zotero=self.client, without_folios=True)["status"], "will_attach")
         self.assertEqual(self.client.writes, 0)
-        result = attach("PARENT22", self.pdf, "Full text", commit=True, zotero=self.client)
+        result = attach("PARENT22", self.pdf, "Full text", commit=True, zotero=self.client, without_folios=True)
         self.assertEqual(result["status"], "attached_verified")
         self.assertEqual(self.client.items[result["attachment_key"]]["data"]["parentItem"], "PARENT22")
         writes = self.client.writes
-        again = attach("PARENT22", self.pdf, "Full text", commit=True, zotero=self.client)
+        again = attach("PARENT22", self.pdf, "Full text", commit=True, zotero=self.client, without_folios=True)
         self.assertEqual((again["status"], again["attachment_key"]), ("already_attached", result["attachment_key"]))
         self.assertEqual(self.client.writes, writes)
 
@@ -43,7 +43,7 @@ class AttachPdfTests(unittest.TestCase):
         self.client.items["ATTACH22"] = {"key": "ATTACH22", "data": {"itemType": "attachment"}}
         for key, title in (("MISSING2", "x"), ("ATTACH22", "x"), ("PARENT22", " ")):
             with self.assertRaises(ValueError):
-                attach(key, self.pdf, title, commit=True, zotero=self.client)
+                attach(key, self.pdf, title, commit=True, zotero=self.client, without_folios=True)
         self.assertEqual(self.client.writes, 0)
 
     def test_encrypted_pdf_needs_owner_approval_and_is_uploaded_unchanged(self):

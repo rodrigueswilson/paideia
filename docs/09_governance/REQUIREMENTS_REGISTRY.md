@@ -103,3 +103,5 @@ D-058 (owner) adds a reusable cmi5 module with a local xAPI LRS to the loopback 
 ## Games and game posts, 2026-12-19
 
 D-060 (owner) adds a Games section and game posts to a feed page (REQ-06). Each game post is one cmi5 AU, one problem solved one way, assessed under D-059. Game posts are the owner's own material and carry no source claims, so the D-023/D-024 claim workflow does not apply to them. No status change: REQ-06's mixed feed is still open in PR #14, which can take the game posts from `GET /api/feed`.
+
+D-066 (owner) makes reviewed printed page labels a standard step of every PDF import (REQ-03/13). `plan-folios` accepts margin-confirmed folios automatically and flags the rest; `paper_import` and `attach_pdf` upload a labelled copy, and `source_ingest ingest` refuses a source without a reviewed plan unless `--without-folios` is given. Synthetic tests cover the rule and the three gates. Its 2026-12-19 addenda put the same gate on `corpus build` and `corpus import-ingest` and make ingest and `corpus build` create and auto-review missing plans themselves, with synthetic tests. No status change.

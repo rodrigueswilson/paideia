@@ -60,6 +60,7 @@
 | D-058 | Confirmed | Paideia's app gets a reusable cmi5 module: a local xAPI LRS and cmi5 launch on the loopback server, stored in SQLite under ignored `data/`. Fraction Quest is its first course: LP2's game is copied in and only its reporting layer changes |
 | D-059 | Confirmed | Assessing a guided multi-step problem: the game checks every answer. The record is unaided first-try success per question, with tries and hints seen. Stage and set results are counts of unaided first-try answers. Game points are kept beside them, not as the assessment. moveOn is Completed; no pass/fail or mastery claim. Records stay local until deleted |
 | D-060 | Confirmed | cmi5 games get a Games section, and each stage of a game (one problem solved one way) is a game post in a new feed page, played inside the post; game posts are a post type of their own, outside the D-023 claim workflow |
+| D-066 | Confirmed | Every PDF that goes into Zotero or the source store carries reviewed printed page labels: `plan-folios` accepts only margin-confirmed folios and flags the rest for review; `paper_import` and `attach_pdf` upload a labelled copy and `ingest` refuses an unreviewed source, unless `--without-folios` is given |
 
 For future decisions record ID, status, date, approver, context, alternatives, evidence, consequence, affected requirements and superseded decision. Do not rewrite history.
 
@@ -107,6 +108,47 @@ For future decisions record ID, status, date, approver, context, alternatives, e
 - Consequence: Commit and publish only reviewed nonprivate files. Keep local setup notes, credentials, databases and private source/learner material ignored. A public repository does not resolve the open source license decision.
 - Affected requirements: REQ-10/11/18 and governance of all public project files.
 - Superseded decision: None.
+
+## D-066 — printed page labels for every imported PDF
+
+- Status/date/approver: Confirmed, 2026-12-19, owner: "Maybe we should use the same pipeline, that cares care of
+  the pages, for all papers", then "Build it, then ingest".
+- Numbering: follows D-060 on main; D-061 to D-065 are taken by the open retrieval branches. Renumber under D-032
+  if main differs at merge.
+- Context: the owner asked on 2026-12-10 that page labels match printed pages in every PDF put in Zotero. Only
+  `book_chapters` enforced it. Handoff H-13f0bfc0 left "make the folio step a standard part of the PDF import
+  tools" open, so the 42 interference papers of 2026-12-13 went in with whatever labels their PDFs had.
+- Decision:
+  - `plan-folios` reviews automatically (`folio_plan.auto_review`, rule version 1). It accepts the arabic folio
+    offset most pages confirm in their margins, and lower-case Roman front matter, only when the confirming pages
+    cover at least half of their span. Pages inside a span without a margin number get their number by sequence.
+    Every other page is flagged `pending`, unless the PDF's own label is the expected number, or the page is front
+    matter the arabic count does not reach. A plan with a pending page cannot be used.
+  - `paper_import plan` writes the plan beside its manifest; `apply --commit` and `attach_pdf --folio-plan` upload a
+    copy whose PDF page labels are the reviewed folios (kept under the same file name, in a `labelled/` folder),
+    unless the PDF already carries them. `label-pdf-copy` writes the copy's own plan, so the copy can be ingested.
+  - `source_ingest ingest` refuses a source with no reviewed plan, directly or through its parent book.
+  - `--without-folios` skips the step explicitly, and the output says so.
+- Alternatives considered: keep labelling a manual first step (H-13f0bfc0); accept the PDF's embedded labels (wrong
+  for NUX9GPD4, whose labels read 1–19 for printed 113–131); label every page by a single offset with no review
+  (wrong for pages the text layer lost, as in a 1998 scan).
+- Evidence: synthetic tests (`tests/test_folio_auto_review.py`, ingest and import gates). On the twelve
+  interference sources, about 1,590 of 1,660 pages were settled by the rule; the other 70 were reviewed against the
+  page text, with each decision logged in the private folio plans.
+- Consequence: every new PDF needs a reviewed folio plan before Zotero or the store. The 42 papers imported on
+  2026-12-13 have not been relabelled; that is a separate task.
+- Affected requirements: REQ-03 (Zotero sources) and REQ-13 (source provenance); no status change.
+- Superseded decision: None.
+- Addendum, 2026-12-19 (owner: "Add the folio check to corpus build"): the corpus store has the same gate.
+  `corpus build` refuses a PDF without a reviewed folio plan (given with `--folio-plan`, now also without a
+  source manifest, or through the parent book), and `corpus import-ingest` refuses a source whose ingest-store
+  pages lack a reviewed folio. Both take `--without-folios`. The upgrade trial passes `--without-folios` for
+  sources with no plan, since its stores only compare Docling extractions.
+- Addendum, 2026-12-19 (owner: "The labeling should occur automatically before the ingestion"): `source_ingest
+  ingest` and `corpus build` make and auto-review a missing folio plan themselves, with the `plan-folios` rule,
+  and keep it in the private data directory. A plan that settles every page is used; pending pages stop the
+  commit or build, listed for review, and the hand-edited plan is reused on the next run. Labelling the Zotero
+  PDF itself stays with `paper_import` and `attach_pdf`, which already auto-review.
 
 ## D-060 — Games section and game posts in the feed
 
