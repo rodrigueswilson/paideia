@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Paideia · Local source trial</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main>
+    <header><span class="eyebrow">Paideia · one-source local trial</span><h1>Study from an authorized PDF</h1><p id="source-meta"></p><p class="notice">This trial stays on this computer. It uses Paideia-native self-ratings; Anki cards remain in Anki. Do not copy source text into shared project records.</p></header>
+    <nav aria-label="Page sections"><a href="#prepare">Prepare</a><a href="#feed">Feed</a><a href="#study">Study</a></nav>
+    <p id="status" role="status" aria-live="polite"></p>
+    <section id="prepare" aria-labelledby="prepare-title">
+      <h2 id="prepare-title">Prepare one question</h2>
+      <p>Read a page, copy an exact passage, write a question and its expected answer, then inspect and approve the draft. The passage must match the selected page exactly.</p>
+      <label for="page">PDF page</label><select id="page"></select>
+      <pre id="page-text" class="page-text"></pre>
+      <form id="question-form">
+        <label for="quote">Exact passage from this page</label><textarea id="quote" rows="4" maxlength="1200" required></textarea>
+        <label for="question">Your question</label><textarea id="question" rows="2" maxlength="500" required></textarea>
+        <label for="answer">Expected answer</label><textarea id="answer" rows="2" maxlength="1000" required></textarea>
+        <button type="submit">Save draft for review</button>
+      </form>
+      <div id="drafts"></div>
+    </section>
+    <section id="feed" aria-labelledby="feed-title">
+      <h2 id="feed-title">Feed</h2><p>Approved passages and questions from this single source, in page order.</p><div id="posts"></div>
+    </section>
+    <section id="study" aria-labelledby="study-title">
+      <h2 id="study-title">Focused session</h2><p>Recall your answer before revealing it. Your typed answer is never collected.</p>
+      <label for="minutes">Session length</label><select id="minutes"><option value="3">3 minutes</option><option value="5">5 minutes</option><option value="10">10 minutes</option></select>
+      <button id="start" type="button">Start session</button><span id="timer" aria-live="off"></span>
+      <div id="study-card" tabindex="-1" hidden></div>
+    </section>
+    <footer><span id="counts"></span><p>Trial data and backup are stored locally and are due for deletion on the date shown above.</p></footer>
+  </main>
+</body>
+</html>

@@ -80,6 +80,24 @@ D-047 (owner) adds eight learning relations, adapted from the owner's LP2 projec
 
 D-057 adds a bounded local pilot for exact source claim revisions, concept reconciliation, and separate source, graph, reader, and Anki readiness (REQ-04/05/06/09/11/13). It preserves the D-022 approval gate and the D-023/D-024 editorial gates. See `docs/08_development/SOURCE_CLAIM_WORKFLOW.md`.
 
+## Bounded real-data trial, 2026-11-28
+
+D-048 authorizes one isolated local PDF trial with minimal Paideia-native events. It provides implementation and verification evidence toward REQ-04/06/08 and a source-copy experiment toward REQ-03; it does not establish a Zotero connector, Anki integration, Android support or a first user-usable release. The source-specific consent, local-only processing, 30-day deletion default, backup/restore and no-external-processing boundary are the trial constraints for REQ-13. C/P/R classifications remain unchanged.
+
+D-049 authorizes a separate read-only feed projection of existing approved Frameworks posts, reviewed claims and current concepts. It provides presentation evidence toward REQ-06 and a bounded relation view toward REQ-09. The source service keeps authority and provenance for REQ-03/13; no new learner events or Anki reviews are collected under this feed. It does not close any confirmed requirement or change its status.
+
+The owner subsequently authorized Anki cards in that existing feed and embedded review through AnkiConnect. The exact `Culture and Immigration::Frameworks` deck was read live. D-051's reveal and rating path provides partial implementation evidence toward REQ-05/06/08/13 while retaining D-012's Anki grading authority. A synthetic rating in an isolated Anki profile was confirmed through Anki's review history. This does not close REQ-05 or establish full Anki card feature parity.
+
+D-052 supersedes the selected-deck limit for the feed: every card in every deck of the active Anki profile is reachable through paged AnkiConnect reads, regardless of due state. A live snapshot contained 152 unique cards across 12 decks and the browser displayed all 152 after scrolling. This extends partial REQ-05/06 evidence, while REQ-08 ratings remain restricted to choices Anki currently offers. D-012 scheduling authority and REQ-13 local-data boundary are unchanged; this does not establish full Anki feature parity or close a requirement.
+
+D-053 adds constrained rendering of common card structure and locally referenced media. This extends partial REQ-05/06 presentation evidence and gives REQ-13 a synthetic sanitization and media-access check. It does not establish arbitrary template or add-on parity, and no requirement status changes.
+
+D-054 adds paged Anki-authoritative search across the active profile, with exact deck and card-state controls. A live query found four matches outside the first feed page. This adds partial REQ-05/06 navigation evidence and retains the REQ-13 local, read-only boundary. The mixed Frameworks search still filters loaded feed items; no requirement closes.
+
+D-055 adds AnkiConnect-mediated suspend/resume, flags 0–7 and a constrained latest-action undo. This extends partial REQ-05/08 interaction evidence and retains D-012/REQ-18 Anki collection authority. Synthetic request tests and live read-only browser checks passed; a disposable-profile native transaction test remains pending because Anki reported `editorConflict` on profile switch. Bury and full reviewer parity remain open. No requirement closes.
+
+D-056 adds Study now from AnkiConnect's native current queue while leaving every deck and card accessible in Browse. A disposable-profile browser run verified queue advance after a native rating and restoration after Anki Undo. This adds partial REQ-05/06/08 evidence without changing D-012 or closing a requirement. The live profile was inspected read-only.
+
 ## cmi5 courses and the local LRS, 2026-12-19
 
 D-058 (owner) adds a reusable cmi5 module with a local xAPI LRS to the loopback app (REQ-06/08/10/14). Fraction Quest, copied from LP2 as internal reuse, is the first course. The module records real learner events for cmi5 courses only, on this computer. D-059 (owner) sets how guided multi-step problems are assessed (REQ-08/15/17). No requirement changes status.
