@@ -25,6 +25,17 @@ class ConceptGraphTest(unittest.TestCase):
         data = json.loads(page[start:page.index("</script>", start)].replace("<\\/", "</"))
         self.assertEqual(data["concepts"][0]["label"], "x</script><b>")
 
+    def test_same_quote_from_two_finders_is_one_definition(self):
+        quote = "An assumed similarity is a hypothesis that a form in the source language has a counterpart."
+        defs = [{"source": "S1", "page": "179", "quote": quote, "strength": "defines", "origin": "local"},
+                {"source": "S1", "page": "179", "quote": quote, "strength": "defines", "origin": "agent"},
+                {"source": "S1", "page": "179", "quote": quote[:60], "strength": "partial", "origin": "agent"},
+                {"source": "S2", "page": "4", "quote": quote, "strength": "partial", "origin": "agent"}]
+        merged = G.merge_same_quotes(defs)
+        self.assertEqual([(d["source"], d["origin"], d["found_by"]) for d in merged],
+                         [("S1", "local", ["local", "agent"]), ("S2", "agent", ["agent"])])
+        self.assertEqual(merged[0]["quote"], quote)
+
     def test_page_offers_reference_and_author_views(self):
         page = G.render_page({"concepts": [], "sources": [], "edges": []})
         for marker in ('id="bySource"', 'id="byAuthor"', "function chosen()", "Show only this reference"):

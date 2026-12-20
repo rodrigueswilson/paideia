@@ -29,28 +29,15 @@ from urllib.request import urlopen
 
 from .concept_agent import queue as agent_queue
 from .concept_verify import queue
+from .quote_pages import page_label
 from .concepts import norm_key
 
 ZOTERO = "http://127.0.0.1:23119/api/users/0/items/{key}?include=bib,data&style=apa"
 
 
-def _page(db, unit_id: str, char_start: int) -> str | None:
+def _page(db, unit_id: str, char_start: int, char_end: int | None = None) -> str | None:
     """Printed page label (reviewed folio first) of the page where the quote starts."""
-    row = db.execute("""SELECT u.locators_json, e.document_id FROM units u JOIN extractions e USING(extraction_id)
-                        WHERE u.unit_id=?""", (unit_id,)).fetchone()
-    if not row:
-        return None
-    locators = json.loads(row[0] or "[]")
-    page = None
-    for loc in locators:
-        span = loc.get("charspan") or [0, 0]
-        if page is None or span[0] <= char_start:
-            page = loc.get("page")
-    if page is None:
-        return None
-    label = db.execute("""SELECT COALESCE(reviewed_folio, printed_page_label) FROM pages
-                          WHERE document_id=? AND local_page=?""", (row[1], page)).fetchone()
-    return (label[0] if label and label[0] else f"pdf p. {page}")
+    return page_label(db, unit_id, char_start, char_end)
 
 
 def _source_key(db, unit_id: str) -> str | None:
@@ -94,6 +81,31 @@ def label_hierarchy(nodes) -> list[dict]:
     return out
 
 
+def merge_same_quotes(definitions: list[dict]) -> list[dict]:
+    """One definition per quote: the local pipeline and the agent often find the same span in the same source.
+
+    Two definitions from one source merge when their quotes are equal or one contains the other. The kept one is
+    the stronger (``defines`` over ``partial``), then the longer quote; ``found_by`` lists every finder, and
+    ``origin`` stays ``local`` when the local pipeline was one of them, so the page's agent filter still works.
+    """
+    rank = {"defines": 1}
+    kept: list[dict] = []
+    for d in definitions:
+        d = {**d, "found_by": list(d.get("found_by") or [d["origin"]])}
+        twin = next((k for k in kept if k["source"] == d["source"] and k["source"]
+                     and (k["quote"] in d["quote"] or d["quote"] in k["quote"])), None)
+        if twin is None:
+            kept.append(d)
+            continue
+        found_by = list(dict.fromkeys(twin["found_by"] + d["found_by"]))
+        if (rank.get(d["strength"], 0), len(d["quote"])) > (rank.get(twin["strength"], 0), len(twin["quote"])):
+            twin.clear()
+            twin.update(d)
+        twin["found_by"] = found_by
+        twin["origin"] = "local" if "local" in found_by else twin["origin"]
+    return kept
+
+
 def build_graph(db, extra=(), *, zotero=False) -> dict:
     db.row_factory = sqlite3.Row
     concepts, by_key = {}, {}
@@ -130,6 +142,8 @@ def build_graph(db, extra=(), *, zotero=False) -> dict:
                                  "definitions": []}
                 by_key[norm_key(e["label"])] = cid
         concepts[cid]["definitions"].append(definition)
+    for node in concepts.values():
+        node["definitions"] = merge_same_quotes(node["definitions"])
     edges = []
     for node in concepts.values():
         for d in node["definitions"]:
@@ -275,7 +289,7 @@ function show(d){
     const dir=(e.kind==='broader'||e.kind==='broader_label')?(e.source===d.id?'narrower than':'broader than')+(e.kind==='broader_label'?' (by label)':''):e.kind==='same'?'possibly the same as':'related to';
     return c?`<li>${dir} <b>${esc(c.label)}</b></li>`:''}).join('');
   p.innerHTML=`<h2>${esc(d.label)}</h2><span class="tag">status: candidate</span>${d.sources?`<span class="tag">in ${d.sources} source(s)</span>`:''}`+
-    d.definitions.map(x=>{const s=srcById['s:'+x.source]||{key:x.source,title:x.source};return `<blockquote>${esc(x.quote)}</blockquote><span class="tag">${esc(x.strength)}</span><span class="tag">${x.origin==='local'?'local pipeline':'agent'}</span>${x.grade?`<span class="tag">judge: ${esc(x.grade)}</span>`:''}<div class="cite">${cite(s)} ${x.page?'p. '+esc(x.page):''} · <a href="zotero://select/library/items/${esc(x.source)}">Zotero</a></div>`}).join('')+
+    d.definitions.map(x=>{const s=srcById['s:'+x.source]||{key:x.source,title:x.source};return `<blockquote>${esc(x.quote)}</blockquote><span class="tag">${esc(x.strength)}</span>${(x.found_by||[x.origin]).map(o=>`<span class="tag">${o==='local'?'local pipeline':'agent'}</span>`).join('')}${x.grade?`<span class="tag">judge: ${esc(x.grade)}</span>`:''}<div class="cite">${cite(s)} ${x.page?'p. '+esc(x.page):''} · <a href="zotero://select/library/items/${esc(x.source)}">Zotero</a></div>`}).join('')+
     (rel?`<p class="muted">Candidate links (unreviewed):</p><ul>${rel}</ul>`:'')+
     `<p class="muted">Quotes are verbatim and aligned by code with the source text. “Partial” definitions describe rather than define.</p>`;
 }
