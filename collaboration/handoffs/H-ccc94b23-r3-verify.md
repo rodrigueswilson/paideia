@@ -1,0 +1,38 @@
+# Handoff: H-ccc94b23-r3-verify
+- Agent/session: Claude Code, 2026-12-19 R3 verifying pass (worktree `knowledge-graphs-progress-b80522`)
+- Recipient: owner; the next retrieval/graph session
+- Task IDs: T-ccc94b23-096e-424b-b07d-76dae0672195
+- Base: `main` at `9627043`, branch `claude/knowledge-graphs-progress-b80522`
+- Status: R3 verifying pass built, run and measured; awaiting owner spot-check of agent grades (D-034). R4 not started.
+
+## Work completed
+- The owner approved an amendment to D-065: definitions may come from anywhere in the retrieval store, found by R2 hybrid search, confirmed by the drafter and aligned by code. It is recorded as a dated note under D-065 and quotes the owner.
+- New stage `corpus/concept_verify.py`, with CLI commands `run`, `summary`, `sample` and `score`. It adds three tables to the retrieval store: `concept_verdicts`, `concept_definitions` and `concept_merge_verdicts`. Existing rows are not changed.
+- Full run over the 44-source trial store: 5,418 cached `qwen3:14b` calls in about 1 h 20 min. The review queue is 548 concepts. 60 merges are labelled `same` and 138 `broader_narrower`.
+- Fresh held-out sample (seed 20261219), judged by four agent judges. Concepts with a defining span: 0.54 (first run 0.24). Where the verifier said `defines`: 0.69. `same` merge agreement: 0.88. Full figures are in `docs/08_development/R3_VERIFY_EVAL_2026-12-19.md`.
+
+## Files changed
+- `corpus/concept_verify.py` (new), `tests/test_corpus_concept_verify.py` (new, 13 tests)
+- `docs/09_governance/DECISION_LOG.md` (amendment note under D-065)
+- `docs/08_development/R3_VERIFY_EVAL_2026-12-19.md` (new), `PROJECT_STATUS.md` (one line)
+- This task and handoff
+
+## Checks actually performed and results
+- Full test suite: 278 tests, OK (7 skipped). The new tests use a scripted model and synthetic stores only.
+- All 548 kept definitions were re-checked against their unit text after the run, and none was misaligned. `decisions` is empty. All 2,529 concepts and 407 merges are still `candidate`.
+- Backup before the run: `interference.pre-r3verify-20261219.sqlite`, beside the store.
+- No write to the ingest store, Zotero, Anki or Obsidian. No new dependency. No source text in committed files.
+- Not committed, because they hold private source text: the evaluation packets, judgments, sample and score. They are in this worktree's Git-ignored `data/retrieval/concepts/verify_20261219/`.
+
+## Unresolved issues
+- **Move the evaluation files before this worktree is removed.** Copy `data/retrieval/concepts/verify_20261219/` from the worktree to `G:/Paideia/data/retrieval/concepts/verify_20261219/` in the main checkout. A hook blocked writing there from this session.
+- **The owner spot-check of agent grades (D-034) has not been done.** Each item had one judge, and no agreement was measured.
+- Coverage: only about 0.35 of real concepts reach the queue. This was measured on the first run's blind-graded sample: 16 of 46.
+- The twelve sources ingested on 2026-12-19 are not in the retrieval store.
+- This session started the Ollama server on loopback. Stop it when it is no longer needed.
+
+## Next recommended actions
+- Owner spot-check: about 20 concept grades and 10 merge grades from the judgments folder.
+- Rebuild the retrieval store with all 93 ingest sources, then rerun `build_concepts` and `concept_verify`. Cached calls are free, and new chunks cost GPU time.
+- Decide how to treat `partial` definitions, as definitions or as "described in" evidence, before the review UI.
+- R4 relation candidates need their own approval (D-029).

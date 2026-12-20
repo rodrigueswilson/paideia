@@ -168,7 +168,10 @@ For future decisions record ID, status, date, approver, context, alternatives, e
   - Seeds: the code can import reviewed concept profiles as accepted seeds. The owner decided (2026-12-13) to leave the READ 520 Frameworks seeds out of the interference store for now, because they are a different subject; whether to seed later is to be decided from data.
 - Review gate: D-042 is unchanged. Every machine-proposed concept, alias and merge stays `candidate` until a `decisions` row records a reviewer's decision on its exact revision. Agent relevance judgments made for the precision measurement are evaluation labels, not decisions.
 - Not in scope: relations (R4), external vocabulary matching (ERIC, Wikidata), query expansion from accepted aliases (needs accepted aliases first), and the interference-pattern record (design D6).
-- Affected requirements: REQ-14 (implementation evidence only).
+- Amendment, 2026-12-19 (owner: "Start R3 verifying pass", then "Approve, build it" for the corpus-wide option; task T-ccc94b23):
+  - A defining span may come from any unit in the retrieval store, not only the chunk where the term was proposed. Candidate units are found with the R2 hybrid search, the local drafter picks and quotes the defining passage, and code aligns the quote with the unit text and requires the term or an alias in it. The rule "no concept without an aligned defining span" is unchanged.
+  - The local drafter also gives a verdict per concept candidate (domain concept or not, with a category) and labels embedding merge pairs as same, broader/narrower, related or unrelated. Broader/narrower pairs are kept as hierarchy candidates, not merges.
+  - These are derived, cached rows in new tables. D-042 is unchanged: nothing is accepted, rejected or merged without a `decisions` row.
 - Superseded decision: None.
 
 ## D-064 — R5 read-only agent interface over the retrieval store
