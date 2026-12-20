@@ -35,7 +35,16 @@ python -m corpus.access --db STORE quote SOURCE_KEY "exact sentence to cite"
 python -m corpus.mcp_server --db STORE      # or set PAIDEIA_RETRIEVAL_DB
 ```
 
-To register the server with an MCP client, run `<retrieval venv python> -m corpus.mcp_server --db <store>` as a stdio server. Use the worktree's root as the working directory. Each CLI call loads the models again, which costs about 7 s; the server loads them once, after which a hybrid search takes about 0.35 s on the GPU.
+To register the server with an MCP client, run `<retrieval venv python> -P -m corpus.mcp_server --db <store>` as a stdio server, with `PYTHONPATH` set to the main checkout. `-P` (Python 3.11+) stops Python putting the client's working directory first on `sys.path`. Without it, a session started in an older checkout imports that checkout's `corpus` package, which may have no `mcp_server`, and the connection closes at once. Each CLI call loads the models again, which costs about 7 s; the server loads them once, after which a hybrid search takes about 0.35 s on the GPU.
+
+### Where the environment and store live
+Since 2026-12-19, nothing here sits in a branch worktree. Removing a worktree, or running `git clean -x` in it, deletes its ignored files.
+- **Retrieval environment (D-063):** `Paideia-retrieval-venv`, a folder beside the main checkout, outside every Git checkout. It was moved there unchanged from the retrieval worktree's ignored `.venv`. Its `python.exe` and `python -m pip` work. Its `pip.exe` and other script launchers still hold the old path, so call tools as `python -m <tool>`.
+- **Code:** the main checkout, given as `PYTHONPATH`.
+- **Retrieval store:** `data/retrieval/interference.sqlite` in the main checkout, git-ignored. This copy has the reviewed folio labels added on 2026-12-19.
+- **Models:** the Hugging Face cache, unchanged.
+
+The local `paideia-corpus` registration uses exactly these three paths.
 
 ## Checks performed
 - **Contract tests** (`tests/test_corpus_access.py`, synthetic store):
