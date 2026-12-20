@@ -37,7 +37,12 @@
 - **Agent pilot (D-067):** three sources, blind Sonnet judges. Agents reached 0.88 precision against 0.78 for local, and found 62 against 29 good concepts. See `docs/08_development/R3_AGENT_PILOT_2026-12-19.md`. The pilot files are under the worktree's `data/retrieval/concepts/verify_20261219/agent_pilot/`: exports, agent outputs, checked outputs, packets, key, judgments and score.
 - **NotebookLM recall list:** `data/retrieval/concepts/verify_20261219/notebooklm/recall_set.json`, names only.
 - **Follow-up:** `checks.locate` normalizes line-break hyphens in the quote but not in the text, which may affect the claim pipeline too. It was not changed here.
-- **Owner asked for next:** a graph view of the verified concepts after the pilot.
+- **Graph view (owner request, after the pilot):** `corpus/concept_graph.py` builds a self-contained HTML page with no external scripts. It shows the v3 queue plus the agent-pilot concepts:
+  - **Nodes:** each concept, with its verbatim definition, printed page label and full APA citation from the local Zotero API (read-only GET); and each source.
+  - **Edges:** "defined in" (concept to source); the verifier's same and broader/narrower labels; and code-made "narrower by label" links ("semantic transfer" to "transfer").
+  - **Status:** everything is shown as `candidate`.
+  - **Output:** `data/retrieval/concepts/concept_graph.html` in the worktree. It holds source quotes, so keep it Git-ignored and unpublished.
+  - **Zotero quirk:** the citation for `UCL3GI6D` reads "(0 ed.)" because its Edition field is "0". Zotero was not changed.
 
 ## Next recommended actions
 - Owner spot-check: about 20 concept grades and 10 merge grades from the judgments folder.
