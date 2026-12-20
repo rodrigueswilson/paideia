@@ -78,6 +78,8 @@ D-046 (owner) adds `causes` (efficient cause) and `for_the_sake_of` (final cause
 
 D-047 (owner) adds eight learning relations, adapted from the owner's LP2 project, for Objective, LearningObject and review records (REQ-05/06/08/09). No requirement changes status.
 
+D-057 adds a bounded local pilot for exact source claim revisions, concept reconciliation, and separate source, graph, reader, and Anki readiness (REQ-04/05/06/09/11/13). It preserves the D-022 approval gate and the D-023/D-024 editorial gates. See `docs/08_development/SOURCE_CLAIM_WORKFLOW.md`.
+
 ## Bounded real-data trial, 2026-11-28
 
 D-048 authorizes one isolated local PDF trial with minimal Paideia-native events. It provides implementation and verification evidence toward REQ-04/06/08 and a source-copy experiment toward REQ-03; it does not establish a Zotero connector, Anki integration, Android support or a first user-usable release. The source-specific consent, local-only processing, 30-day deletion default, backup/restore and no-external-processing boundary are the trial constraints for REQ-13. C/P/R classifications remain unchanged.

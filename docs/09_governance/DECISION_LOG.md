@@ -57,6 +57,7 @@
 | D-054 | Confirmed | Search all Anki cards and filter by exact deck or card state in the local feed |
 | D-055 | Confirmed | Let the local feed request Anki suspend/resume, flags and the latest collection undo through AnkiConnect; bury stays in Anki |
 | D-056 | Confirmed | Add a Study now view that shows Anki's native current queue through AnkiConnect; Anki stays scheduler and grader |
+| D-057 | Confirmed | Pilot source-first claim revisions in the private Frameworks graph and reader, with an independently scoped Anki handoff |
 | D-058 | Confirmed | Paideia's app gets a reusable cmi5 module: a local xAPI LRS and cmi5 launch on the loopback server, stored in SQLite under ignored `data/`. Fraction Quest is its first course: LP2's game is copied in and only its reporting layer changes |
 | D-059 | Confirmed | Assessing a guided multi-step problem: the game checks every answer. The record is unaided first-try success per question, with tries and hints seen. Stage and set results are counts of unaided first-try answers. Game points are kept beside them, not as the assessment. moveOn is Completed; no pass/fail or mastery claim. Records stay local until deleted |
 | D-060 | Confirmed | cmi5 games get a Games section, and each stage of a game (one problem solved one way) is a game post in a new feed page, played inside the post; game posts are a post type of their own, outside the D-023 claim workflow |
@@ -330,6 +331,17 @@ For future decisions record ID, status, date, approver, context, alternatives, e
   framework). Whether a delayed test on new problems should be the real assessment. How cmi5 results and Anki
   should combine (deferred by the owner on 2026-12-19).
 - Affected requirements: REQ-08, REQ-15, REQ-17.
+
+Renumbering note, 2026-12-13: D-057 was first recorded on 2026-11-29 as D-028 in an uncommitted worktree. Main had meanwhile assigned D-028 to another decision and D-048 to D-056 are taken by the existing-content feed branch, so this entry and every reference to it were renumbered. Content and approval status are unchanged.
+
+## D-057 — source-first Frameworks claim pilot
+
+- Status/date/approver: Confirmed, 2026-11-27, owner.
+- Context: Chapter 4 review identified verified claims without a corresponding card, an equivalent fast-mapping claim, and a definition that crosses a page boundary. Two separate Anki proposals also need independent handoffs.
+- Decision: Keep exact reviewed claim revisions in a local registry. Require explicit concept and claim reconciliation, retain revision history, and check source, graph, reader, and Anki readiness independently. Use Chapter 4 as the first admission group.
+- Alternatives considered: Card-first claim admission and a new graph database. The existing local registry and graph projection cover the pilot needs.
+- Consequence: Source-supported claims can appear in the private graph and become eligible for D-023/D-024 editorial review without an Anki note. D-022 continues to govern each exact live batch. See [source claim workflow](../08_development/SOURCE_CLAIM_WORKFLOW.md).
+- Affected requirements: REQ-04, REQ-05, REQ-06, REQ-09, REQ-11, REQ-13. Superseded decisions: none.
 
 Renumbering note, 2026-12-13: D-048 to D-056 were first recorded on 2026-11-28/29 as D-016 to D-024 in an uncommitted checkout. Main had meanwhile assigned D-016 to D-047 to other decisions, so these entries and every reference to them in this branch were renumbered by adding 32. Content and approval status are unchanged.
 
