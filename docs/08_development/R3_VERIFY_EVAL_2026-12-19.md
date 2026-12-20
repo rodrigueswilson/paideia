@@ -81,6 +81,5 @@ The first run's 100 graded candidates were left out of tuning and sampling. Thei
 
 - An owner spot-check of a slice of the agent grades (D-034) before these figures decide a method.
 - Review order: `defines` items first (276), then `same` merges (60).
-- Rebuild the retrieval store with the twelve 2026-12-19 sources, and rerun. The cache makes the existing calls free. More sources, especially books, should lift definition coverage most.
-- For concepts with no definition in the corpus, use a top-down list: the owner or an agent names the concepts the interference study needs, and code looks for evidence.
+- **Owner decision, 2026-12-19:** "We will leave the insufficient concepts as they are. If we need to define them later, we will look for new sources and definitions." The 1,063 domain concepts with no kept definition stay `candidate` with their verdicts, outside the review queue. Nothing is deleted. Coverage is not pursued in bulk: a definition is sought, from a new source if needed, only when a concept is needed. A retrieval-store rebuild with the twelve 2026-12-19 sources is therefore not a pending step for coverage.
 - R4 relations need their own approval (D-029).

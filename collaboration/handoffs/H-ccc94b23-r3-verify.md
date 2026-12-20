@@ -33,6 +33,6 @@
 
 ## Next recommended actions
 - Owner spot-check: about 20 concept grades and 10 merge grades from the judgments folder.
-- Rebuild the retrieval store with all 93 ingest sources, then rerun `build_concepts` and `concept_verify`. Cached calls are free, and new chunks cost GPU time.
+- **Owner decision, 2026-12-19:** "We will leave the insufficient concepts as they are. If we need to define them later, we will look for new sources and definitions." The 1,063 domain concepts with no kept definition stay `candidate` with their verdicts, outside the review queue. Nothing is deleted. Coverage is not pursued in bulk: a definition is sought, from a new source if needed, only when a concept is needed. Do not schedule a 93-source rebuild to raise R3 coverage.
 - Decide how to treat `partial` definitions, as definitions or as "described in" evidence, before the review UI.
 - R4 relation candidates need their own approval (D-029).
