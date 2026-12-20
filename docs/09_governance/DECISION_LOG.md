@@ -69,6 +69,7 @@
 | D-066 | Confirmed | Every PDF that goes into Zotero or the source store carries reviewed printed page labels: `plan-folios` accepts only margin-confirmed folios and flags the rest for review; `paper_import` and `attach_pdf` upload a labelled copy and `ingest` refuses an unreviewed source, unless `--without-folios` is given |
 | D-067 | Confirmed | Bounded agent pilot for R3 concepts (D-028 option b): Claude Code agents list and define concepts in three named retrieval-store sources, extended on 2026-12-19 to ten more; code checks every quote; the method changes only by a later decision |
 | D-068 | Confirmed | Concept review screen: a separate loopback server over the retrieval store (amends D-030's placement) that writes D-042 decisions on exact revisions; candidate rows are never changed |
+| D-069 | Confirmed | Concept quotes get Zotero highlight annotations, purple when accepted and grey before review, written by a generated script the owner runs in Zotero's Run JavaScript window; the review screen and the concept graph link each quote to its highlight |
 
 For future decisions record ID, status, date, approver, context, alternatives, evidence, consequence, affected requirements and superseded decision. Do not rewrite history.
 
@@ -116,6 +117,32 @@ For future decisions record ID, status, date, approver, context, alternatives, e
 - Consequence: Commit and publish only reviewed nonprivate files. Keep local setup notes, credentials, databases and private source/learner material ignored. A public repository does not resolve the open source license decision.
 - Affected requirements: REQ-10/11/18 and governance of all public project files.
 - Superseded decision: None.
+
+## D-069 — Zotero highlights for concept quotes
+
+- Status/date/approver: Confirmed, 2026-12-20, owner. The owner asked for Zotero links that open "in the exact quotation", as an Obsidian plugin does. Told that Zotero's `open-pdf` link reaches an exact place in a PDF only through an existing annotation, and that this means writing to Zotero, the owner chose: "Use highlights for accepted quotes, via Run JavaScript". After the plan was described (tag, colour, script, sync), the owner confirmed: "Yes, I authorize all this. I don't mind to 'cluter' the PDFs with the accepted quotations because they will enhance my reading and review of the papers latter."
+- Widening, 2026-12-20, before any highlight was written. The owner added: "Also, you can add those highlights and links to all the quotes already stored in the KGs. That would be a plus to our tools." The consequence below covers every concept quote, with the review state shown by colour and tag.
+- Purpose: pre-reading support. The highlights mark concept definitions in the owner's own PDFs for later reading and review.
+- Context:
+  - Zotero's protocol handler accepts only `page` and `annotation` for PDFs; `cfi` and `sel` serve EPUB and snapshots. There is no text-search parameter.
+  - The local API is read-only. The web API can write, but needs a write-enabled key.
+  - AGENTS.md allows Zotero writes only for paper references and local attachments, so annotations needed this decision.
+- Alternatives considered:
+  - keep page-level links;
+  - highlights written through the web API with an owner-created key;
+  - highlights written by a script the owner runs in Zotero (chosen);
+  - highlights for every quote, not only accepted ones. At first this was set aside because about 1,300 quotes would clutter the PDFs; the owner then chose it in the widening.
+- Consequence:
+  - Every concept quote that is not rejected gets a highlight. The colour and a second tag follow the review state: accepted quotes (latest decision accept, on the current revision) are purple (`#a28ae5`) and tagged `paideia-accepted`; the others are grey (`#aaaaaa`) and tagged `paideia-candidate`. Highlights of quotes since rejected are removed. A quote shared by several concepts gets one highlight, accepted if any of them accepted it.
+  - `corpus.quote_highlights` plans them. It finds each quote on its PDF page in the Zotero copy with pypdfium2, which is already pinned for Docling. It writes a plan and two short scripts under Git-ignored `data/`, and the scripts read the plan. A quote that cannot be found exactly once on its page gets no highlight and is reported, as are pages of scanned PDFs without a text layer.
+  - Each highlight has a key derived from the attachment, page and quote, the tag `paideia-quote` and a comment naming its concepts and state.
+  - The sync script adds missing highlights, updates the colour, tags and comment when the review state changes, and removes the highlights of rejected quotes. It never changes an item without `paideia-quote`, and creates one only where its key is free. The remove script deletes only planned keys that carry the tag.
+  - The owner runs the scripts, after review sessions, to bring the highlights up to date. A read-only `verify` command reads them back through the local API; each run and readback is recorded in a handoff.
+  - The review screen and the concept graph page (built with `--zotero`) link a quote to `?page=…&annotation=…` once its highlight is read back, and to the page otherwise.
+  - If Zotero sync is on, highlights and their quote text sync to zotero.org with the rest of the library.
+- Not decided here: placing quotes on scanned pages, for example with Docling's OCR boxes; other annotation types; highlights for claim evidence in the Frameworks graph.
+- Affected requirements: REQ-09, REQ-13, REQ-14.
+- Superseded decision: None. It widens the AGENTS.md Zotero write scope for these highlights only.
 
 ## D-068 — concept review screen (amends D-030's placement)
 

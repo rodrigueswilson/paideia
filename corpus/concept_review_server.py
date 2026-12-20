@@ -8,7 +8,9 @@ CSP, a body size limit and no request logging. Decisions go through ``corpus.con
 ``decisions`` rows.
 
 "Open in Zotero" links point at the PDF attachment whose SHA-256 equals the store's document, found through the
-local Zotero API (read-only GETs). No file path or source text leaves the machine; quotes are shown only here.
+local Zotero API (read-only GETs). When the quote has a Paideia highlight in that PDF (D-069, made by the scripts of
+``corpus.quote_highlights``), the link opens at the highlight; otherwise at the page. No file path or source text
+leaves the machine; quotes are shown only here.
 """
 
 from __future__ import annotations
@@ -28,6 +30,7 @@ from urllib.parse import parse_qs, quote, unquote, urlencode, urlsplit
 from urllib.request import url2pathname, urlopen
 
 from . import concept_review as R
+from .quote_highlights import Readback, open_link
 
 ZOTERO = "http://127.0.0.1:23119/api/users/0/items/{key}"
 PAGE_SIZE = 50
@@ -53,8 +56,9 @@ class Attachments:
 
     def __init__(self, enabled: bool = True):
         self.enabled = enabled
-        self.cache: dict[tuple[str, str], str | None] = {}
+        self.cache: dict[tuple[str, str], tuple[str, bool, Path] | None] = {}
         self.hashes: dict[tuple[str, int, int], str] = {}
+        self.creators: dict[str, list[str]] = {}
 
     def _get(self, url: str):
         with urlopen(url, timeout=5) as response:
@@ -78,9 +82,35 @@ class Attachments:
         except Exception:  # an unreadable PDF just gets no link
             return None
 
+    def authors(self, item_key: str | None) -> list[str] | None:
+        """Creator names of a Zotero item for citations: authors, else editors marked "(Ed.)" or "(Eds.)".
+
+        None when Zotero is off or cannot be reached; [] when the item names no creator.
+        """
+        if not self.enabled or not item_key:
+            return None
+        if item_key not in self.creators:
+            try:
+                creators = json.loads(self._get(ZOTERO.format(key=item_key))).get("data", {}).get("creators", [])
+            except (OSError, ValueError):
+                return None  # not cached, so a later page tries again once Zotero is running
+            name = lambda c: (c.get("lastName") or c.get("name") or "").strip()
+            names = [name(c) for c in creators if c.get("creatorType") == "author" and name(c)]
+            if not names:
+                editors = [name(c) for c in creators if c.get("creatorType") == "editor" and name(c)]
+                names = editors and [*editors[:-1], f'{editors[-1]} ({"Eds." if len(editors) > 1 else "Ed."})']
+            self.creators[item_key] = names
+        return self.creators[item_key]
+
     def key(self, item_key: str | None, document_id: str, page_count: int | None = None) -> tuple[str, bool] | None:
         """``(attachment key, exact)``: exact when the bytes match; otherwise the item's only PDF attachment with the
         same page count (Zotero copies were relabelled with printed folios after ingest, D-066)."""
+        found = self.pdf(item_key, document_id, page_count)
+        return found[:2] if found else None
+
+    def pdf(self, item_key: str | None, document_id: str,
+            page_count: int | None = None) -> tuple[str, bool, Path] | None:
+        """``(attachment key, exact, local file)`` of the Zotero PDF that :meth:`key` chooses."""
         if not self.enabled or not item_key:
             return None
         if (item_key, document_id) not in self.cache:
@@ -98,14 +128,14 @@ class Attachments:
                     if not path.is_file():
                         continue
                     if self._sha(path) == document_id:
-                        found = (child["key"], True)
+                        found = (child["key"], True, path)
                         break
                     if page_count and self._pages(path) == page_count:
-                        same_pages.append(child["key"])
+                        same_pages.append((child["key"], path))
             except (OSError, ValueError):
                 found = None
             if found is None and len(same_pages) == 1:
-                found = (same_pages[0], False)
+                found = (same_pages[0][0], False, same_pages[0][1])
             self.cache[(item_key, document_id)] = found
         return self.cache[(item_key, document_id)]
 
@@ -114,11 +144,31 @@ def esc(value) -> str:
     return escape("" if value is None else str(value), quote=True)
 
 
+def author_list(names: list[str] | None) -> str:
+    """"Odlin", "Jarvis & Pavlenko", "Ringbom, Jarvis & Odlin"; more than five names keep the first three."""
+    if names is None:
+        return "Author not loaded from Zotero"
+    if not names:
+        return "No author named"
+    if len(names) > 5:
+        return f"{', '.join(names[:3])} et al."
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} & {names[-1]}"
+
+
+def citation(names: list[str] | None, year, title: str | None, page: str | None) -> str:
+    """Author(s) (year). Title, p. N. Escaped HTML with the title in italics."""
+    return (f'{esc(author_list(names))} ({esc(year or "n.d.")}). <i>{esc(title or "Untitled")}</i>, '
+            f'p. {esc(page or "?")}.')
+
+
 def status_tag(status: str) -> str:
     return f'<span class="tag status-{esc(status)}">{esc(status)}</span>'
 
 
-def make_handler(db_path: Path, port: int, reviewer: str, attachments: Attachments):
+def make_handler(db_path: Path, port: int, reviewer: str, attachments: Attachments,
+                 highlights: Readback | None = None):
+    highlights = highlights or Readback(attachments.enabled)
+
     host = f"127.0.0.1:{port}"
     origin = f"http://{host}"
     token = secrets.token_urlsafe(32)
@@ -211,8 +261,9 @@ ordered by how many sources define them. Nothing is accepted until you decide (D
                 link = ""
                 if attachment and d["pdf_page"]:
                     note = "" if attachment[1] else ' <span class="muted">(current Zotero copy, same page count)</span>'
-                    link = (f' · <a href="zotero://open-pdf/library/items/{esc(attachment[0])}?page={d["pdf_page"]}">'
-                            f"Open in Zotero at this page</a>{note}")
+                    marked = highlights.find(attachment[0], d["pdf_page"] - 1, d["quote"])
+                    link = (f' · <a href="{esc(open_link(attachment[0], d["pdf_page"], marked))}">'
+                            f'Open in Zotero at this {"quote" if marked else "page"}</a>{note}')
                 elif d["source"]:
                     link = f' · <a href="zotero://select/library/items/{esc(d["source"])}">Select in Zotero</a>'
                 members = ",".join(f'{m["definition_id"]}:{m["revision"]}' for m in d["members"])
@@ -222,7 +273,7 @@ ordered by how many sources define them. Nothing is accepted until you decide (D
                 tags = "".join(f'<span class="tag">{esc(t)}</span>' for t in [d["strength"], *d["found_by"]])
                 blocks.append(f"""<fieldset><legend>Definition {i + 1} {status_tag(d["status"])}</legend>
 <blockquote>{esc(d["quote"])}</blockquote><p>{tags}</p>
-<p>{esc(d["title"] or d["source"])} ({esc(d["year"] or "n.d.")}) · p. {esc(d["page"] or "?")}{link}</p>
+<p>{citation(attachments.authors(d["source"]), d["year"], d["title"] or d["source"], d["page"])}{link}</p>
 <input type="hidden" name="members{i}" value="{esc(members)}">{radios}</fieldset>""")
             merges = "".join(
                 f'<li><a href="/merge/{m["merge_id"]}">{esc(m["label_a"])} ↔ {esc(m["label_b"])}</a> '
@@ -268,8 +319,9 @@ proposals. A merge decision is recorded only; the candidate rows are not changed
                 return self.send_error(404)
             columns = []
             for side in sides:
-                quotes = "".join(f'<blockquote>{esc(d["quote"])}</blockquote><p class="muted">{esc(d["title"] or d["source"])} '
-                                 f'({esc(d["year"] or "n.d.")}) · p. {esc(d["page"] or "?")}</p>' for d in side["definitions"])
+                quotes = "".join(f'<blockquote>{esc(d["quote"])}</blockquote><p class="muted">'
+                                 f'{citation(attachments.authors(d["source"]), d["year"], d["title"] or d["source"], d["page"])}'
+                                 f'</p>' for d in side["definitions"])
                 columns.append(f'<div><h2><a href="/concept/{quote(side["concept_id"], safe=":")}">{esc(side["pref_label"])}</a> '
                                f'{status_tag(side["status"])}</h2>{quotes or "<p class=muted>No kept definition.</p>"}</div>')
             # preselect the side with more definitions, then the longer (usually spelled-out) label
@@ -320,8 +372,8 @@ proposals. A merge decision is recorded only; the candidate rows are not changed
                 return self.concept_list(query)
             if path == "/merges":
                 return self.merge_list()
-            if path == "/next":
-                return self.redirect(self.next_open("concept"))
+            if path == "/next":  # the nav link: nothing was saved, so no "Saved." note
+                return self.redirect(self.next_open("concept").removesuffix("?saved=next"))
             if match := concept_route.fullmatch(path):
                 return self.concept_page(match.group(1), {"next": "Saved. This is the next open concept.",
                                                                  "here": QUOTES_ONLY}.get(query.get("saved", [""])[0], ""))

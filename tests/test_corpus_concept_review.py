@@ -195,6 +195,45 @@ class ConceptReviewTest(unittest.TestCase):
         self.assertEqual(self.count(), 2)
 
 
+class CitationTest(unittest.TestCase):
+    def zotero(self, creators):
+        attachments = S.Attachments(True)
+        attachments._get = lambda url: json.dumps({"data": {"creators": creators}}).encode()
+        return attachments
+
+    def test_citation_names_authors_year_title_and_page(self):
+        names = self.zotero([{"creatorType": "author", "lastName": "Jarvis", "firstName": "Scott"},
+                             {"creatorType": "author", "lastName": "Pavlenko"},
+                             {"creatorType": "editor", "lastName": "Ignored"}]).authors("AAAA0001")
+        self.assertEqual(names, ["Jarvis", "Pavlenko"])
+        self.assertEqual(S.citation(names, 2008, "Crosslinguistic <influence>", "12"),
+                         "Jarvis &amp; Pavlenko (2008). <i>Crosslinguistic &lt;influence&gt;</i>, p. 12.")
+        self.assertEqual(S.author_list(["A"]), "A")
+        self.assertEqual(S.author_list(["A", "B", "C"]), "A, B & C")
+        self.assertEqual(S.author_list(list("ABCDEF")), "A, B, C et al.")
+        self.assertEqual(S.citation(["A"], None, None, None), "A (n.d.). <i>Untitled</i>, p. ?.")
+
+    def test_editors_stand_in_when_no_author_is_named(self):
+        self.assertEqual(self.zotero([{"creatorType": "editor", "lastName": "Gleason"},
+                                      {"creatorType": "editor", "lastName": "Ratner"}]).authors("K"),
+                         ["Gleason", "Ratner (Eds.)"])
+        self.assertEqual(self.zotero([{"creatorType": "editor", "name": "Council"}]).authors("K"), ["Council (Ed.)"])
+        self.assertEqual(self.zotero([]).authors("K"), [])
+
+    def test_unreachable_zotero_is_said_and_retried(self):
+        attachments = S.Attachments(True)
+
+        def down(url):
+            raise OSError("refused")
+
+        attachments._get = down
+        self.assertIsNone(attachments.authors("K"))
+        self.assertIn("not loaded from Zotero", S.citation(None, 2001, "T", "3"))
+        attachments._get = lambda url: json.dumps({"data": {"creators": [{"creatorType": "author", "lastName": "Odlin"}]}}).encode()
+        self.assertEqual(attachments.authors("K"), ["Odlin"])
+        self.assertIsNone(S.Attachments(False).authors("K"))
+
+
 class ReviewServerTest(unittest.TestCase):
     def setUp(self):
         self.tmp = TemporaryDirectory()
@@ -282,6 +321,18 @@ class ReviewServerTest(unittest.TestCase):
         self.assertIn("The concept is still open", page)
         with closing(sqlite3.connect(self.path)) as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM decisions").fetchone()[0], 2)  # d1 and d2 once each
+
+    def test_quote_citation_shows_author_year_title_and_page(self):
+        _, page = self.form("/concept/c1")
+        self.assertIn("(2008). <i>Transfer Book</i>, p. 12.", page)
+        self.assertIn("Author not loaded from Zotero", page)  # Zotero lookups are off in these tests
+
+
+    def test_next_link_does_not_claim_a_save(self):
+        response, _ = self.request("GET", "/next")
+        self.assertEqual(response.status, 303)
+        self.assertEqual(response.getheader("Location"), "/concept/c1")
+
 
     def test_a_closed_connection_is_ignored_quietly(self):
         handler = self.server.RequestHandlerClass

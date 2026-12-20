@@ -42,5 +42,19 @@ class ConceptGraphTest(unittest.TestCase):
             self.assertIn(marker, page)
 
 
+    def test_merged_quote_keeps_the_span_of_the_quote_it_shows(self):
+        quote = "An assumed similarity is a hypothesis that a form in the source language has a counterpart."
+        defs = [{"source": "S1", "page": "179", "quote": quote[:60], "strength": "partial", "origin": "agent",
+                 "_span": ("u1", 0, 60)},
+                {"source": "S1", "page": "179", "quote": quote, "strength": "defines", "origin": "local",
+                 "_span": ("u1", 0, len(quote))}]
+        self.assertEqual(G.merge_same_quotes(defs)[0]["_span"], ("u1", 0, len(quote)))
+
+    def test_quote_links_open_at_the_highlight_or_the_page(self):
+        page = G.render_page({"concepts": [], "sources": [], "edges": []})
+        for marker in ("x.zotero||", "Open at the quote in Zotero", "Open the page in Zotero"):
+            self.assertIn(marker, page)
+
+
 if __name__ == "__main__":
     unittest.main()
