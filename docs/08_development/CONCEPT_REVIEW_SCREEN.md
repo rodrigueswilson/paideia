@@ -4,9 +4,14 @@ A local page for deciding on R3 concept candidates. Every decision is a `decisio
 
 ## Start it
 
+Run it from the main checkout. Worktrees have neither the retrieval environment nor the store. The environment is `Paideia-retrieval-venv`, the folder beside the main checkout (D-063), and the store is the main checkout's git-ignored `data/retrieval/interference.sqlite`. For details, see [where the environment and store live](RETRIEVAL_AGENT_INTERFACE.md#where-the-environment-and-store-live).
+
 ```powershell
-.\.venv\Scripts\python.exe -m corpus.concept_review_server --db data\retrieval\interference.sqlite
+cd <main checkout>
+..\Paideia-retrieval-venv\Scripts\python.exe -m corpus.concept_review_server --db data\retrieval\interference.sqlite
 ```
+
+Do not add `-P`: the server imports `corpus` from the current folder.
 
 Open <http://127.0.0.1:8770/>. The server accepts only that address. Before the first write each day, it copies the store to `interference.pre-review-YYYYMMDD.sqlite` beside it (skip with `--no-backup`). Use `--reviewer NAME` to change the default reviewer name, and `--no-zotero` to skip the Zotero lookups. Stop it with Ctrl+C.
 
