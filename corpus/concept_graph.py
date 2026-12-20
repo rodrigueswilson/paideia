@@ -29,28 +29,15 @@ from urllib.request import urlopen
 
 from .concept_agent import queue as agent_queue
 from .concept_verify import queue
+from .quote_pages import page_label
 from .concepts import norm_key
 
 ZOTERO = "http://127.0.0.1:23119/api/users/0/items/{key}?include=bib,data&style=apa"
 
 
-def _page(db, unit_id: str, char_start: int) -> str | None:
+def _page(db, unit_id: str, char_start: int, char_end: int | None = None) -> str | None:
     """Printed page label (reviewed folio first) of the page where the quote starts."""
-    row = db.execute("""SELECT u.locators_json, e.document_id FROM units u JOIN extractions e USING(extraction_id)
-                        WHERE u.unit_id=?""", (unit_id,)).fetchone()
-    if not row:
-        return None
-    locators = json.loads(row[0] or "[]")
-    page = None
-    for loc in locators:
-        span = loc.get("charspan") or [0, 0]
-        if page is None or span[0] <= char_start:
-            page = loc.get("page")
-    if page is None:
-        return None
-    label = db.execute("""SELECT COALESCE(reviewed_folio, printed_page_label) FROM pages
-                          WHERE document_id=? AND local_page=?""", (row[1], page)).fetchone()
-    return (label[0] if label and label[0] else f"pdf p. {page}")
+    return page_label(db, unit_id, char_start, char_end)
 
 
 def _source_key(db, unit_id: str) -> str | None:
