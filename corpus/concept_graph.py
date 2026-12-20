@@ -10,7 +10,10 @@ The page holds verbatim source quotes, so write it under the Git-ignored ``data/
 
     python -m corpus.concept_graph --db STORE --out data/.../concept_graph.html [--extra extra.json] [--zotero]
 
-``--extra`` adds concepts proposed outside the store (for example the D-067 agent pilot): a JSON list of
+Agent definitions imported into the store (D-067, ``corpus.concept_agent``) are included; alias merges show as
+"same" for an abbreviation and as "related" otherwise.
+
+``--extra`` adds concepts proposed outside the store: a JSON list of
 ``{label, source, unit_id, char_start, char_end, quote, strength, origin, grade?}``. An extra concept whose
 normalized label matches a store concept is attached to it as a second definition.
 """
@@ -24,6 +27,7 @@ import sys
 from pathlib import Path
 from urllib.request import urlopen
 
+from .concept_agent import queue as agent_queue
 from .concept_verify import queue
 from .concepts import norm_key
 
@@ -102,6 +106,19 @@ def build_graph(db, extra=(), *, zotero=False) -> dict:
                                     "quote": r["quote"], "strength": r["strength"], "origin": "local"})
         concepts[node["id"]] = node
         by_key.setdefault(norm_key(r["pref_label"]), node["id"])
+    for r in agent_queue(db):  # D-067 agent definitions imported into the store
+        cid = r["concept_id"]
+        if cid not in concepts:
+            cid = by_key.get(norm_key(r["pref_label"]), cid)
+        if cid not in concepts:
+            concepts[cid] = {"id": cid, "label": r["pref_label"], "status": "candidate", "sources": None,
+                             "definitions": []}
+            by_key.setdefault(norm_key(r["pref_label"]), cid)
+        concepts[cid]["definitions"].append({"source": _source_key(db, r["unit_id"]),
+                                             "page": _page(db, r["unit_id"], r["char_start"]), "quote": r["quote"],
+                                             "strength": r["strength"], "origin": "agent"})
+    for node in concepts.values():
+        node["sources"] = len({d["source"] for d in node["definitions"] if d["source"]}) or node["sources"]
     for e in extra:
         definition = {"source": e["source"], "page": _page(db, e["unit_id"], e["char_start"]), "quote": e["quote"],
                       "strength": e["strength"], "origin": e.get("origin", "extra"), "grade": e.get("grade")}
@@ -130,6 +147,12 @@ def build_graph(db, extra=(), *, zotero=False) -> dict:
                 edges.append({"source": a, "target": b, "kind": "broader"})
             else:
                 edges.append({"source": a, "target": b, "kind": relation})
+    labelled = {(e["source"], e["target"]) for e in edges} | {(e["target"], e["source"]) for e in edges}
+    for a, b, method in db.execute("""SELECT concept_a, concept_b, method FROM concept_merges WHERE status='candidate'
+                                      AND method IN ('string','abbreviation')"""):
+        if a in concepts and b in concepts and (a, b) not in labelled:
+            # an abbreviation names the other concept; an agent's other aliases are often near-synonyms only
+            edges.append({"source": a, "target": b, "kind": "same" if method == "abbreviation" else "related"})
     edges.extend(label_hierarchy(concepts.values()))
     keys = {e["target"][2:] for e in edges if e["kind"] == "defined_in"}
     sources = citations(db, keys, zotero=zotero)
@@ -156,7 +179,7 @@ a{color:var(--accent)}ul{padding-left:18px;margin:4px 0}
 <header><h1>R3 concept graph</h1>
 <input type="search" id="q" placeholder="Find a concept…">
 <label><input type="checkbox" id="onlyDefines" checked> full definitions only</label>
-<label><input type="checkbox" id="showAgent" checked> agent pilot</label>
+<label><input type="checkbox" id="showAgent" checked> agent definitions</label>
 <label><input type="checkbox" id="showRelated"> “related” links</label>
 <label><input type="checkbox" id="showSources" checked> sources</label>
 <span class="legend"><span><i class="sw" style="background:var(--accent)"></i>concept</span><span><i class="sw" style="background:var(--agent)"></i>agent-only</span><span><i class="sw" style="background:var(--src)"></i>source</span><span>→ narrower than (verifier; grey: by label) · ═ same · ┄ defined in</span></span>
@@ -241,7 +264,7 @@ function show(d){
     const dir=(e.kind==='broader'||e.kind==='broader_label')?(e.source===d.id?'narrower than':'broader than')+(e.kind==='broader_label'?' (by label)':''):e.kind==='same'?'possibly the same as':'related to';
     return c?`<li>${dir} <b>${esc(c.label)}</b></li>`:''}).join('');
   p.innerHTML=`<h2>${esc(d.label)}</h2><span class="tag">status: candidate</span>${d.sources?`<span class="tag">in ${d.sources} source(s)</span>`:''}`+
-    d.definitions.map(x=>{const s=srcById['s:'+x.source]||{key:x.source,title:x.source};return `<blockquote>${esc(x.quote)}</blockquote><span class="tag">${esc(x.strength)}</span><span class="tag">${x.origin==='local'?'local pipeline':'agent pilot'}</span>${x.grade?`<span class="tag">judge: ${esc(x.grade)}</span>`:''}<div class="cite">${cite(s)} ${x.page?'p. '+esc(x.page):''} · <a href="zotero://select/library/items/${esc(x.source)}">Zotero</a></div>`}).join('')+
+    d.definitions.map(x=>{const s=srcById['s:'+x.source]||{key:x.source,title:x.source};return `<blockquote>${esc(x.quote)}</blockquote><span class="tag">${esc(x.strength)}</span><span class="tag">${x.origin==='local'?'local pipeline':'agent'}</span>${x.grade?`<span class="tag">judge: ${esc(x.grade)}</span>`:''}<div class="cite">${cite(s)} ${x.page?'p. '+esc(x.page):''} · <a href="zotero://select/library/items/${esc(x.source)}">Zotero</a></div>`}).join('')+
     (rel?`<p class="muted">Candidate links (unreviewed):</p><ul>${rel}</ul>`:'')+
     `<p class="muted">Quotes are verbatim and aligned by code with the source text. “Partial” definitions describe rather than define.</p>`;
 }

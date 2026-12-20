@@ -32,7 +32,7 @@ import re
 import sys
 
 from . import checks
-from .concepts import ensure_schema as ensure_concept_schema, norm_key
+from .concepts import ensure_schema as ensure_concept_schema, norm_key, widen_check
 from .scorer import QUOTE_MARKS
 from .models import CachedModel
 from .runner import Stage, run_stage
@@ -59,7 +59,7 @@ CREATE TABLE IF NOT EXISTS concept_definitions (
     concept_revision TEXT NOT NULL, unit_id TEXT NOT NULL REFERENCES units(unit_id),
     char_start INTEGER NOT NULL, char_end INTEGER NOT NULL, quote TEXT NOT NULL,
     strength TEXT NOT NULL CHECK(strength IN ('defines','partial')),
-    origin TEXT NOT NULL CHECK(origin IN ('local','search')), search_rank INTEGER,
+    origin TEXT NOT NULL CHECK(origin IN ('local','search','agent')), search_rank INTEGER,
     status TEXT NOT NULL DEFAULT 'candidate' CHECK(status IN ('candidate','accepted','rejected')),
     run_id TEXT NOT NULL
 );
@@ -153,6 +153,7 @@ MERGE_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["r
 def ensure_schema(db) -> None:
     ensure_concept_schema(db)
     db.executescript(SCHEMA)
+    widen_check(db, "concept_definitions", "origin IN ('local','search')", "origin IN ('local','search','agent')")
 
 
 # ---------------- inputs ----------------
@@ -273,7 +274,7 @@ def defines_longer_term(db, label: str, quote: str) -> str | None:
     if not first:
         return None
     longer = db.execute("SELECT DISTINCT pref_label FROM concepts WHERE instr(lower(pref_label), ?) > 0 "
-                        "AND length(pref_label) > ?", (label.casefold(), len(label))).fetchall()
+                        "AND length(pref_label) > ? AND origin != 'agent'", (label.casefold(), len(label))).fetchall()
     for (other,) in longer:
         other_f = other.casefold()
         if f"({label.casefold()})" in other_f or not pattern.search(other_f):
@@ -385,7 +386,7 @@ def merge_messages(db, merge) -> list[dict]:
 def verify_hash(db, subject="store") -> str:
     return hash_value([
         [list(r) for r in db.execute("SELECT concept_id, concept_revision, category, definition_status FROM concept_verdicts ORDER BY concept_id")],
-        [list(r) for r in db.execute("SELECT concept_id, unit_id, char_start, char_end, strength FROM concept_definitions ORDER BY concept_id")],
+        [list(r) for r in db.execute("SELECT concept_id, unit_id, char_start, char_end, strength FROM concept_definitions WHERE origin IN ('local','search') ORDER BY concept_id")],
         [list(r) for r in db.execute("SELECT merge_id, relation, broader_id FROM concept_merge_verdicts ORDER BY merge_id")]])
 
 
@@ -424,7 +425,7 @@ def run_verify(model, search, progress=None):
         labels = {m["merge_id"]: model.generate(merge_messages(db, m), MERGE_SCHEMA) for m in merges}
 
         db.execute("DELETE FROM concept_verdicts")
-        db.execute("DELETE FROM concept_definitions WHERE status='candidate'")
+        db.execute("DELETE FROM concept_definitions WHERE status='candidate' AND origin IN ('local','search')")  # agent rows (D-067) stay
         db.execute("DELETE FROM concept_merge_verdicts")
         counts = {"concepts": len(concepts), "domain_concept": len(verified), "definitions_found": 0,
                   "definitions_local": 0, "definitions_search": 0, "failed_check": 0, "unconfirmed": 0, "no_definition": 0,
@@ -496,6 +497,7 @@ def queue(db) -> list:
                                 d.char_start, d.char_end
                          FROM concept_verdicts v JOIN concepts c USING(concept_id)
                          JOIN concept_definitions d ON d.concept_id = c.concept_id AND d.status='candidate'
+                              AND d.origin IN ('local','search')
                          WHERE v.category='domain_concept' AND v.definition_status='found'
                          ORDER BY d.strength='defines' DESC, json_extract(v.features_json,'$.sources') DESC,
                                   c.pref_label""").fetchall()

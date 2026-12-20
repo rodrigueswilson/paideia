@@ -110,8 +110,20 @@ The 13 sampled non-concepts were study-specific measures or labels, such as "com
 
 That is about 5,600 extraction tokens per kept entry.
 
+## Import into the store (2026-12-19)
+The owner asked to import the agent entries. Per D-067, they were imported as `candidate` rows by the new stage `corpus/concept_agent.py`, after a same-family Claude review of the 20 pilot spot-check entries. That review found 17 of 20 usable. It does not replace the owner's D-034 check.
+
+- **Recheck:** each of the 929 code-checked entries was checked again against its unit text (offsets, label or alias in the quote, length). All 929 passed, and every stored quote equals its unit text at its offsets.
+- **Grouping:** entries with the same normalized label became one concept. That folds duplicates across book parts and across sources.
+  - 362 labels matched an existing extracted concept, and their definitions were attached to it. 221 of those were already in the local review queue.
+  - 431 labels became new concepts with origin `agent`.
+  - In total, 1,168 concepts now have at least one kept definition, and 53 agent concepts have definitions from two or more sources.
+- **Alias pairs:** 117 pairs where an agent alias names another concept were proposed as `candidate` merges (16 abbreviations, 101 others), never applied. The others are often near-synonyms ("interference" and "negative transfer"), so the graph shows only abbreviation pairs as "same" and the rest as "related".
+- **Isolation:** the local pipeline's verifying pass, queue and evaluation now read only their own rows (origins `local` and `search`). Its rerun leaves agent rows alone, and the local queue was unchanged by the import (596 rows, identical).
+- **Status:** everything stays `candidate`, and `decisions` is empty. The store was backed up first, as `interference.pre-agent-import-20261219.sqlite`.
+- **Graph:** the graph page now reads agent definitions from the store instead of side files: 1,168 concepts, 44 sources.
+
 ## Not done / next decisions (owner)
 - An owner spot-check of at least 20 agent-written entries against the pages (D-034) before this decides a method. A 20-entry pilot sheet is ready.
 - Whether agents replace the local drafter for R3. That needs a further decision under D-067.
-- The 929 kept agent entries are not imported into the store. They are files in Git-ignored data/, and importing them as `candidate` rows is a separate step.
-- **Within-source duplicates across book parts were not merged.** A concept defined in two parts of a book has two entries. Merging is for the import step.
+- Concepts that differ only in wording or by an alias (for example "language transfer" and "transfer") are separate concepts with a `candidate` merge between them. Merging them is a review decision.

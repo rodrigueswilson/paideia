@@ -139,6 +139,11 @@ For future decisions record ID, status, date, approver, context, alternatives, e
   - Every quote is code-checked, a random sample is judged blind, and costs go in the same ledger.
   - Outputs stay in Git-ignored data/ and are not imported into the store.
   - Replacing the local drafter, and importing the entries as `candidate` rows, each still need an owner decision.
+- Import, 2026-12-19 (owner: "import the agent entries into the store"). This was given after the all-sources results and after a same-family Claude review of the 20 pilot spot-check entries (17 of 20 usable), and before the owner's own D-034 spot-check.
+  - The 929 code-checked agent entries are imported as `candidate` rows with origin `agent`. Each quote is checked again at import.
+  - An entry whose normalised label matches an existing seed or extracted concept adds a definition to that concept. Otherwise it creates a new candidate concept.
+  - The local pipeline's reruns leave agent rows alone, and agent rows stay out of the local review queue and its evaluation.
+  - No `decisions` rows are written. Replacing the local drafter still needs an owner decision.
 - Affected requirements: REQ-04, REQ-12, REQ-13.
 - Superseded decision: None. D-017, D-028 and D-033 stay in force outside this pilot.
 

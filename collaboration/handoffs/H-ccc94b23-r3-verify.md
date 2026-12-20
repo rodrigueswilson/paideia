@@ -63,5 +63,14 @@
 - A blind sample of 128 scored 0.88 with a defining span (0.83–0.94); agent `defines` scored 0.86 fully defined.
 - Cost: 4.03M extraction plus 0.28M judging. All D-067 agent work came to 6.43M tokens. The ledger is `agent_costs.json`.
 - Outputs are in `data/retrieval/concepts/verify_20261219/agent_batch3/`, Git-ignored and not imported.
-- Next: the owner's D-034 spot-check; a decision on replacing the local drafter; then an import step that merges duplicates across book parts and sources into `candidate` rows.
+- Next: the owner's D-034 spot-check; a decision on replacing the local drafter; then an import step that merges duplicates across book parts and sources into `candidate` rows. (Done below.)
+
+## Import of agent entries (2026-12-19)
+- The owner asked to import them, recorded under D-067. The new stage `corpus/concept_agent.py` (CLI `python -m corpus.concept_agent --db STORE FOLDER...`) rechecks each entry and groups by normalized label. It attaches a group to an existing concept or creates an origin-`agent` concept, and proposes alias merges as `candidate`.
+- Result: 929 of 929 kept, 362 attached and 431 new, 929 definitions, 117 alias merge candidates. `decisions` is empty, and the integrity check is ok. The backup is `interference.pre-agent-import-20261219.sqlite`.
+- Schema: `concepts.origin` and `concept_definitions.origin` CHECKs now allow `agent`. `widen_check` rebuilds a table in place, keeping its rows and indexes, and ran on the live store.
+- The local pipeline is scoped to its own rows: its verify rerun, queue and hashes ignore `agent` rows, and `build_concepts` keeps agent aliases.
+- Graph: `concept_graph.py` reads agent definitions from the store. The page was rebuilt: 1,168 concepts, 44 sources.
+- Tests: `tests/test_corpus_concept_agent.py` (new, 7 tests) and one fixture updated in `test_corpus_concept_verify.py`. Full suite: 291, OK (7 skipped).
+- Note: the next local verify run will also label the 117 alias merges with the local model, because they are `candidate` merges.
 - **Move before the worktree goes:** copy the whole `data/retrieval/concepts/verify_20261219/` folder, including `agent_batch2`, `agent_batch3` and `agent_costs.json`, to the main checkout's Git-ignored `data/`.

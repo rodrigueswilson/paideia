@@ -50,11 +50,15 @@ class AlignmentRulesTest(unittest.TestCase):
 
     def test_first_mention_inside_a_longer_concept_is_flagged(self):
         db = sqlite3.connect(":memory:")
-        db.execute("CREATE TABLE concepts (pref_label TEXT)")
-        db.executemany("INSERT INTO concepts VALUES (?)", [("voicing",), ("voicing change",), ("second language (L2)",)])
+        db.execute("CREATE TABLE concepts (pref_label TEXT, origin TEXT)")
+        db.executemany("INSERT INTO concepts VALUES (?,?)", [("voicing", "extracted"), ("voicing change", "extracted"),
+                                                              ("second language (L2)", "extracted"),
+                                                              ("voicing contrast", "agent")])
         quote = "The notion of voicing change refers to a consonant with a voicing feature unlike the target."
         self.assertEqual(V.defines_longer_term(db, "voicing", quote), "voicing change")
         self.assertIsNone(V.defines_longer_term(db, "voicing", "Voicing is the vibration of the vocal folds."))
+        # agent concepts (D-067) do not change the local pipeline's checks
+        self.assertIsNone(V.defines_longer_term(db, "voicing", "A voicing contrast separates /p/ from /b/."))
         self.assertIsNone(V.defines_longer_term(db, "L2", "The term second language (L2) refers to any later language."))
 
     def test_tidied_quote_aligns_by_its_opening_only(self):

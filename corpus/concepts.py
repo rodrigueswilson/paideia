@@ -46,7 +46,7 @@ CREATE INDEX IF NOT EXISTS concept_proposals_key ON concept_proposals(norm_key);
 CREATE TABLE IF NOT EXISTS concepts (
     concept_id TEXT PRIMARY KEY, pref_label TEXT NOT NULL, lang TEXT NOT NULL DEFAULT 'en',
     scope_note TEXT, norm_key TEXT NOT NULL,
-    origin TEXT NOT NULL CHECK(origin IN ('seed','extracted')),
+    origin TEXT NOT NULL CHECK(origin IN ('seed','extracted','agent')),
     status TEXT NOT NULL CHECK(status IN ('candidate','accepted','rejected')),
     revision TEXT NOT NULL, stats_json TEXT, seed_refs_json TEXT, run_id TEXT, created_at TEXT NOT NULL
 );
@@ -110,6 +110,7 @@ _ABBREVIATION = re.compile(r"([A-Za-z][A-Za-z\- ]{3,80}?)\s*\(([A-Z][A-Za-z0-9]{
 
 def ensure_schema(db) -> None:
     db.executescript(SCHEMA)
+    widen_check(db, "concepts", "origin IN ('seed','extracted')", "origin IN ('seed','extracted','agent')")
 
 
 def norm_key(term: str) -> str:
@@ -233,6 +234,29 @@ def propose(db, model, extraction_ids, params=None, *, force=False) -> list[dict
 
 # ---------------- concepts, seeds and merges ----------------
 
+def widen_check(db, table: str, old: str, new: str) -> bool:
+    """Rewrite a table whose CHECK still reads ``old`` so it reads ``new``, keeping every row and index.
+
+    SQLite cannot alter a CHECK constraint, so this is the documented rebuild: create the new table, copy the
+    rows, drop the old table and rename. Returns True when the table was rebuilt.
+    """
+    row = db.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone()
+    if row is None or old not in row[0]:
+        return False
+    indexes = [r[0] for r in db.execute("SELECT sql FROM sqlite_master WHERE type='index' AND tbl_name=? "
+                                        "AND sql IS NOT NULL", (table,))]
+    create = re.sub(rf"^CREATE TABLE\s+(\"?){re.escape(table)}\1", f"CREATE TABLE {table}__widen",
+                    row[0].replace(old, new), count=1)
+    with db:
+        db.execute(create)
+        db.execute(f"INSERT INTO {table}__widen SELECT * FROM {table}")
+        db.execute(f"DROP TABLE {table}")
+        db.execute(f"ALTER TABLE {table}__widen RENAME TO {table}")
+        for sql in indexes:
+            db.execute(sql)
+    return True
+
+
 def _revision(*parts) -> str:
     return hash_value(list(parts))[:16]
 
@@ -269,8 +293,10 @@ def build_concepts(db, run_id: str, *, max_mentions: int = 20) -> dict:
     seeds = {r["norm_key"]: r["concept_id"] for r in db.execute("SELECT concept_id, norm_key FROM concepts WHERE origin='seed'")}
     old = [r[0] for r in db.execute("SELECT concept_id FROM concepts WHERE origin='extracted'")]
     for table, column in (("concept_merges", "concept_a"), ("concept_merges", "concept_b"),
-                          ("concept_evidence", "concept_id"), ("concept_aliases", "concept_id")):
+                          ("concept_evidence", "concept_id")):
         db.executemany(f"DELETE FROM {table} WHERE {column}=?", [(c,) for c in old])
+    # agent aliases (D-067) belong to the agent import, which a rebuild leaves alone
+    db.executemany("DELETE FROM concept_aliases WHERE concept_id=? AND origin != 'agent'", [(c,) for c in old])
     db.executemany("DELETE FROM concepts WHERE concept_id=?", [(c,) for c in old])
     created = {"concepts": 0, "keys": len(groups), "keys_without_definition": 0, "string_merges": 0}
     for key, members in sorted(groups.items()):
