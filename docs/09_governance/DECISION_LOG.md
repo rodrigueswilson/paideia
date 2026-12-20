@@ -67,6 +67,7 @@
 | D-064 | Confirmed | R5 read-only agent interface over the retrieval store |
 | D-065 | Confirmed | R3 concept candidates (phase 3 of the extraction redesign, first part) |
 | D-066 | Confirmed | Every PDF that goes into Zotero or the source store carries reviewed printed page labels: `plan-folios` accepts only margin-confirmed folios and flags the rest for review; `paper_import` and `attach_pdf` upload a labelled copy and `ingest` refuses an unreviewed source, unless `--without-folios` is given |
+| D-067 | Confirmed | Bounded agent pilot for R3 concepts (D-028 option b): Claude Code agents list and define concepts in three named retrieval-store sources; code checks every quote; the method changes only by a later decision |
 
 For future decisions record ID, status, date, approver, context, alternatives, evidence, consequence, affected requirements and superseded decision. Do not rewrite history.
 
@@ -114,6 +115,22 @@ For future decisions record ID, status, date, approver, context, alternatives, e
 - Consequence: Commit and publish only reviewed nonprivate files. Keep local setup notes, credentials, databases and private source/learner material ignored. A public repository does not resolve the open source license decision.
 - Affected requirements: REQ-10/11/18 and governance of all public project files.
 - Superseded decision: None.
+
+## D-067 — bounded agent pilot for R3 concepts
+
+- Status/date/approver: Confirmed, 2026-12-19, owner. Asked whether an agent with access to the sources should list and define concepts instead of the local drafter, and told that this sends source text to Anthropic and needs consent: "Yes, pilot it" (task T-ccc94b23).
+- Context: The R3 verifying pass (D-065 as amended) left judgment errors that the local drafter does not catch. These include a quote that defines a longer term, examples given instead of a definition, study-specific variables, and duplicates. It also missed concepts that the drafter never proposed. An external review of the queue (NotebookLM, run by the owner) listed many of them. D-035 is the precedent for a bounded hosted comparison.
+- Alternatives considered: keep the local pipeline only; hosted processing of all sources (needs a later decision); a bounded pilot on named sources (chosen).
+- Consequence:
+  - Named sources: three sources of the retrieval trial store. They are chapter 1 of the trial book `UCL3GI6D`, the phonology paper `6XNQNI52` and the syntax paper `ZQR3NYRB`.
+  - Hosted processor: Claude Code agents run in an owner session, as for D-034 and D-035. No other external service receives source text, and no batch API job is submitted.
+  - Agents read source text only. They write proposals (concept, unit, verbatim quote) to Git-ignored files, and never write to the store.
+  - Code aligns every quote with its unit text under the R3 rules. Quotes that do not align are dropped.
+  - The local pipeline's output for the same sources is the comparison. Both are judged blind by a model of another family or size, and the owner spot-checks a sample under D-034.
+  - Results stay under Git-ignored `data/`. Nothing is accepted without a `decisions` row (D-042).
+  - Using agents beyond these three sources, or replacing the local drafter, needs a later owner decision on the results.
+- Affected requirements: REQ-04, REQ-12, REQ-13.
+- Superseded decision: None. D-017, D-028 and D-033 stay in force outside this pilot.
 
 ## D-066 — printed page labels for every imported PDF
 

@@ -18,7 +18,7 @@
 - This task and handoff
 
 ## Checks actually performed and results
-- Full test suite: 278 tests, OK (7 skipped). The new tests use a scripted model and synthetic stores only.
+- Full test suite: 278 tests, OK (7 skipped); after the v2/v3 checks, 282 tests, OK (7 skipped). The new tests use a scripted model and synthetic stores only.
 - All 548 kept definitions were re-checked against their unit text after the run, and none was misaligned. `decisions` is empty. All 2,529 concepts and 407 merges are still `candidate`.
 - Backup before the run: `interference.pre-r3verify-20261219.sqlite`, beside the store.
 - No write to the ingest store, Zotero, Anki or Obsidian. No new dependency. No source text in committed files.
@@ -30,6 +30,14 @@
 - Coverage: only about 0.35 of real concepts reach the queue. This was measured on the first run's blind-graded sample: 16 of 46.
 - The twelve sources ingested on 2026-12-19 are not in the retrieval store.
 - This session started the Ollama server on loopback. Stop it when it is no longer needed.
+
+## Later work, 2026-12-19 (same session)
+- **v2/v3 verifier checks:** stem match, any-shown-unit and opening alignment, a `longer_term` rule, the table-row cap, failure reasons and hyphenated line breaks. Stage version is now 3, and the store holds the v3 rows.
+- **Snapshots:** `interference.v2-20261219.sqlite` holds the v2 rows. The v1 rows can be rebuilt from commit `2b61e80` with the cache, and the v1 queue ids are in `data/retrieval/concepts/verify_20261219/v1_queue_ids.json`.
+- **Agent pilot (D-067):** three sources, blind Sonnet judges. Agents reached 0.88 precision against 0.78 for local, and found 62 against 29 good concepts. See `docs/08_development/R3_AGENT_PILOT_2026-12-19.md`. The pilot files are under the worktree's `data/retrieval/concepts/verify_20261219/agent_pilot/`: exports, agent outputs, checked outputs, packets, key, judgments and score.
+- **NotebookLM recall list:** `data/retrieval/concepts/verify_20261219/notebooklm/recall_set.json`, names only.
+- **Follow-up:** `checks.locate` normalizes line-break hyphens in the quote but not in the text, which may affect the claim pipeline too. It was not changed here.
+- **Owner asked for next:** a graph view of the verified concepts after the pilot.
 
 ## Next recommended actions
 - Owner spot-check: about 20 concept grades and 10 merge grades from the judgments folder.

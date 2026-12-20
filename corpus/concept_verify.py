@@ -7,11 +7,14 @@ all through the store's ``model_calls`` cache and the loopback drafter (D-033):
    occurs, and gives one category; only ``domain_concept`` counts as a concept.
 2. **Definition.** For each verified concept, a search (the R2 hybrid search by default) finds candidate
    units anywhere in the store; the units of its local defining spans are added. The drafter picks the
-   passage that best says what the term means and copies the words. Code aligns the quote with that unit's
-   text (``corpus.checks.locate``) and requires the term or an alias inside it; otherwise no definition is
-   kept. "No concept without an aligned defining span" still holds, but the span may be in any source.
+   passage that best says what the term means and copies the words. Code aligns the quote with the shown
+   units (``corpus.checks.locate``; the chosen unit first, then the others; failing a full match, the longest
+   opening of at least 60% of its words) and requires the term, an alias or every word of the term by stem
+   inside it. A quote whose first mention of the term belongs to a longer concept ("voicing change" for
+   *voicing*) is not kept. Otherwise no definition is kept, and the reason is recorded. "No concept without an aligned defining span" still holds, but the span may be in any source.
 3. **Confirmation.** A second, independent call sees only the term and the aligned quote and says whether the quote
-   defines it (yes, partial, no). A definition is kept unless the answer is no; its strength comes from this call.
+   defines it (yes, partial, no). A definition is kept unless the answer is no; its strength comes from this call,
+   except that a table row is at most ``partial``.
 4. **Merge labels.** Each merge candidate is labelled same, broader/narrower, related or unrelated.
    Broader/narrower pairs are hierarchy candidates, not merges.
 
@@ -23,17 +26,21 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import random
+import re
 import sys
 
 from . import checks
 from .concepts import ensure_schema as ensure_concept_schema, norm_key
+from .scorer import QUOTE_MARKS
 from .models import CachedModel
 from .runner import Stage, run_stage
 from .store import canonical, hash_value, stable_id
 
-STAGE, VERSION = "concept_verify", "1"
-PARAMS = {"contexts": 3, "context_chars": 260, "search_k": 5, "local_k": 2, "passage_chars": 1600, "max_quote_chars": 500}
+STAGE, VERSION = "concept_verify", "3"
+PARAMS = {"contexts": 3, "context_chars": 260, "search_k": 5, "local_k": 2, "passage_chars": 1600, "max_quote_chars": 500,
+          "min_prefix_share": 0.6}
 
 CATEGORIES = ["domain_concept", "descriptive_phrase", "everyday_word", "study_specific", "test_or_instrument",
               "statistic_or_measure", "person_place_or_language", "fragment_or_garbled", "too_vague"]
@@ -232,26 +239,129 @@ def definition_messages(db, concept, units, params) -> list[dict]:
     return [{"role": "system", "content": SYSTEM}, {"role": "user", "content": body}]
 
 
+_WORD = re.compile(r"[^\W\d_]+", re.UNICODE)
+
+
+def _stem_match(a: str, b: str) -> bool:
+    """Same word, or two long words that share all but their last few letters (epenthesis / epenthetic)."""
+    if a == b:
+        return True
+    return min(len(a), len(b)) >= 6 and len(os.path.commonprefix([a, b])) >= max(6, min(len(a), len(b)) - 3)
+
+
+def term_in_quote(forms: list[str], quote: str) -> bool:
+    """A form of the term is in the quote: as a string, by normalized key, or every word of it by stem."""
+    folded, qwords = quote.casefold(), set(_WORD.findall(quote.casefold()))
+    for form in filter(None, forms):
+        if form.casefold() in folded or norm_key(form) in norm_key(quote):
+            return True
+        words = [w for w in _WORD.findall(form.casefold()) if len(w) >= 3]
+        if words and all(any(_stem_match(w, q) for q in qwords) for w in words):
+            return True
+    return False
+
+
+def defines_longer_term(db, label: str, quote: str) -> str | None:
+    """The longer concept label that the quote's first mention of ``label`` belongs to, if any.
+
+    "The notion of voicing change refers to..." defines *voicing change*, not *voicing*. A longer label
+    that holds ``label`` only as a parenthesised abbreviation ("second language (L2)") does not count.
+    """
+    pattern = re.compile(r"(?<![\w-])" + re.escape(label.casefold()) + r"(?![\w-])")
+    folded = quote.casefold()
+    first = pattern.search(folded)
+    if not first:
+        return None
+    longer = db.execute("SELECT DISTINCT pref_label FROM concepts WHERE instr(lower(pref_label), ?) > 0 "
+                        "AND length(pref_label) > ?", (label.casefold(), len(label))).fetchall()
+    for (other,) in longer:
+        other_f = other.casefold()
+        if f"({label.casefold()})" in other_f or not pattern.search(other_f):
+            continue
+        for match in re.finditer(re.escape(other_f), folded):
+            if match.start() <= first.start() and first.end() <= match.end():
+                return other
+    return None
+
+
+def _wrap_fold(value: str) -> tuple[str, list[int]]:
+    """``scorer.typographic`` folding that also drops a line-break hyphen ("environ- ment"), with offsets."""
+    kept, offsets = [], []
+    n = len(value)
+    for i, ch in enumerate(value):
+        if ch.isspace():
+            continue
+        if ch in "-\u00ad" and 0 < i < n - 1 and value[i - 1].isalpha() and value[i + 1].isspace():
+            j = i + 1
+            while j < n and value[j].isspace():
+                j += 1
+            if j < n and value[j].islower():
+                continue
+        kept.append(ch.translate(QUOTE_MARKS).casefold())
+        offsets.append(i)
+    return "".join(kept), offsets
+
+
+def _locate(quote: str, text: str):
+    """``checks.locate``, then a match that ignores line-break hyphens on either side.
+
+    ``checks.locate`` normalizes the quote (joining "environ- ment" into "environment") but not the text, so a
+    quote copied across a hyphenated line break never aligned with text that keeps the break.
+    """
+    at = checks.locate(quote, text)
+    if at:
+        return at
+    needle = _wrap_fold(quote)[0]
+    if len(needle) < 20:
+        return None
+    folded, offsets = _wrap_fold(text)
+    i = folded.find(needle)
+    if i < 0:
+        return None
+    return offsets[i], offsets[i + len(needle) - 1] + 1, "wrapped"
+
+
+def _align(quote: str, shown: str, min_share: float):
+    """Offsets of the quote in ``shown``; failing that, of its longest aligned opening (at least ``min_share``
+    of its words), so a quote the drafter tidied towards its end still aligns with the words it copied."""
+    at = _locate(quote, shown)
+    if at:
+        return at, "full"
+    words = quote.split()
+    for k in range(len(words) - 1, max(1, int(len(words) * min_share + 0.999)) - 1, -1):
+        at = _locate(" ".join(words[:k]), shown)
+        if at:
+            return at, "prefix"
+    return None, None
+
+
 def align_definition(db, concept, units, answer, params) -> dict | None:
-    """Code check of the drafter's choice: the quote must align with the chosen unit, contain a form of the term
-    and be longer than the term and at most ``max_quote_chars``."""
+    """Code check of the drafter's choice. The quote must align with one of the shown units (the chosen one
+    first), contain a form of the term, be longer than the term and at most ``max_quote_chars``, and not be
+    a definition of a longer concept that contains the term. Failures carry a ``reason``."""
     index = answer["passage"]
     if index == 0 or answer["strength"] == "none" or index > len(units):
         return None
-    unit_id, origin, rank = units[index - 1]
-    text = db.execute("SELECT text FROM units WHERE unit_id=?", (unit_id,)).fetchone()[0]
-    shown = text[: params["passage_chars"]]
-    at = checks.locate(" ".join(answer["quote"].split()), shown)
-    if at is None:
-        return {"status": "failed_check"}
-    quote = text[at[0]:at[1]]
-    forms = [concept["pref_label"], *_aliases(db, concept)]
-    if not any(f.casefold() in quote.casefold() or norm_key(f) in norm_key(quote) for f in forms if f):
-        return {"status": "failed_check"}
+    quote_in = " ".join(answer["quote"].split())
+    order = [index - 1] + [i for i in range(len(units)) if i != index - 1]
+    for i in order:
+        unit_id, origin, rank = units[i]
+        row = db.execute("SELECT text, kind FROM units WHERE unit_id=?", (unit_id,)).fetchone()
+        at, mode = _align(quote_in, row[0][: params["passage_chars"]], params.get("min_prefix_share", 1.0))
+        if at:
+            break
+    else:
+        return {"status": "failed_check", "reason": "not_in_passages"}
+    quote = row[0][at[0]:at[1]]
+    if not term_in_quote([concept["pref_label"], *_aliases(db, concept)], quote):
+        return {"status": "failed_check", "reason": "term_missing"}
     if not len(concept["pref_label"]) + 8 < at[1] - at[0] <= params["max_quote_chars"]:
-        return {"status": "failed_check"}
+        return {"status": "failed_check", "reason": "length"}
+    if defines_longer_term(db, concept["pref_label"], quote):
+        return {"status": "failed_check", "reason": "longer_term"}
     return {"status": "found", "unit_id": unit_id, "char_start": at[0], "char_end": at[1], "quote": quote,
-            "strength": answer["strength"], "origin": origin, "search_rank": rank}
+            "strength": answer["strength"], "origin": origin, "search_rank": rank, "align": mode,
+            "table_row": row[1] == "table_row"}
 
 
 def confirm_messages(concept, quote: str) -> list[dict]:
@@ -302,9 +412,9 @@ def run_verify(model, search, progress=None):
             if found and found["status"] == "found":
                 check = model.generate(confirm_messages(concept, found["quote"]), CONFIRM_SCHEMA)
                 if check["defines"] == "no":
-                    found = {"status": "unconfirmed"}
-                else:
-                    found["strength"] = "defines" if check["defines"] == "yes" else "partial"
+                    found = {"status": "unconfirmed", "reason": "confirm_no"}
+                else:  # a table row gives examples or a gloss, not a definition: at most partial
+                    found["strength"] = "defines" if check["defines"] == "yes" and not found["table_row"] else "partial"
             definitions[concept["concept_id"]] = found
             if progress and n % 100 == 0:
                 progress(f"definitions {n}/{len(verified)}")
@@ -318,15 +428,23 @@ def run_verify(model, search, progress=None):
         db.execute("DELETE FROM concept_merge_verdicts")
         counts = {"concepts": len(concepts), "domain_concept": len(verified), "definitions_found": 0,
                   "definitions_local": 0, "definitions_search": 0, "failed_check": 0, "unconfirmed": 0, "no_definition": 0,
-                  "categories": {}, "merge_relations": {}}
+                  "categories": {}, "merge_relations": {}, "check_reasons": {},
+                  "aligned_by_prefix": 0}
         for concept in concepts:
             cid, category = concept["concept_id"], verdicts[concept["concept_id"]]
             counts["categories"][category] = counts["categories"].get(category, 0) + 1
             found = definitions.get(cid, "unchecked")
             status = ("not_checked" if found == "unchecked" else "none" if found is None
                       else found["status"])
+            feats = features(db, concept)
+            if isinstance(found, dict) and found.get("reason"):
+                feats["check"] = found["reason"]
+                counts["check_reasons"][found["reason"]] = counts["check_reasons"].get(found["reason"], 0) + 1
+            if isinstance(found, dict) and found.get("align") == "prefix":
+                feats["align"] = "prefix"
+                counts["aligned_by_prefix"] += 1
             db.execute("INSERT INTO concept_verdicts VALUES (?,?,?,?,?,?)",
-                       (cid, concept["revision"], category, status, canonical(features(db, concept)), params["_run_id"]))
+                       (cid, concept["revision"], category, status, canonical(feats), params["_run_id"]))
             if status == "found":
                 counts["definitions_found"] += 1
                 counts["definitions_" + found["origin"]] += 1
@@ -538,6 +656,8 @@ def main(argv=None) -> int:
                                                     GROUP BY definition_status""").fetchall()),
             "definition_origin": dict(db.execute("SELECT origin, COUNT(*) FROM concept_definitions GROUP BY origin").fetchall()),
             "definition_strength": dict(db.execute("SELECT strength, COUNT(*) FROM concept_definitions GROUP BY strength").fetchall()),
+            "check_reasons": dict(db.execute("""SELECT json_extract(features_json,'$.check'), COUNT(*) FROM concept_verdicts
+                                                 WHERE json_extract(features_json,'$.check') IS NOT NULL GROUP BY 1""").fetchall()),
             "merge_relations": dict(db.execute("SELECT relation, COUNT(*) FROM concept_merge_verdicts GROUP BY relation").fetchall()),
             "queue": len(queue(db))}, indent=1))
     elif args.command == "sample":

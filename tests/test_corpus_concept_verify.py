@@ -38,6 +38,45 @@ class HelpersTest(unittest.TestCase):
         self.assertEqual((len(one["tuning"]), len(one["held_out"])), (10, 20))
 
 
+class AlignmentRulesTest(unittest.TestCase):
+    """Version 2 checks (2026-12-19): term by stem, longer concept, tidied quotes."""
+
+    def test_term_matches_by_stem_but_not_by_a_short_shared_opening(self):
+        self.assertTrue(V.term_in_quote(["epenthesis"], "An epenthetic vowel is inserted before the cluster."))
+        self.assertTrue(V.term_in_quote(["vowel epenthesis"], "the epenthetic vowel breaks the cluster"))
+        self.assertTrue(V.term_in_quote(["L2"], "The term second language (L2) refers to any later language."))
+        self.assertFalse(V.term_in_quote(["transfer"], "The transition between stages is gradual."))
+        self.assertFalse(V.term_in_quote(["voicing"], "Stops differ in place of articulation."))
+
+    def test_first_mention_inside_a_longer_concept_is_flagged(self):
+        db = sqlite3.connect(":memory:")
+        db.execute("CREATE TABLE concepts (pref_label TEXT)")
+        db.executemany("INSERT INTO concepts VALUES (?)", [("voicing",), ("voicing change",), ("second language (L2)",)])
+        quote = "The notion of voicing change refers to a consonant with a voicing feature unlike the target."
+        self.assertEqual(V.defines_longer_term(db, "voicing", quote), "voicing change")
+        self.assertIsNone(V.defines_longer_term(db, "voicing", "Voicing is the vibration of the vocal folds."))
+        self.assertIsNone(V.defines_longer_term(db, "L2", "The term second language (L2) refers to any later language."))
+
+    def test_tidied_quote_aligns_by_its_opening_only(self):
+        shown = ('The terms "forward transfer" and "reverse transfer" are conventional (see Gass, 1996). '
+                 'Forward transfer is the influence of an earlier language on a later one.')
+        at, mode = V._align("The terms 'forward transfer' and 'reverse transfer' are conventional.", shown, 0.6)
+        self.assertEqual(mode, "prefix")  # quote marks fold; the closing words differ, so only the opening aligns
+        quote = "Forward transfer is the influence of an earlier language on a later language in use."
+        at, mode = V._align(quote, shown, 0.6)
+        self.assertEqual(mode, "prefix")
+        self.assertTrue(shown[at[0]:at[1]].startswith("Forward transfer is the influence"))
+        self.assertEqual(V._align("Something the passage never says about transfer at all.", shown, 0.6), (None, None))
+
+    def test_quote_across_a_hyphenated_line_break_aligns(self):
+        text = "Inflection is a notion concerned with the forms that lexemes take in their syntactic environ- ment of use."
+        for quote in ("forms that lexemes take in their syntactic environ- ment of use",
+                      "forms that lexemes take in their syntactic environment of use"):
+            at, mode = V._align(quote, text, 0.6)
+            self.assertEqual(mode, "full")
+            self.assertTrue(text[at[0]:at[1]].endswith("environ- ment of use"))
+
+
 def _passages(content: str) -> dict[int, str]:
     return {int(n): t for n, t in re.findall(r"^\[(\d+)\] (.*)$", content, flags=re.M)}
 

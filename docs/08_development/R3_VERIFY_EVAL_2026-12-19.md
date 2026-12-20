@@ -77,6 +77,33 @@ The first run's 100 graded candidates were left out of tuning and sampling. Thei
 4. **The `same` label is a usable merge queue (0.88).** The first run had 0.31 `same` among embedding pairs. The `broader_narrower` label is only 0.50, with most misses judged `related`, but its direction is reliable. It can feed hierarchy candidates for R4, but it is not good enough to accept as it stands.
 5. **Single-source concepts are no longer mostly noise.** Their precision rose from 0.16 to 0.52, which supports not cutting them with a source-spread filter.
 
+## Revisions after an external review (v2 and v3, 2026-12-19)
+
+The owner shared a NotebookLM review of the high-confidence slice. Its specific complaints checked out against the data:
+- a quote defining a longer term ("voicing" quoted the definition of *voicing change*);
+- duplicates;
+- table rows that give only examples;
+- one book's descriptions of particular learners' errors;
+- study variables.
+
+Tracing the concepts it listed as missing showed that many had been found but lost at the code check. On the owner's "Fix and rerun", the alignment step changed:
+
+- **v2.**
+  - The quote may align with any shown unit, not only the one the drafter numbered.
+  - If the full quote doesn't align, its longest opening that does (at least 60% of its words) is kept, so a quote the drafter tidied near its end still counts.
+  - The term may match by stem (epenthesis / epenthetic).
+  - A quote whose first mention of the term is part of a longer concept label is rejected (`longer_term`).
+  - A table row is at most `partial`.
+  - Failure reasons are recorded.
+- **v3.** A quote copied across a hyphenated line break ("environ- ment") now aligns. Before, `checks.locate` joined the hyphen in the quote but not in the text, so such a quote never aligned. 167 units have such breaks. `checks.locate` itself is unchanged, and other stages that use it may have the same issue.
+
+Results (v3 against v1):
+- **Queue:** 548 → 596. 65 concepts were added, at 0.49 judged precision (agent pilot report). 16 were removed: duplicates, `longer_term` cases and two non-concepts.
+- **Earlier held-out sample:** of its 100 items, 98 remain, and the 2 removed were judged non-concepts.
+- **Recall on NotebookLM's 121-concept list:** 87 → 89. The list is partly built from our own file, so it flatters us.
+
+Then an agent pilot (D-067) compared Claude Code agents with this pipeline on three sources. See [R3_AGENT_PILOT_2026-12-19.md](R3_AGENT_PILOT_2026-12-19.md).
+
 ## Candidate next steps (not done)
 
 - An owner spot-check of a slice of the agent grades (D-034) before these figures decide a method.
