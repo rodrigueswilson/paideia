@@ -79,7 +79,39 @@ All 139 kept agent entries and all 75 local queue items from these sources were 
 
 That is about 87k tokens per source and about 6,300 extraction tokens per kept entry. For comparison, the pilot cost 266k for extraction and 488k for judging.
 
+## Second extension: all remaining sources (2026-12-19)
+The owner said "Run agents on the remaining sources" (second D-067 extension).
+
+**What ran.** The other 29 articles and both books, the rest of `UCL3GI6D` after chapter 1 and `EWC8QXNL`, Learner English. Each book was split at unit boundaries into 7 parts of up to 100k characters, giving 44 agents in total with the same brief. Every retrieval-store source now has agent entries.
+
+**Code check.** The agents proposed 746 entries and 718 were kept. Of the 28 dropped, 26 had the term missing from the quote and 2 broke the length limit. With the pilot and the first extension, that makes **929 kept entries, or 793 distinct concept labels**.
+
+**Precision.** Four Sonnet judges graded a random sample of 128 kept entries blind; there was no local comparison this time.
+
+| | n | Real concept | With a defining span | Fully defined |
+|---|---|---|---|---|
+| All sampled | 128 | 0.90 (0.84–0.95) | **0.88 (0.83–0.94)** | 0.53 (0.45–0.62) |
+| Agent claimed `defines` | 66 | 0.91 | 0.91 | **0.86 (0.77–0.94)** |
+| Agent claimed `partial` | 62 | 0.89 | 0.86 | 0.18 |
+| Book parts | 66 | 0.91 | 0.89 | 0.62 |
+| Articles | 62 | 0.89 | 0.87 | 0.44 |
+
+The 13 sampled non-concepts were study-specific measures or labels, such as "common phoneme ratio" and "hard word", or terms too vague to stand alone, such as "association" and "argument".
+
+**Learner English.** The worry was that the agents would turn learner-error descriptions into concepts. In the sample, all 18 of its entries were judged real concepts. Its last part gave only one entry: that part is mostly descriptions of Thai learners' errors, which the brief excludes, plus back matter.
+
+**Cost.**
+
+| | Tokens |
+|---|---|
+| Extraction, 44 Opus agents (63k–111k each) | 4.03M |
+| Sample judging, 4 Sonnet agents | 0.28M |
+| **All agent work under D-067** (pilot and both extensions) | **6.43M**: 5.17M extraction, 1.27M judging |
+
+That is about 5,600 extraction tokens per kept entry.
+
 ## Not done / next decisions (owner)
 - An owner spot-check of at least 20 agent-written entries against the pages (D-034) before this decides a method. A 20-entry pilot sheet is ready.
-- Whether to extend agent extraction beyond these thirteen sources, or to replace the local drafter for R3. Both need a further decision under D-067.
-- The 211 kept agent entries from both runs are not imported into the store; they are files in Git-ignored data/. Importing them as `candidate` rows is a separate step.
+- Whether agents replace the local drafter for R3. That needs a further decision under D-067.
+- The 929 kept agent entries are not imported into the store. They are files in Git-ignored data/, and importing them as `candidate` rows is a separate step.
+- **Within-source duplicates across book parts were not merged.** A concept defined in two parts of a book has two entries. Merging is for the import step.

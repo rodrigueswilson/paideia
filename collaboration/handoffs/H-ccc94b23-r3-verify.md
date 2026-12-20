@@ -56,3 +56,12 @@
 - Cost: 874k extraction tokens plus 498k judging, 1.37M in total. The ledger is `data/retrieval/concepts/verify_20261219/agent_costs.json`.
 - Outputs are in `data/retrieval/concepts/verify_20261219/agent_batch2/`, Git-ignored. They are not imported into the store.
 - Next: the owner's D-034 spot-check (`agent_pilot/SPOT_CHECK_AGENT.md`), then an owner decision on going wider or importing.
+
+## Second D-067 extension: all remaining sources (2026-12-19)
+- 44 agents covered 29 articles and the two books, each book in 7 parts. 718 of 746 entries passed the code check.
+- In total there are 929 kept agent entries across all 44 sources, or 793 distinct labels.
+- A blind sample of 128 scored 0.88 with a defining span (0.83–0.94); agent `defines` scored 0.86 fully defined.
+- Cost: 4.03M extraction plus 0.28M judging. All D-067 agent work came to 6.43M tokens. The ledger is `agent_costs.json`.
+- Outputs are in `data/retrieval/concepts/verify_20261219/agent_batch3/`, Git-ignored and not imported.
+- Next: the owner's D-034 spot-check; a decision on replacing the local drafter; then an import step that merges duplicates across book parts and sources into `candidate` rows.
+- **Move before the worktree goes:** copy the whole `data/retrieval/concepts/verify_20261219/` folder, including `agent_batch2`, `agent_batch3` and `agent_costs.json`, to the main checkout's Git-ignored `data/`.

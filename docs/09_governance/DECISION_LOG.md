@@ -134,6 +134,11 @@ For future decisions record ID, status, date, approver, context, alternatives, e
   - The same brief, code check and Git-ignored outputs apply. A blind sample is judged.
   - Agent and judge token use is logged per source.
   - Replacing the local drafter, or going beyond these thirteen sources, still needs a later owner decision.
+- Second extension, 2026-12-19 (owner: "Run agents on the remaining sources"). This was given after the ten-source results (0.84 against 0.63 precision with a span; 1.37M tokens) and still before the owner's D-034 spot-check.
+  - The same method now covers the other 31 retrieval-store sources and the rest of `UCL3GI6D` after chapter 1. The two books are split into parts at unit boundaries.
+  - Every quote is code-checked, a random sample is judged blind, and costs go in the same ledger.
+  - Outputs stay in Git-ignored data/ and are not imported into the store.
+  - Replacing the local drafter, and importing the entries as `candidate` rows, each still need an owner decision.
 - Affected requirements: REQ-04, REQ-12, REQ-13.
 - Superseded decision: None. D-017, D-028 and D-033 stay in force outside this pilot.
 
