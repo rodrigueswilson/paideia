@@ -201,6 +201,7 @@ For future decisions record ID, status, date, approver, context, alternatives, e
   - The environment has no Docling. Docling and chunking keep running in the shared environment.
   - The shared environment and its pins are unchanged.
   - Measured on 6,126 units: Qwen3-Embedding-0.6B embeds them in 39 s and bge-m3 in 15 s, against more than 30 minutes per model on the CPU.
+- Location update, 2026-12-19 (owner-directed move; the decision is unchanged): the environment was moved, unchanged, from the retrieval worktree to `Paideia-retrieval-venv`, beside the main checkout and outside every Git checkout. This was done before that worktree was removed. See [the R5 interface](../08_development/RETRIEVAL_AGENT_INTERFACE.md#where-the-environment-and-store-live).
 - Affected requirements: REQ-14 (implementation evidence only).
 - Superseded decision: None. Operates within D-062.
 
