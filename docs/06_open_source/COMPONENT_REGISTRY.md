@@ -29,3 +29,27 @@ URLs are research starting points carried forward from planning; current availab
 Secondary candidates: OCRmyPDF, EbookLib, Moodle, Open edX, Graphviz, Excalidraw, Markmap, React Flow, Whisper, eSpeak NG, LlamaIndex, Haystack, Ollama, LiteLLM, DuckDB, River and ECharts. Do not introduce without a concrete requirement.
 
 Adoption record fields: candidate ID, exact URL, checked date, version/commit, license file and exceptions, proof-of-concept results, security and dependency review, alternatives, integration/exit costs, disposition, decision ID.
+
+## Retrieval models (D-062), checked 2026-12-13
+
+Local open-weight models for R2 of `docs/08_development/RETRIEVAL_KG_DESIGN_2026-12-13.md`. Each was downloaded once from the official Hugging Face repository at the revision below, and is then loaded offline (`local_files_only`). They run through the `transformers` 4.57 and `torch` 2.15 already installed for Docling; no Python package was added. Licence, revision and size were read from the Hugging Face API on the date above. A security review means loading formats: safetensors for two models. The third model's official repository publishes only a pickle checkpoint; it is loaded by `transformers` with torch's `weights_only` loader, which refuses executable pickles. Unmerged community conversions to safetensors were not used.
+
+| Candidate | Exact source | Revision | Licence | Size / format | Role | Disposition |
+|---|---|---|---|---|---|---|
+| Qwen3-Embedding-0.6B | https://huggingface.co/Qwen/Qwen3-Embedding-0.6B | 97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3 | Apache-2.0 | 1.2 GB, safetensors | Dense embeddings, candidate 1 | Trial (D-062); choice by Q-INT tuning split |
+| bge-m3 | https://huggingface.co/BAAI/bge-m3 | 5617a9f61b028005a4858fdac845db406aefb181 | MIT | 2.3 GB, pytorch_model.bin (weights_only load) | Dense embeddings, candidate 2 | Trial (D-062) |
+| bge-reranker-v2-m3 | https://huggingface.co/BAAI/bge-reranker-v2-m3 | 953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e | Apache-2.0 | 2.3 GB, safetensors | Cross-encoder reranker | Trial (D-062) |
+
+Runtime: the shared Docling environment has a CPU-only `torch`. Under D-063 the models run in a separate, Git-ignored environment with `torch==2.15.0+cu132` from the official PyTorch index, on the RTX 4090; the shared environment is unchanged.
+
+## Agent interface (D-064), checked 2026-12-13
+
+| Candidate | Exact source | Version | Licence | Role | Disposition |
+|---|---|---|---|---|---|
+| MCP Python SDK | https://pypi.org/project/mcp/ (modelcontextprotocol/python-sdk) | 2.3.0 | MIT | Local stdio server for `corpus.mcp_server` | Adopted in the Git-ignored retrieval environment only (D-064) |
+
+Notes:
+- Installing it added 27 packages, among them pydantic, starlette, uvicorn, httpx2, cryptography and pywin32. torch, transformers and numpy were unchanged.
+- Version 2 renamed FastMCP to `MCPServer`. Tools return structured content.
+- Alternatives checked in the retrieval design: `mcp-server-sqlite` is archived; docling-mcp targets Milvus or LlamaIndex; zotero-mcp's extras are AGPL. None was reused.
+- Exit cost is low: the server is about 100 lines over `corpus.access`, which has no MCP dependency.

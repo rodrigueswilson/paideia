@@ -51,6 +51,11 @@
 | D-058 | Confirmed | Paideia's app gets a reusable cmi5 module: a local xAPI LRS and cmi5 launch on the loopback server, stored in SQLite under ignored `data/`. Fraction Quest is its first course: LP2's game is copied in and only its reporting layer changes |
 | D-059 | Confirmed | Assessing a guided multi-step problem: the game checks every answer. The record is unaided first-try success per question, with tries and hints seen. Stage and set results are counts of unaided first-try answers. Game points are kept beside them, not as the assessment. moveOn is Completed; no pass/fail or mastery claim. Records stay local until deleted |
 | D-060 | Confirmed | cmi5 games get a Games section, and each stage of a game (one problem solved one way) is a game post in a new feed page, played inside the post; game posts are a post type of their own, outside the D-023 claim workflow |
+| D-061 | Confirmed | Retrieval phases R0 and R1 |
+| D-062 | Confirmed | Local embedding and reranking models |
+| D-063 | Confirmed | Separate CUDA environment for retrieval models |
+| D-064 | Confirmed | R5 read-only agent interface over the retrieval store |
+| D-065 | Confirmed | R3 concept candidates (phase 3 of the extraction redesign, first part) |
 | D-066 | Confirmed | Every PDF that goes into Zotero or the source store carries reviewed printed page labels: `plan-folios` accepts only margin-confirmed folios and flags the rest for review; `paper_import` and `attach_pdf` upload a labelled copy and `ingest` refuses an unreviewed source, unless `--without-folios` is given |
 
 For future decisions record ID, status, date, approver, context, alternatives, evidence, consequence, affected requirements and superseded decision. Do not rewrite history.
@@ -141,6 +146,85 @@ For future decisions record ID, status, date, approver, context, alternatives, e
   commit or build, listed for review, and the hand-edited plan is reused on the next run. Labelling the Zotero
   PDF itself stays with `paper_import` and `attach_pdf`, which already auto-review.
 
+## D-065 — R3 concept candidates (phase 3 of the extraction redesign, first part)
+
+- Status/date/approver: Confirmed, 2026-12-13, owner ("start R3, concept extraction"). This is the D-029 approval for this bounded part of phase 3; R4 (relations) still needs its own.
+- Numbering: Recorded on its branch as D-062. Renumbered to D-065 under D-032 before merging, because main took D-058 to D-060.
+- Scope: retrieval design section 7.2, in the Git-ignored retrieval trial store only.
+  - The local drafter (`qwen3:14b`, D-033, through the project's loopback Ollama) proposes terms and defining quotes per chunk.
+  - Code aligns every term and quote to the stored text and rejects any that does not align.
+  - A concept candidate is created only where at least one aligned defining span exists.
+  - Merge candidates come from string variants, abbreviations and embedding similarity (R2 model). Nothing merges automatically.
+  - Seeds: the code can import reviewed concept profiles as accepted seeds. The owner decided (2026-12-13) to leave the READ 520 Frameworks seeds out of the interference store for now, because they are a different subject; whether to seed later is to be decided from data.
+- Review gate: D-042 is unchanged. Every machine-proposed concept, alias and merge stays `candidate` until a `decisions` row records a reviewer's decision on its exact revision. Agent relevance judgments made for the precision measurement are evaluation labels, not decisions.
+- Not in scope: relations (R4), external vocabulary matching (ERIC, Wikidata), query expansion from accepted aliases (needs accepted aliases first), and the interference-pattern record (design D6).
+- Affected requirements: REQ-14 (implementation evidence only).
+- Superseded decision: None.
+
+## D-064 — R5 read-only agent interface over the retrieval store
+
+- Status/date/approver: Confirmed, 2026-12-13, owner ("start R5, the read-only agent interface").
+- Numbering: Recorded on its branch as D-061. Renumbered to D-064 under D-032 before merging, because main took D-058 to D-060.
+- Context: Agents read SQLite directly, which couples them to table layouts, risks writes, and returns rows without locators or review states (retrieval design, section 8).
+- Decision:
+  - `corpus.access` is one read-only service layer. It has a CLI, and `corpus.mcp_server` is a local stdio MCP server over the same functions.
+  - Tools: `search`, `passage`, `quote_check`, `source` and `sources`.
+  - Every result carries `review_status` and `derived_by`. The store opens with `mode=ro` and `query_only`.
+  - No write tools are exposed. No paths, extraction settings blobs or Docling JSON are returned.
+  - The design's concept tools (`concept`, `neighbors`, `candidates`) wait for R3–R4.
+- Dependency: the official MCP Python SDK, `mcp==2.3.0` (MIT), in the Git-ignored retrieval environment of D-063 only; the shared environment is unchanged. Its REUSE_POLICY record is in the component registry.
+- Affected requirements: REQ-14 (implementation evidence only).
+- Superseded decision: None.
+
+## D-063 — separate CUDA environment for retrieval models
+
+- Status/date/approver: Confirmed, 2026-12-13, owner ("Install CUDA torch so it uses the 4090").
+- Numbering: Recorded on its branch as D-060. Renumbered to D-063 under D-032 before merging, because main took D-058 to D-060.
+- Context: The shared Docling environment has a CPU-only `torch` 2.15.0 build. D-062 models ran at about 2 units per second on the CPU.
+- Alternatives considered:
+  - Replace torch in the shared environment. Rejected: another session's Docling ingest uses it, and its constraints pin torch.
+  - Stay on the CPU.
+  - A separate environment used only for retrieval models (chosen).
+- Consequence:
+  - A Git-ignored `.venv` in the retrieval worktree holds `torch==2.15.0+cu132` from the official PyTorch index (https://download.pytorch.org/whl/cu132). The torch version matches the Docling pin; cu132 runs on the installed driver, which supports CUDA 13.3.
+  - It also holds `transformers`, `tokenizers`, `safetensors`, `huggingface-hub`, `numpy` and `pypdf`, at the versions pinned in `constraints-docling.txt` and `requirements-docling.txt`.
+  - The environment has no Docling. Docling and chunking keep running in the shared environment.
+  - The shared environment and its pins are unchanged.
+  - Measured on 6,126 units: Qwen3-Embedding-0.6B embeds them in 39 s and bge-m3 in 15 s, against more than 30 minutes per model on the CPU.
+- Affected requirements: REQ-14 (implementation evidence only).
+- Superseded decision: None. Operates within D-062.
+
+## D-062 — local embedding and reranking models
+
+- Status/date/approver: Confirmed, 2026-12-13, owner ("Ok proceed with the local models"), after asking whether local models are good enough.
+- Numbering: Recorded on its branch as D-059. Renumbered to D-062 under D-032 before merging, because main took D-058 to D-060.
+- Context: Design decision D2 in `RETRIEVAL_KG_DESIGN_2026-12-13.md`. Embedding every chunk is an automated pipeline stage, so D-017 and D-028 keep it local unless the owner decides otherwise.
+- Alternatives considered: hosted embeddings for all sources (needs a change to D-017/D-028); a bounded hosted comparison like D-035; local models (chosen).
+- Consequence:
+  - R2 uses local open-weight models only. The candidates are Qwen3-Embedding-0.6B, BAAI/bge-m3 and BAAI/bge-reranker-v2-m3; Qwen3-Embedding-4B and Qwen3-Reranker are optional.
+  - Their weights may be downloaded from Hugging Face. Each passes a REUSE_POLICY check (exact revision, licence, size, source) recorded in the component registry before use.
+  - Models are loaded offline after download and are recorded by repository and revision hash.
+  - They run through the already installed `transformers` and `torch`. Adding sentence-transformers (design decision D1) is not needed and not decided here.
+  - No source text leaves the machine. The choice between candidates is made on the R1 query set's tuning split and confirmed once on held-out.
+  - R2 is approved together with this decision.
+- Affected requirements: REQ-10, REQ-13, REQ-14 (implementation evidence only).
+- Superseded decision: None. Operates within D-017 and D-028.
+
+## D-061 — retrieval phases R0 and R1
+
+- Status/date/approver: Confirmed, 2026-12-13, owner ("Approve R0–R1").
+- Numbering: Recorded on its branch as D-058. Renumbered to D-061 under D-032 before merging, because main took D-058 to D-060.
+- Context: `docs/08_development/RETRIEVAL_KG_DESIGN_2026-12-13.md` proposes phases R0 to R5. The 42 interference papers are not in a corpus store, reference lists and table fragments pollute keyword search, and three phonology papers carry IPA as Private Use glyphs.
+- Alternatives considered: approve R0–R5 together; approve R0–R1 only (chosen); defer until after the interference synthesis.
+- Consequence: Bounded implementation of R0 and R1 is approved:
+  - zones, language tags, source metadata and table rows;
+  - a reviewed remap for symbol-font IPA, applied only to search text, with `nodes.text` kept verbatim;
+  - structure-aware chunks from Docling's installed `HybridChunker`, with exact locators;
+  - FTS5 over chunks and table rows;
+  - a frozen retrieval query set with private judgments.
+  Work goes into a new corpus store under Git-ignored `data/`, built from the ingest store's saved exports, which are opened read-only. Existing stores are not changed, and opening an existing store with `corpus.store.connect` behaves as before. No new dependency, model download or external processing is authorized. R2 needs owner decisions D1 and D2 of the design. R3 and R4 remain phase 3 work under D-029. Any change to `corpus/` or `source_ingest/` behaviour is announced to the LP2 interference study session before merging.
+- Affected requirements: REQ-04, REQ-13, REQ-14 (implementation evidence only).
+- Superseded decision: None.
 ## D-060 — Games section and game posts in the feed
 
 - Status/date/approver: Confirmed, 2026-12-19, owner: "This game can be available in a game section and can also
