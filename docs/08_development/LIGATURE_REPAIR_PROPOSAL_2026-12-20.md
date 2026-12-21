@@ -1,6 +1,6 @@
 # Proposal: repair a PDF text layer that drops ligature letters (D-072)
 
-- Status: **Approved** by the owner, 2026-12-20: option A, keeping the document identity, with the restored letters treated as a correction of the existing quotes (see "Owner's decisions" at the end). **Built and dry-run on copies** (see "Built" and "Dry run"). The real-store run waits for the owner. Nothing in the real stores, Zotero or the PDFs has been changed.
+- Status: **Approved** by the owner, 2026-12-20: option A, keeping the document identity, with the restored letters treated as a correction of the existing quotes (see "Owner's decisions" at the end). **Built, dry-run on copies, and run on the real stores** on 2026-12-20 (see "Run on the real stores"). Zotero and the PDFs are unchanged; the highlight sync waits for the owner to run it in Zotero.
 - Build task: T-c4e81f07-3b92-4a6d-8e15-a9d27f6b0c38. Handoff: H-c4e81f07-ligature-repair-build.
 - Task: T-7e4c19b2-5a83-4d6f-9b21-c0f8e3a7d514. Handoff: H-7e4c19b2-ligature-repair-proposal.
 - Related: D-061 (reviewed glyph remap for symbol fonts), D-066 (folio-labelled Zotero PDFs), D-071 (carrying stored spans to rebuilt units).
@@ -131,7 +131,7 @@ The dry run used copies of both stores, in the worktree's ignored `data/d072-dry
   - 11 get new keys because their quote text was corrected. The sync removes the 11 old highlights as superseded and adds them back with the corrected text.
   - The other sources' skips are unchanged (234 in all).
 
-## Run on the real store (needs the owner's approval)
+## How to run it on the real store
 
 1. Stop the review server and any other writer. Back up `data/source_store/real_sources.sqlite` and `data/retrieval/interference.sqlite`.
 2. Re-ingest the source with the main checkout's `.venv`:
@@ -145,3 +145,18 @@ The dry run used copies of both stores, in the worktree's ignored `data/d072-dry
    Then read it back with `python -m corpus.unit_migration --store … --verify-only --report …`.
 4. Embed the new units with `data/retrieval/embed_all.py` (retrieval environment).
 5. Make the highlight plan, run its sync script in Zotero, and read it back. Then rebuild the concept graph and start the review server again.
+
+## Run on the real stores, 2026-12-20 (owner: "Run it on the real stores")
+
+1. The review server was stopped. Backups, made with the SQLite backup API, pass the integrity check and match the stores' row counts: `real_sources.pre-d072-ligatures-20261220.sqlite` and `interference.pre-d072-ligatures-20261220.sqlite`, each beside its store.
+2. **Re-ingest:** extraction `4a379dcb…` (the dry run's ID), with 10 fixes. Integrity ok. Only that extraction's rows were added (1 extraction, 260 elements, 66 cells, 1 export, 1 dependency); sources, documents and pages are unchanged.
+3. **Migration:** committed, with the dry run's counts. 282 of 282 nodes paired; 21 definitions (13 quotes corrected), 109 evidence rows (9) and 336 proposals moved; 0 lost; readback clean; 0 foreign key violations. Report: `data/retrieval/migrations/d072-ligatures-L7KZL5K8-20261221-022814.md`.
+   - Against the backup, only this source's definitions, evidence and proposals changed. Decisions, concepts and carry-overs are unchanged.
+   - All 1,528 definitions read back; the 4 inexact ones are the owner quotes that differ by whitespace since D-071. `unit_migration --verify-only` reports 0 foreign key violations, and its counts of stored differences are the same as before the run.
+4. **Embeddings:** 61 units embedded with each model; 6,171 of 6,171 units now have both.
+5. **Highlight plan:** `data/retrieval/highlights/highlights-20261220-212907.json`, 1,023 highlights, 11 to remove (superseded), 234 skipped (none from this source).
+   - Its 11 new keys and 11 removals are all this source's corrected quotes. 7 more of its highlights change only their `sortIndex`, which comes from character offsets in the repaired copy; their order on the page is unchanged.
+   - The other differences from the 20:29 plan are 6 review-state changes made since then.
+   - **Not yet done:** running `zotero-sync-highlights-20261220-212907.js` in Zotero, then the readback.
+6. **Graph:** rebuilt with the same counts (1,167 concepts, 44 sources, 1,353 quotes) and the corrected text. The old page is kept as `concept_graph.pre-d072-20261220.html`. Until the sync runs, the 11 replaced quotes link to highlight keys Zotero does not have yet.
+7. **Review server:** restarted on `main` (`0e74973`); its `subset` page shows "The language that has a more restrictive grammar…".

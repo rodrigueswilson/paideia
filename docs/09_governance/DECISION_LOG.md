@@ -121,7 +121,7 @@ For future decisions record ID, status, date, approver, context, alternatives, e
 
 ## D-072 — repair a PDF text layer that drops ligature letters
 
-- Status/date/approver: **Approved** by the owner, 2026-12-20: "option A"; then "Keep identity" and "Correction". Built and dry-run on copies of both stores (see the proposal's "Dry run"); the real-store run waits for the owner.
+- Status/date/approver: **Approved** by the owner, 2026-12-20: "option A"; then "Keep identity" and "Correction". Built, dry-run on copies, and applied to the real stores on 2026-12-20 (owner: "Run it on the real stores"); the Zotero highlight sync waits for the owner.
 - Context: in `L7KZL5K8` the fonts' `ToUnicode` maps give each ligature glyph (`T_h`, `f_i`, `f_l`, `f_f`, `f_f_i`, `f_t`) only its last letter, so the text layer, and every quote from it, reads "he" for "The" and "diicult" for "difficult". A font scan of the 44 source PDFs finds this in that source only. 11 of its 21 concept definitions are visibly damaged, and none has a review decision.
 - Proposal: `docs/08_development/LIGATURE_REPAIR_PROPOSAL_2026-12-20.md`.
 - Decision:

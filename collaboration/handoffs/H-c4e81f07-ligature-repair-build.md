@@ -3,7 +3,7 @@
 - Recipient: owner
 - Task IDs: T-c4e81f07-3b92-4a6d-8e15-a9d27f6b0c38 (follows T-7e4c19b2)
 - Base and resulting revision: `0e74973` (main) → this branch
-- Status: **built and dry-run on copies; the real-store run waits for the owner's approval.**
+- Status: **built, dry-run, and applied to the real stores on 2026-12-20; the Zotero highlight sync waits for the owner.**
 
 ## Work completed
 D-072 option A, as the owner decided (keep the document identity; the restored letters correct the existing rows). The parts are listed in "Built" in `docs/08_development/LIGATURE_REPAIR_PROPOSAL_2026-12-20.md`:
@@ -45,5 +45,10 @@ D-072 option A, as the owner decided (keep the document identity; the restored l
 - `retrieval.build` with `--force` for this source rebuilds from the repaired export, and the concept rows then block it as they do for any source (D-071's note).
 - The dry-run copies in `data/d072-dryrun/` (about 300 MB) can be deleted after the real run.
 
+## Real-store run
+Done on 2026-12-20 after the owner's "Run it on the real stores". Every step and its readback is in "Run on the real stores" in the proposal. Backups: `real_sources.pre-d072-ligatures-20261220.sqlite`, `interference.pre-d072-ligatures-20261220.sqlite`, `concept_graph.pre-d072-20261220.html`.
+
 ## Next recommended actions
-The owner approves the real-store run. Then follow "Run on the real store" in the proposal: stop the review server, back up both stores, re-ingest, migrate, embed, plan the highlights and run the sync script in Zotero, rebuild the graph, and restart the server.
+1. Owner: run `data/retrieval/highlights/zotero-sync-highlights-20261220-212907.js` in Zotero (Tools > Developer > Run JavaScript, async). Then read it back with `python -m corpus.quote_highlights verify` against that plan: 1,023 present, 0 waiting for removal.
+2. Merge PR #43.
+3. Delete `data/d072-dryrun/` in the worktree (about 300 MB).
