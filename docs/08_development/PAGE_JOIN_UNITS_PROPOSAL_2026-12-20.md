@@ -91,18 +91,21 @@ The copy was made with the SQLite backup API. The report is `data/retrieval/migr
 - **Lost (6 rows):**
   - Five are the keyword-list artefact in `7W2J4IUL`: the search quote "orthographic similarity otherwise called interlingual homographs…", with its evidence and proposals. It is not text of the paper (Docling's fused node); the D-070 handoff already asked the owner to reject it. After the split it no longer exists in any unit.
   - One is a `search` candidate in `EWC8QXNL`: "Universal features of Dutch giving rise to a Dutch accent in English are: …". Its paragraph and list now fall in two units with no page join between them.
-  - None of the six has a decision.
+  - None of the six has a decision. Dropping the second one leaves the machine candidate concept "Dutch accent in English" with no quote; its evidence row stays.
 - **Decisions:** 69 rows, 44 targets (latest per target). 5 definition decisions would no longer match their definition and would show it as a candidate again. All are owner decisions of 2026-12-20, on agent quotes whose text is unchanged:
   - reject: `comprehensibility` (`1cdbf3f457ee`);
   - accept: `second language acquisition` (`359249327fd8`), `second language` (`802930810a1f`), `cognates` (`a542de6bb5e7`) and `intelligibility` (`ec1598d8a76c`).
 
   The 8 concept decisions keep matching, because concept revisions are stored strings the migration does not recompute.
 
+Second dry run, with carry-overs (`--drop-lost --carry-decisions --commit` on a new copy, report `d071-units-20261221-005514.md`). The span counts are the same as above. All 5 decisions carried over, in 6 `decision_carryovers` rows (one target had an earlier matching decision as well). 0 decisions show a candidate again. The review state of every definition and concept equals the real store's, except the two dropped candidate quotes and the concept above.
+
 ## Decisions for the owner
 
 1. **Approve the reorder rule** (D-071) for unit builds.
 2. **Decisions on moved definitions.** A definition's revision includes its unit and offsets, so the 5 decisions above stop matching. Options:
-   - **A (recommended): carry-over records.** A new table `decision_carryovers` records `decision_id`, old revision, new revision, `reason = "D-071 unit migration: same text, same strength"` and the migration run. The review screen counts such a decision as made on the new revision and shows "carried over by the D-071 migration". The original decisions stay untouched. A carry-over is written only where the reader text is identical up to whitespace and the strength is unchanged. This needs a small change to `concept_review.state` and its tests, which is not built yet.
+   - **Owner's choice, 2026-12-20: A, carry-over records** (built: `decision_carryovers` in `concept_review`, `--carry-decisions` in the migration).
+   - **A: carry-over records.** A new table `decision_carryovers` records `decision_id`, old revision, new revision, `reason = "D-071 unit migration: same text, same strength"` and the migration run. The review screen counts such a decision as made on the new revision and shows "carried over by the D-071 migration". The original decisions stay untouched. A carry-over is written only where the reader text is identical up to whitespace and the strength is unchanged. `concept_review.latest` gives each decision the set of revisions it counts on (its own plus carry-overs, following chains across later rebuilds); `state` and `repeats` use that set, and the concept page shows "Decision carried over: …" under the quote. The migration carries every decision on the target that matched before, not only the latest, and only for definitions whose span passed the text check (the migration never changes a strength).
    - **B: re-review.** Leave the decisions as they are; the 5 definitions show as candidates and the owner decides them again.
    - Not proposed: writing new decision rows in the owner's name.
 3. **The six lost rows.** Delete them during the migration (`--drop-lost`, as in the dry run), or keep the old units of those rows. Keeping them is not possible with foreign keys on, so the alternative is to run without the join for the two affected sources.

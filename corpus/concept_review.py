@@ -47,8 +47,19 @@ CREATE TABLE IF NOT EXISTS decisions (
 )"""
 
 
+# D-071: when a rebuild of retrieval units moves a definition without changing its text, the migration records
+# that the decision on the old revision carries over to the new one. The decision row is never rewritten.
+CARRYOVERS = """
+CREATE TABLE IF NOT EXISTS decision_carryovers (
+    decision_id TEXT NOT NULL REFERENCES decisions(decision_id), target_kind TEXT NOT NULL, target_id TEXT NOT NULL,
+    from_revision TEXT NOT NULL, to_revision TEXT NOT NULL, reason TEXT NOT NULL, carried_by TEXT NOT NULL,
+    carried_at TEXT NOT NULL, PRIMARY KEY(decision_id, to_revision)
+)"""
+
+
 def ensure_schema(db) -> None:
     db.execute(DECISIONS)
+    db.execute(CARRYOVERS)
     if "detail_json" not in {r[1] for r in db.execute("PRAGMA table_info(decisions)")}:
         db.execute("ALTER TABLE decisions ADD COLUMN detail_json TEXT")
     db.execute("CREATE INDEX IF NOT EXISTS idx_decisions_target ON decisions(target_kind, target_id, decided_at)")
@@ -59,17 +70,54 @@ def latest(db, kind: str) -> dict[str, dict]:
     out = {}
     if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='decisions'").fetchone() is None:
         return out
-    for row in db.execute("""SELECT target_id, revision, decision, reviewer, rationale, decided_at FROM decisions
-                             WHERE target_kind=? ORDER BY decided_at, rowid""", (kind,)):
-        out[row[0]] = dict(zip(("target_id", "revision", "decision", "reviewer", "rationale", "decided_at"), row))
+    for row in db.execute("""SELECT target_id, revision, decision, reviewer, rationale, decided_at, decision_id
+                             FROM decisions WHERE target_kind=? ORDER BY decided_at, rowid""", (kind,)):
+        out[row[0]] = dict(zip(("target_id", "revision", "decision", "reviewer", "rationale", "decided_at",
+                                "decision_id"), row))
+    carried = _carryovers(db, kind)
+    for decision in out.values():
+        _attach_carried(decision, carried.get(decision["decision_id"], []))
     return out
 
 
+def _carryovers(db, kind: str, decision_id: str | None = None) -> dict[str, list[tuple[str, str, str]]]:
+    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='decision_carryovers'").fetchone() is None:
+        return {}
+    sql = "SELECT decision_id, from_revision, to_revision, reason FROM decision_carryovers WHERE target_kind=?"
+    args = [kind]
+    if decision_id is not None:
+        sql += " AND decision_id=?"
+        args.append(decision_id)
+    out: dict[str, list] = {}
+    for row in db.execute(sql + " ORDER BY carried_at, rowid", args):
+        out.setdefault(row[0], []).append(row[1:])
+    return out
+
+
+def _attach_carried(decision: dict, carried: list[tuple[str, str, str]]) -> None:
+    """Add ``revisions``, every revision the decision counts on: its own and those reached by carry-overs from it
+    (a chain, when units were rebuilt more than once), and ``carried``, the reason of each step, in order."""
+    revisions, reasons, grew = {decision["revision"]}, [], True
+    while grew:
+        grew = False
+        for from_revision, to_revision, reason in carried:
+            if from_revision in revisions and to_revision not in revisions:
+                revisions.add(to_revision)
+                reasons.append(reason)
+                grew = True
+    decision["revisions"] = revisions
+    decision["carried"] = reasons
+
+
 def _latest_one(db, kind: str, target_id: str) -> dict | None:
-    row = db.execute("""SELECT revision, decision, rationale, detail_json FROM decisions
+    row = db.execute("""SELECT revision, decision, rationale, detail_json, decision_id FROM decisions
                         WHERE target_kind=? AND target_id=? ORDER BY decided_at DESC, rowid DESC LIMIT 1""",
                      (kind, target_id)).fetchone()
-    return dict(zip(("revision", "decision", "rationale", "detail_json"), row)) if row else None
+    if not row:
+        return None
+    decision = dict(zip(("revision", "decision", "rationale", "detail_json", "decision_id"), row))
+    _attach_carried(decision, _carryovers(db, kind, decision["decision_id"]).get(decision["decision_id"], []))
+    return decision
 
 
 def repeats(db, kind: str, target_id: str, revision: str, decision: str, rationale: str = "",
@@ -82,7 +130,7 @@ def repeats(db, kind: str, target_id: str, revision: str, decision: str, rationa
     if current_revision(db, kind, target_id) != revision:
         return False  # let decide() refuse the stale revision
     last = _latest_one(db, kind, target_id)
-    if last is None or last["revision"] != revision or last["decision"] != decision:
+    if last is None or revision not in last["revisions"] or last["decision"] != decision:
         return False
     if (last["rationale"] or "") != rationale.strip():
         return False
@@ -93,9 +141,16 @@ def repeats(db, kind: str, target_id: str, revision: str, decision: str, rationa
 def state(decision: dict | None, revision: str) -> str:
     if decision is None:
         return "candidate"
-    if decision["revision"] != revision:
+    if revision not in decision.get("revisions", {decision["revision"]}):
         return "candidate"  # decided on an older revision; the candidate changed since
     return STATE[decision["decision"]]
+
+
+def carried(decision: dict | None, revision: str) -> list[str]:
+    """Why a decision counts on this revision though it was made on another (D-071 carry-overs), else []."""
+    if decision is None or decision["revision"] == revision or revision not in decision.get("revisions", ()):
+        return []
+    return decision.get("carried", [])
 
 
 def definition_revision(d) -> str:
@@ -144,6 +199,7 @@ def _definitions(db, concept_id: str) -> list[dict]:
         d["end"] = page_breaks.definition_end(db, d["definition_id"])
         d["revision"] = definition_revision(d)
         d["status"] = state(decided.get(d["definition_id"]), d["revision"])
+        d["carried"] = carried(decided.get(d["definition_id"]), d["revision"])
         out.append(d)
     return out
 
@@ -163,8 +219,10 @@ def grouped_definitions(db, concept_id: str) -> list[dict]:
             continue
         twin["members"].append(d)
         if ((d["strength"] == "defines", len(d["quote"])) > (twin["strength"] == "defines", len(twin["quote"]))):
-            twin.update({k: v for k, v in d.items() if k not in ("members", "definition_id", "revision", "status")})
+            twin.update({k: v for k, v in d.items() if k not in ("members", "definition_id", "revision", "status",
+                                                                 "carried")})
     for g in groups:
+        g["carried"] = sorted({reason for m in g["members"] for reason in m.get("carried", [])})
         g["found_by"] = sorted({m["origin"] for m in g["members"]})
         states = {m["status"] for m in g["members"]}
         g["status"] = states.pop() if len(states) == 1 else "mixed"

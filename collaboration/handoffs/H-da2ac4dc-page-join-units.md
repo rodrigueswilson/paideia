@@ -26,6 +26,8 @@
   - a no-change rebuild keeping every unit ID;
   - `_boundary_part`.
 
+- **Decision carry-over (owner's choice A, 2026-12-20):** table `decision_carryovers` (decision, target, from and to revision, reason, writer, time) in `concept_review.ensure_schema`. `latest` and `_latest_one` attach the revisions each decision counts on, following chains; `state`, `repeats` and the concept page ("Decision carried over: …") use them. The migration writes carry-overs only with `--carry-decisions`, for definitions whose span passed the text check; decision rows are never changed. Tests: the migration test with carry-over, a chain/limits unit test, and a review-screen test.
+
 ## Dry run (store copy, not the real store)
 - Copy: `C:\Users\rodri\AppData\Local\Temp\claude\s\980932893189\scratchpad\store\interference.d071-dryrun.sqlite`, made with the SQLite backup API from a read-only connection. It is a scratchpad file, which cleanup may remove.
 - Command (Docling environment):
@@ -46,8 +48,11 @@
   - `concept_review.concept_detail` loads for all 1,167 concepts.
   - The `false cognates` owner quote sits in one unit on p. 974, with nothing left out.
 
+- Second dry run with `--carry-decisions` on a new copy (`interference.d071-dryrun2.sqlite`, report `d071-units-20261221-005514.md`): the same span counts; 5 of 5 decisions carried over (6 rows); every definition's and concept's review state equals the real store's, except the 2 dropped candidate quotes and the candidate concept "Dutch accent in English", which is left with no quote.
+
 ## Checks actually performed and results
-- `G:\Paideia-retrieval-venv`: `python -m unittest discover -s tests` → 355 tests, OK, 40 skipped (docling-core is not installed there).
+- `G:\Paideia-retrieval-venv`: `python -m unittest discover -s tests` → 357 tests, OK, 41 skipped (docling-core is not installed there); after the carry-over change, `test_corpus_concept_review` 21 OK.
+- `G:\Paideia\.venv`: `discover -s tests -p "test_corpus_*.py"` → 217 tests OK, 2 skipped.
 - `G:\Paideia\.venv` (discover, per file): `test_corpus_retrieval`, `test_corpus_page_breaks`, `test_corpus_page_join_units`, `test_corpus_quote_highlights` and `test_corpus_access` all OK.
 - Read-only scans of the real store (`mode=ro`): the join candidates and the rule's choices, printed and reviewed while designing the rule.
 
@@ -62,13 +67,12 @@
 - A section heading between the two parts is moved with the page material. The continuation then sits under the previous heading, which is right for a sidebar title. A real heading on page *p* followed by text Docling read early would be moved too; none was seen.
 
 ## Next steps
-1. The owner answers the questions in the proposal: the rule; decision carry-over (A) or re-review (B); dropping the 6 lost rows.
+1. The owner answers the open questions in the proposal: the rule; dropping the 6 lost rows. (Carry-over: chosen, built.)
 2. If approved:
-   - for option A, build `decision_carryovers` and the review-state change, with tests;
    - stop other writers;
    - make a fresh dry run;
    - back up the store;
-   - run with `--commit` (and `--drop-lost` if approved);
+   - run with `--commit --carry-decisions` (and `--drop-lost` if approved);
    - run `--verify-only` and record the readback;
    - re-embed the units without vectors (retrieval environment);
    - rebuild the concept graph and highlight plan, and confirm no highlight key changed.

@@ -128,7 +128,8 @@ For future decisions record ID, status, date, approver, context, alternatives, e
   - Units stage version 4.
   - A migration (`corpus.unit_migration`) carries quotes, evidence and proposals to the new units, re-checking each one, and reports any that do not carry over.
 - Dry run on a store copy, 2026-12-21 UTC: 27 joins applied in 14 sources and 53 kept. 247 definitions moved and 2 lost (neither real text the owner relies on). 5 owner decisions would no longer match their moved definition.
-- Open for the owner: approve the rule; choose between carry-over records and re-review for those decisions; approve deleting the 6 lost rows; then a backup, the run and a readback.
+- Owner, 2026-12-20: decisions on moved definitions carry over by recorded `decision_carryovers` rows (option A); the decision rows are never rewritten.
+- Open for the owner: approve the rule; approve deleting the 6 lost rows; then a backup, the run and a readback.
 - Affected requirements: REQ-09, REQ-13, REQ-14.
 - Superseded decision: None. It would amend D-061's units stage.
 

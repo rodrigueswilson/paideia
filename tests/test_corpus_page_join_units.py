@@ -194,6 +194,37 @@ class PageJoinUnitsTest(unittest.TestCase):
         self.assertEqual((check["mismatched"], check["foreign_key_violations"]),
                          ({"definitions": 0, "evidence": 0, "proposals": 0}, 0))
 
+    def test_migration_carries_decisions_over_when_asked(self):
+        self.s = Store(self.tmp.name, document(), page_joins=False)
+        db = self.s.db
+        f = P.across(db, "x1", QUOTE)[0]
+        with db:
+            db.execute("""INSERT INTO concepts (concept_id, pref_label, norm_key, origin, status, revision, created_at)
+                          VALUES ('c1','false cognates','false cognate','agent','candidate','rev1','now')""")
+            db.execute("""INSERT INTO concept_definitions VALUES ('d1','c1','rev1',?,?,?,?,'defines','owner',NULL,
+                          'candidate','run')""", (f["unit_id"], f["char_start"], f["char_end"], f["quote"]))
+            db.execute("INSERT INTO concept_definition_ends VALUES ('d1',?,?)", (f["end_unit_id"], f["end_char"]))
+            revision = R.current_revision(db, "concept_definition", "d1")
+            decision_id = R.decide(db, kind="concept_definition", target_id="d1", revision=revision,
+                                   decision="accept", reviewer="owner", at="2026-12-20T00:00:00+00:00")
+        before = [tuple(r) for r in db.execute("SELECT * FROM decisions")]
+        db.isolation_level = None
+        db.execute("BEGIN IMMEDIATE")
+        db.execute("PRAGMA defer_foreign_keys=ON")
+        report = M.migrate(db, self.s.load, {}, carry_decisions=True)
+        db.execute("COMMIT")
+        P.clear_cache()
+        row = next(r for r in report["decisions"] if r["target_id"] == "d1")
+        self.assertEqual(row["status"], "carried over to the moved definition")
+        self.assertEqual([tuple(r) for r in db.execute("SELECT * FROM decisions")], before)  # never rewritten
+        new_revision = R.current_revision(db, "concept_definition", "d1")
+        carry = db.execute("SELECT decision_id, from_revision, to_revision, reason FROM decision_carryovers").fetchall()
+        self.assertEqual([tuple(c) for c in carry], [(decision_id, revision, new_revision, M.CARRY_REASON)])
+        group = R.grouped_definitions(db, "c1")[0]
+        self.assertEqual((group["status"], group["carried"]), ("accepted", [M.CARRY_REASON]))
+        # deciding the same again on the new revision is a repeat, not a new row
+        self.assertTrue(R.repeats(db, "concept_definition", "d1", new_revision, "accept"))
+
     def test_migration_rolls_back_cleanly_when_nothing_changes(self):
         self.s = Store(self.tmp.name, document(fused=False), page_joins=True)
         db = self.s.db
@@ -205,6 +236,19 @@ class PageJoinUnitsTest(unittest.TestCase):
         db.execute("ROLLBACK")
         self.assertEqual(sum(e["removed"] + e["added"] for e in report["extractions"]), 0)
         self.assertEqual(sorted(r[0] for r in db.execute("SELECT unit_id FROM units")), ids)
+
+
+class CarryOverStateTest(unittest.TestCase):
+    def test_carry_over_chain_and_its_limits(self):
+        decision = {"revision": "r1", "decision": "accept"}
+        R._attach_carried(decision, [("r2", "r3", "second rebuild"), ("r1", "r2", "first rebuild"),
+                                     ("rx", "r4", "another decision's")])
+        self.assertEqual(decision["revisions"], {"r1", "r2", "r3"})
+        self.assertEqual(R.state(decision, "r3"), "accepted")
+        self.assertEqual(R.carried(decision, "r3"), ["first rebuild", "second rebuild"])
+        self.assertEqual(R.carried(decision, "r1"), [])
+        self.assertEqual(R.state(decision, "r4"), "candidate")  # not reached from this decision's revision
+        self.assertEqual(R.state({"revision": "r1", "decision": "reject"}, "r1"), "rejected")  # no carry-overs
 
 
 class BoundaryPartTest(unittest.TestCase):

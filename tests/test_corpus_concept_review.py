@@ -322,6 +322,24 @@ class ReviewServerTest(unittest.TestCase):
         with closing(sqlite3.connect(self.path)) as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM decisions").fetchone()[0], 2)  # d1 and d2 once each
 
+    def test_a_carried_over_decision_counts_and_says_so(self):
+        with closing(sqlite3.connect(self.path)) as db:
+            db.row_factory = sqlite3.Row
+            R.ensure_schema(db)
+            decision_id = "dec-old"  # made before the definition moved, so written as a row here
+            db.execute("""INSERT INTO decisions (decision_id, target_kind, target_id, revision, decision, reviewer,
+                          decided_at) VALUES (?,?,?,?,?,?,?)""", (decision_id, "concept_definition", "d3",
+                                                                   "old-revision", "accept", "owner", "2026-12-20"))
+            current = R.current_revision(db, "concept_definition", "d3")
+            db.execute("INSERT INTO decision_carryovers VALUES (?,?,?,?,?,?,?,?)",
+                       (decision_id, "concept_definition", "d3", "old-revision", current,
+                        "D-071 unit migration", "test", "2026-12-21T00:00:00+00:00"))
+            db.commit()
+            self.assertTrue(R.repeats(db, "concept_definition", "d3", current, "accept"))
+        _, page = self.form("/concept/c1")
+        self.assertIn("Decision carried over: D-071 unit migration", page)
+        self.assertIn('<span class="tag status-accepted">accepted</span></legend>', page)
+
     def test_quote_citation_shows_author_year_title_and_page(self):
         _, page = self.form("/concept/c1")
         self.assertIn("(2008). <i>Transfer Book</i>, p. 12.", page)

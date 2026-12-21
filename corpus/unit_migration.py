@@ -231,7 +231,10 @@ def rebuild_units(db, load_document, remap, report) -> None:
                             if has_embeddings else 0}
 
 
-def remap_spans(db, snap, old_map, report) -> None:
+CARRY_REASON = "D-071 unit migration: the quote moved to rebuilt units with the same text and strength"
+
+
+def remap_spans(db, snap, old_map, report, carry_decisions: bool = False) -> None:
     """Move every stored span to the new units where it stands for the same text; report the rest."""
     from .concept_review import current_revision
 
@@ -424,6 +427,17 @@ def remap_spans(db, snap, old_map, report) -> None:
         now_ = new_revision.get(target, before.get(target)) == dec["revision"]
         status = ("unchanged" if was and now_ else "stale before" if not was
                   else "no longer matches: shows as candidate again")
+        if status.startswith("no longer") and carry_decisions and target in new_revision:
+            # only spans that passed the text check reach new_revision; the strength is never changed here.
+            # Every decision on the target that counted before is carried, so its history reads the same.
+            from .concept_review import CARRYOVERS
+            db.execute(CARRYOVERS)
+            for earlier in snap["decisions"]:
+                if (earlier["target_kind"], earlier["target_id"], earlier["revision"]) == (kind, target, dec["revision"]):
+                    db.execute("""INSERT OR IGNORE INTO decision_carryovers VALUES (?,?,?,?,?,?,?,?)""",
+                               (earlier["decision_id"], kind, target, dec["revision"], new_revision[target],
+                                CARRY_REASON, "corpus.unit_migration", now()))
+            status = "carried over to the moved definition"
         row = db.execute("""SELECT c.pref_label, d.quote, d.origin FROM concept_definitions d
                             JOIN concepts c USING(concept_id) WHERE d.definition_id=?""", (target,)).fetchone()
         rows.append({"kind": kind, "target_id": target, "decision": dec["decision"], "status": status,
@@ -472,8 +486,12 @@ def verify(db) -> dict:
             "foreign_key_violations": len(db.execute("PRAGMA foreign_key_check").fetchall())}
 
 
-def migrate(db, load_document, remap) -> dict:
-    """Run the migration inside the caller's open transaction (foreign keys deferred) and return the report."""
+def migrate(db, load_document, remap, carry_decisions: bool = False) -> dict:
+    """Run the migration inside the caller's open transaction (foreign keys deferred) and return the report.
+
+    With ``carry_decisions`` (D-071, owner's choice), a decision that matched a definition before and no longer
+    does only because the definition moved, with the same text and strength, is carried over by a
+    ``decision_carryovers`` row; the decision row itself is never changed."""
     report = {"migration": "D-071", "units_version": retrieval.UNITS_VERSION, "extractions": [], "spans": {}}
     snap = snapshot(db)
     old_map = _unit_map(db)
@@ -486,7 +504,7 @@ def migrate(db, load_document, remap) -> dict:
         rebuild_units(db, load_document, remap, report)
     finally:
         retrieval.ensure_schema = ensure_schema
-    remap_spans(db, snap, old_map, report)
+    remap_spans(db, snap, old_map, report, carry_decisions)
     violations = db.execute("PRAGMA foreign_key_check").fetchall()
     report["foreign_key_violations"] = len(violations)
     by_table: dict[str, int] = {}
@@ -525,9 +543,12 @@ def summary_markdown(report: dict) -> str:
                      f"standing for their stored text before: {r['mismatched_before']}; new: "
                      f"{ {k: len(v) for k, v in r['new_mismatches'].items()} }; foreign key violations "
                      f"{r['foreign_key_violations']}.")
-    stale = [r for r in report["decisions"] if r["status"].startswith("no longer")]
-    lines += [f"- Decisions (latest per target): {len(report['decisions'])}; {len(stale)} no longer match their "
-              "definition and would show it as a candidate again.", "", "## Extractions with changed units", "",
+    stale = [r for r in report["decisions"] if r["status"].startswith(("no longer", "carried"))]
+    moved = sum(r["status"].startswith("carried") for r in report["decisions"])
+    lines += [f"- Decisions (latest per target): {len(report['decisions'])}; {len(stale)} on definitions that moved, "
+              + (f"{moved} carried over (decision_carryovers), " if moved else "")
+              + f"{len(stale) - moved} showing their definition as a candidate again.", "",
+              "## Extractions with changed units", "",
               "| Source | Units before | after | kept | removed | added | joins | split |", "|---|---|---|---|---|---|---|---|"]
     for e in changed:
         lines.append(f"| {e['key']} | {e['units_before']} | {e['units_after']} | {e['kept']} | {e['removed']} | "
@@ -539,8 +560,8 @@ def summary_markdown(report: dict) -> str:
         lines += ["", "## Whitespace-only differences", ""] + [
             f"- `{x['definition_id'][:12]}`: {x['before']!r} → {x['after']!r}" for x in s["whitespace_only"]]
     if stale:
-        lines += ["", "## Decisions that no longer match", ""] + [
-            f"- {r['decision']} by {r['reviewer']} ({r['decided_at'][:10]}) on `{r['target_id'][:12]}` "
+        lines += ["", "## Decisions on moved definitions", ""] + [
+            f"- {r['status']}: {r['decision']} by {r['reviewer']} ({r['decided_at'][:10]}) on `{r['target_id'][:12]}` "
             f"({r['concept']}, {r['origin']}{', lost' if r['lost'] else ''}): {r['quote']!r}" for r in stale]
     return "\n".join(lines) + "\n"
 
@@ -554,6 +575,8 @@ def main(argv=None) -> int:
     parser.add_argument("--drop-lost", action="store_true",
                         help="Delete the rows reported lost, so the foreign keys hold (owner approval needed)")
     parser.add_argument("--verify-only", action="store_true", help="Only run the readback check on the store")
+    parser.add_argument("--carry-decisions", action="store_true",
+                        help="Record carry-overs for decisions on definitions that moved with the same text")
     args = parser.parse_args(argv)
     from . import convert
 
@@ -569,7 +592,7 @@ def main(argv=None) -> int:
     db.execute("PRAGMA defer_foreign_keys=ON")
     try:
         baseline = verify(db)["mismatched_ids"]
-        report = migrate(db, convert.load_document, remap)
+        report = migrate(db, convert.load_document, remap, args.carry_decisions)
         report["store"] = args.store.name
         if args.drop_lost:
             drop_lost(db, report)
