@@ -15,13 +15,14 @@ import json
 import os
 from pathlib import Path
 import sqlite3
+import tempfile
 import zlib
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, unquote, urlsplit
 from urllib.request import Request, urlopen
 
 from book_chapters.pipeline import Zotero, digest
-from . import folio_plan, page_map
+from . import folio_plan, ligatures, page_map
 from .dependencies import canonical_versions, dependency_versions, versions_sha256
 
 SCHEMA_VERSION = 1
@@ -196,7 +197,7 @@ def docling_converter(settings=None):
     options = PdfPipelineOptions()
     settings = settings or OPTIONS
     for name, value in settings.items():
-        if name in {"ocr_mode", "ocr_language"}:
+        if name in {"ocr_mode", "ocr_language", "ligature_repair"}:
             continue
         setattr(options, name, value)
     if settings.get("ocr_mode") == "tesseract_full_page":
@@ -375,6 +376,19 @@ class IngestStore:
                     for name in ("sources", "documents", "extractions", "elements", "table_cells")}
 
 
+def ligature_repair(path: Path, settings: dict, folder: Path) -> tuple[Path, dict]:
+    """The PDF Docling should read, and the extraction settings (D-072).
+
+    When a font of the PDF maps ligature glyphs to their last letter only, Docling reads a repaired copy written
+    in ``folder``, and the settings record the repair, so the extraction ID names it. The source's bytes, and so
+    its document ID, are unchanged. Otherwise the PDF itself, with the settings unchanged."""
+    if not any(row["status"] == "wrong" for row in ligatures.scan(path)):
+        return path, settings
+    repaired = Path(folder) / f"{digest(path)}.repaired.pdf"
+    record = ligatures.repair(path, repaired)
+    return repaired, {**settings, "ligature_repair": {"method": record["method"], "fixes": record["fixes"]}}
+
+
 def missing_folios(verified, plans, parent):
     """Sources whose PDF has no reviewed printed folio plan, directly or through its parent book."""
     return [source["zotero_item_key"] for source, path in verified
@@ -416,6 +430,9 @@ def ingest(manifest_path: Path, db_path: Path, commit=False, client=None, conver
     folios = {**({"folio_plans_made": {key: str(path) for key, (path, _) in made.items()}} if made else {}),
               **({"folio_review_needed": {key: {"plan": str(path), "pdf_pages": folio_plan.page_ranges(pages)}
                                           for key, (path, pages) in pending.items()}} if pending else {})}
+    repairs = sorted(source["zotero_item_key"] for source, path in verified
+                     if any(row["status"] == "wrong" for row in ligatures.scan(path)))
+    folios = {**folios, **({"ligature_repairs": repairs} if repairs else {})}
     if not commit:
         if parent or plans:
             for source, path in verified:
@@ -433,12 +450,13 @@ def ingest(manifest_path: Path, db_path: Path, commit=False, client=None, conver
     store = IngestStore(db_path)
     converters = {}
     results = []
+    scratch = tempfile.TemporaryDirectory(prefix="paideia-ligatures-")
     for source, path in verified:
         pages = page_map.records(source, path, parent)
         if digest(path) != source["source_sha256"]:
             raise ValueError("Source PDF changed during page indexing")
         review = page_map.select_review(source, pages, plans, parent)
-        settings = settings_for(source)
+        read_path, settings = ligature_repair(path, settings_for(source), Path(scratch.name))
         settings_json = json.dumps(settings, sort_keys=True)
         extraction_id = stable_id(source["source_sha256"], "docling", version, settings_json)
         if store.has_extraction(extraction_id):
@@ -451,7 +469,7 @@ def ingest(manifest_path: Path, db_path: Path, commit=False, client=None, conver
         if converter is None and mode not in converters:
             converters[mode] = docling_converter(settings)
         active_converter = converter or converters[mode]
-        result = active_converter.convert(str(path))
+        result = active_converter.convert(str(read_path))
         if getattr(result.status, "value", result.status) != "success":
             raise RuntimeError(f"Docling did not complete source {source['zotero_item_key']}: {result.status}")
         if digest(path) != source["source_sha256"]:
@@ -459,7 +477,9 @@ def ingest(manifest_path: Path, db_path: Path, commit=False, client=None, conver
         if parent:
             parent.verify_unchanged()
         counts = store.store(source, result.document, version, settings, pages, review)
-        results.append({**counts, "status": "ingested"})
+        repaired = {"ligature_repair": len(settings["ligature_repair"]["fixes"])} if "ligature_repair" in settings else {}
+        results.append({**counts, **repaired, "status": "ingested"})
+    scratch.cleanup()
     return {"results": results, "database": store.summary(), **folios}
 
 
