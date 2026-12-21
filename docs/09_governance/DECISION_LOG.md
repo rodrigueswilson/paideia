@@ -121,13 +121,14 @@ For future decisions record ID, status, date, approver, context, alternatives, e
 
 ## D-072 — repair a PDF text layer that drops ligature letters
 
-- Status/date/approver: **Approved** by the owner, 2026-12-20: "option A"; then "Keep identity" and "Correction". Not yet built or applied.
+- Status/date/approver: **Approved** by the owner, 2026-12-20: "option A"; then "Keep identity" and "Correction". Built and dry-run on copies of both stores (see the proposal's "Dry run"); the real-store run waits for the owner.
 - Context: in `L7KZL5K8` the fonts' `ToUnicode` maps give each ligature glyph (`T_h`, `f_i`, `f_l`, `f_f`, `f_f_i`, `f_t`) only its last letter, so the text layer, and every quote from it, reads "he" for "The" and "diicult" for "difficult". A font scan of the 44 source PDFs finds this in that source only. 11 of its 21 concept definitions are visibly damaged, and none has a review decision.
 - Proposal: `docs/08_development/LIGATURE_REPAIR_PROPOSAL_2026-12-20.md`.
 - Decision:
   - **Option A.** An ingest check reports wrong ligature maps. A repair step writes a copy of the PDF whose map gives each named single-letter ligature all its letters, using only the glyph names in the font's own encoding, and records each change and both file hashes. Docling reads the repaired copy.
   - **Keep identity.** The source keeps its document ID (the original Zotero file's hash), and the Zotero file is not changed. The repair is recorded as a step of the new extraction.
   - **Correction.** Stored quotes, evidence and proposals move to the repaired text as the same rows, as D-071 moved spans. A span carries over only when its new text equals its old text with nothing but the repair's letters inserted; any other is reported and left as it was.
+- Built: `source_ingest.ligatures` (check and repair), the repair at ingest, `corpus.ligature_migration`, and the repaired text layer for highlight planning. Dry run on copies: 21 definitions moved (13 quotes corrected), 109 evidence rows, 336 proposals, 0 lost, a clean readback; the 19 highlights keep their positions, and the 11 with corrected text are replaced.
 - Alternatives: B (also replace the Zotero attachment), C (OCR; rejected), D (flag only).
 - Evidence: on a copy, all 28 pages render pixel-identical, and pdfium and Docling 2.154.0 (same 247 text items, same 4 tables) differ only by 162 "T", 204 "f" and 20 "ff" inserted.
 - Affected requirements: REQ-13, REQ-14.

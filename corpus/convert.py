@@ -147,6 +147,12 @@ def convert(db, path: Path, document_id: str, *, converter=None, trial_version=N
     """
     version = docling_version(trial_version)
     settings = dict(OPTIONS)
+    if converter is None:
+        from source_ingest import ligatures
+
+        if any(row["status"] == "wrong" for row in ligatures.scan(path)):
+            raise ValueError("A font of this PDF maps ligature glyphs to their last letter only (D-072); ingest it "
+                             "with source_ingest, which reads a repaired copy, then build from the ingest store")
     extraction_id = extraction_for_conversion(document_id, version, settings)
     if db.execute("SELECT 1 FROM extractions WHERE extraction_id=?", (extraction_id,)).fetchone():
         return extraction_id, False, {}

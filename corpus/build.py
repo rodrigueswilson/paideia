@@ -219,9 +219,14 @@ def build_from_ingest(db_path, source_db_path, *, zotero_library_id: int, zotero
                                                           extraction_id=extraction_id)
         if not source_db.execute("SELECT 1 FROM sqlite_master WHERE name='docling_exports'").fetchone():
             raise ValueError("The ingest store predates saved Docling exports; rebuild from the PDF")
-        saved = [row[0] for row in source_db.execute(
-            """SELECT e.extraction_id FROM extractions e JOIN docling_exports x USING(extraction_id)
-               WHERE e.document_id=? ORDER BY e.created_at""", (document_id,))]
+        saved_rows = source_db.execute(
+            """SELECT e.extraction_id, e.settings_json FROM extractions e JOIN docling_exports x USING(extraction_id)
+               WHERE e.document_id=? ORDER BY e.created_at""", (document_id,)).fetchall()
+        saved = [row[0] for row in saved_rows]
+        # D-072: an export made from a ligature-repaired copy supersedes the document's others
+        repaired = [row[0] for row in saved_rows if "ligature_repair" in json.loads(row[1] or "{}")]
+        if extraction_id is None and len(repaired) == 1:
+            extraction_id = repaired[0]
         if extraction_id is None:
             if len(saved) != 1:
                 raise ValueError(f"{len(saved)} saved Docling exports for this document; pass an extraction ID")

@@ -696,12 +696,9 @@ def clear_derived(db_path, zotero_item_key: str) -> int:
         db.close()
 
 
-def build(db_path, source_db_path, manifests, *, batch: str, remap_path=None, force=False,
-          load_document=None) -> dict:
-    """Import the manifests' sources from the ingest store (read-only), then zones and units."""
-    import sqlite3
-    from pathlib import Path
-
+def build_source(db_path, source_db, source_db_path, source: dict, *, batch: str, remap: dict, force=False,
+                 load_document=None) -> dict:
+    """Import one manifest source from the ingest store, then its zones and units; a row of ``build``'s report."""
     from . import build as builder
     from . import convert
     from .runner import Stage, run_stage
@@ -709,6 +706,42 @@ def build(db_path, source_db_path, manifests, *, batch: str, remap_path=None, fo
     from . import structure
 
     load_document = load_document or convert.load_document
+    if force:
+        clear_derived(db_path, source["zotero_item_key"])
+    imported = builder.build_from_ingest(db_path, source_db_path, zotero_library_id=source["zotero_library_id"],
+                                         zotero_item_key=source["zotero_item_key"], force=force,
+                                         load_document=load_document)
+    extraction_id = imported["extraction_id"]
+    meta = source_db.execute("""SELECT title, item_type, date, doi FROM sources
+                                WHERE zotero_library_id=? AND zotero_item_key=?""",
+                             (source["zotero_library_id"], source["zotero_item_key"])).fetchone()
+    year = re.match(r"\d{4}", meta[2] or "")
+    db = connect(db_path)
+    try:
+        ensure_schema(db)
+        with db:
+            db.execute("INSERT OR REPLACE INTO source_meta VALUES (?,?,?,?,?,?,?)",
+                       (imported["document_id"], source["zotero_item_key"], meta[0], meta[1],
+                        int(year.group()) if year else None, meta[3], batch))
+        zones = run_stage(db, Stage(ZONES_STAGE, ZONES_VERSION, run_zones, dict(ZONE_PARAMS), zones_hash),
+                          extraction_id, structure.current_hash(db, extraction_id), force=force)
+        table = ipa_remap.table_for(remap, source["zotero_item_key"])
+        units = run_stage(db, Stage(UNITS_STAGE, UNITS_VERSION, run_units(load_document, remap),
+                                    dict(UNIT_PARAMS), units_hash),
+                          extraction_id, hash_value({"zones": zones_hash(db, extraction_id),
+                                                     "remap": ipa_remap.digest(table)}), force=force)
+    finally:
+        db.close()
+    return {"key": source["zotero_item_key"], "extraction_id": extraction_id, "zones": zones["summary"].get("zones"),
+            **{k: v for k, v in units["summary"].items() if k != "remap_sha256"}}
+
+
+def build(db_path, source_db_path, manifests, *, batch: str, remap_path=None, force=False,
+          load_document=None) -> dict:
+    """Import the manifests' sources from the ingest store (read-only), then zones and units."""
+    import sqlite3
+    from pathlib import Path
+
     remap = ipa_remap.load(remap_path)
     sources = []
     for manifest in manifests:
@@ -717,34 +750,9 @@ def build(db_path, source_db_path, manifests, *, batch: str, remap_path=None, fo
     report = []
     try:
         for source in sources:
-            if force:
-                clear_derived(db_path, source["zotero_item_key"])
-            imported = builder.build_from_ingest(db_path, source_db_path, zotero_library_id=source["zotero_library_id"],
-                                                 zotero_item_key=source["zotero_item_key"], force=force,
-                                                 load_document=load_document)
-            extraction_id = imported["extraction_id"]
-            meta = source_db.execute("""SELECT title, item_type, date, doi FROM sources
-                                        WHERE zotero_library_id=? AND zotero_item_key=?""",
-                                     (source["zotero_library_id"], source["zotero_item_key"])).fetchone()
-            year = re.match(r"\d{4}", meta[2] or "")
-            db = connect(db_path)
-            try:
-                ensure_schema(db)
-                with db:
-                    db.execute("INSERT OR REPLACE INTO source_meta VALUES (?,?,?,?,?,?,?)",
-                               (imported["document_id"], source["zotero_item_key"], meta[0], meta[1],
-                                int(year.group()) if year else None, meta[3], batch))
-                zones = run_stage(db, Stage(ZONES_STAGE, ZONES_VERSION, run_zones, dict(ZONE_PARAMS), zones_hash),
-                                  extraction_id, structure.current_hash(db, extraction_id), force=force)
-                table = ipa_remap.table_for(remap, source["zotero_item_key"])
-                units = run_stage(db, Stage(UNITS_STAGE, UNITS_VERSION, run_units(load_document, remap),
-                                            dict(UNIT_PARAMS), units_hash),
-                                  extraction_id, hash_value({"zones": zones_hash(db, extraction_id),
-                                                             "remap": ipa_remap.digest(table)}), force=force)
-            finally:
-                db.close()
-            report.append({"key": source["zotero_item_key"], "zones": zones["summary"].get("zones"),
-                           **{k: v for k, v in units["summary"].items() if k != "remap_sha256"}})
+            row = build_source(db_path, source_db, source_db_path, source, batch=batch, remap=remap, force=force,
+                               load_document=load_document)
+            report.append({k: v for k, v in row.items() if k != "extraction_id"})
     finally:
         source_db.close()
     return {"sources": len(report), "rows": report}

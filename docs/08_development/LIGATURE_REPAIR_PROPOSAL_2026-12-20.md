@@ -1,6 +1,7 @@
 # Proposal: repair a PDF text layer that drops ligature letters (D-072)
 
-- Status: **Approved** by the owner, 2026-12-20: option A, keeping the document identity, with the restored letters treated as a correction of the existing quotes (see "Owner's decisions" at the end). Not yet built; nothing in the store, Zotero or the PDFs has been changed.
+- Status: **Approved** by the owner, 2026-12-20: option A, keeping the document identity, with the restored letters treated as a correction of the existing quotes (see "Owner's decisions" at the end). **Built and dry-run on copies** (see "Built" and "Dry run"). The real-store run waits for the owner. Nothing in the real stores, Zotero or the PDFs has been changed.
+- Build task: T-c4e81f07-3b92-4a6d-8e15-a9d27f6b0c38. Handoff: H-c4e81f07-ligature-repair-build.
 - Task: T-7e4c19b2-5a83-4d6f-9b21-c0f8e3a7d514. Handoff: H-7e4c19b2-ligature-repair-proposal.
 - Related: D-061 (reviewed glyph remap for symbol fonts), D-066 (folio-labelled Zotero PDFs), D-071 (carrying stored spans to rebuilt units).
 
@@ -80,3 +81,67 @@ Whichever option is chosen, a **check at ingest** that reports wrong ligature ma
 1. "option A": repair the text layer at ingest, with the check.
 2. "Keep identity": `L7KZL5K8` keeps its document ID, the hash of the original Zotero file. The Zotero file is not changed.
 3. "Correction": the restored letters correct the existing candidate quotes. The same rows move to the repaired text, and their history is kept.
+
+## Built
+
+- **`source_ingest/ligatures.py`**: `scan` (the status of every ligature glyph in every simple font, including fonts in form XObjects and the older names `fi`, `ffi`) and `repair` (a copy whose `ToUnicode` maps each `wrong` glyph to all its letters; the record gives both hashes and each fix).
+  - CLI: `python -m source_ingest.ligatures check PDF…` (exit 1 when any map is wrong) and `repair PDF OUT`.
+  - The repair writes the whole map again, so nothing depends on which of two entries a reader prefers. Two runs give byte-identical copies.
+- **Ingest** (`source_ingest.pipeline.ingest`):
+  - The preview lists the sources that need a repair (`ligature_repairs`).
+  - At commit, such a source is converted from a repaired copy in a temporary folder.
+  - Its settings gain `ligature_repair` (the method and the fixes), so the extraction ID names the repair. The document ID stays the hash of the original file.
+  - Docling never sees that setting.
+- **`corpus.convert.convert`** refuses a PDF with wrong maps when it would run Docling itself, and points to `source_ingest`.
+- **`corpus.build.build_from_ingest`** takes the document's repaired export when there is exactly one, over its others.
+- **`corpus.retrieval.build_source`**: one source's import, zones and units, taken out of `retrieval.build` unchanged, so the migration can call it.
+- **`corpus/ligature_migration.py`** (`python -m corpus.ligature_migration --db … --source-db … --key … (--dry-run-copy PATH | --commit)`):
+  - It adds the repaired extraction's units, then, in one transaction, moves every definition, evidence row and proposal of the old units.
+  - Spans move through node coordinates. A node pairs with the new node of the same Docling reference and label, whose text may differ only by the repair's inserted letters. A table row, which has no node offsets, pairs with the one new unit of its kind whose text is its text with only those letters inserted.
+  - Every span is re-checked, and the stored quote (or term, or definition) becomes the new text only when it was the old text exactly. A proposal whose term changes gets its `norm_key` again.
+  - Embeddings of units with unchanged search text are kept, and the old extraction's units, zones and their rows are removed. Its nodes stay.
+  - Decisions are reported, never written. Any span that does not carry over rolls back the whole move.
+- **`corpus.quote_highlights.plan`**: for a document whose extraction carries a repair, it finds quotes in a repaired copy of the Zotero PDF, made again and checked against the recorded fixes. The pages and geometry are the same, so highlight positions are unchanged. If the Zotero PDF does not reproduce the recorded repair, the quote is skipped with that reason.
+- **Tests:** `tests/test_corpus_ligatures.py`, 8 tests on a synthetic PDF and a synthetic store:
+  - check, repair and ingest settings;
+  - insertion offsets;
+  - spans moved with quotes, terms and norm keys corrected;
+  - a table row moved through its twin unit;
+  - a decision reported and not rewritten;
+  - a text that differs by more than the repair refused, with nothing moved.
+
+## Dry run on copies, 2026-12-21 UTC
+
+The dry run used copies of both stores, in the worktree's ignored `data/d072-dryrun/`.
+- **Font scan:** all 44 source PDFs again. Only `L7KZL5K8` has wrong maps (10 glyphs in 3 fonts).
+- **Ingest copy:** the preview listed `L7KZL5K8` for repair. The commit added extraction `4a379dcb…` for the same document, with 10 fixes, 247 texts, 4 tables and 66 cells.
+- **Migration on the retrieval copy:**
+  - The first run refused and rolled back. 11 rows in table-row units (5 evidence rows, 6 proposals) had no node offsets to move through. The twin-unit path above was added for them.
+  - The second run committed: 282 of 282 nodes paired; 21 definitions moved (13 quotes corrected); 109 evidence rows (9 corrected); 336 proposals (5 terms, 9 definitions and 5 norm keys corrected; 6 stored terms that were not their exact slice before were left as they were); 0 lost.
+  - 72 units were removed and 72 added; 22 embedding rows were kept, and 61 units need embedding.
+  - Readback: no new mismatches, and 0 foreign key violations.
+- **Checks against the real store:**
+  - All 1,528 definitions read back. The only inexact ones are the 4 owner quotes that already differ by whitespace since D-071.
+  - Only this source's 21 definitions, 109 evidence rows and 336 proposals changed, and no decision changed.
+  - No damaged word is left in the source's units or quotes.
+  - Search ranks the repaired unit first for "The language that has a more restrictive grammar is the subset".
+  - The review screen shows `subset` as "The language that has a more restrictive grammar…" on p. 332, and every concept page loads.
+- **Highlight plan on the copy:** all 19 of the source's highlights are placed, at the same positions as before.
+  - 8 keep their keys.
+  - 11 get new keys because their quote text was corrected. The sync removes the 11 old highlights as superseded and adds them back with the corrected text.
+  - The other sources' skips are unchanged (234 in all).
+
+## Run on the real store (needs the owner's approval)
+
+1. Stop the review server and any other writer. Back up `data/source_store/real_sources.sqlite` and `data/retrieval/interference.sqlite`.
+2. Re-ingest the source with the main checkout's `.venv`:
+   ```powershell
+   .\.venv\Scripts\python.exe -m source_ingest ingest <one-source manifest> --db data\source_store\real_sources.sqlite --folio-plan data\zotero_writes\2026-12-19-interference42\folios\L7KZL5K8.folios.json --commit
+   ```
+3. Migrate:
+   ```powershell
+   .\.venv\Scripts\python.exe -m corpus.ligature_migration --db data\retrieval\interference.sqlite --source-db data\source_store\real_sources.sqlite --key L7KZL5K8 --commit
+   ```
+   Then read it back with `python -m corpus.unit_migration --store … --verify-only --report …`.
+4. Embed the new units with `data/retrieval/embed_all.py` (retrieval environment).
+5. Make the highlight plan, run its sync script in Zotero, and read it back. Then rebuild the concept graph and start the review server again.

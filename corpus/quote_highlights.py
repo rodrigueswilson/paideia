@@ -33,10 +33,13 @@ import json
 from pathlib import Path
 import re
 import sqlite3
+import tempfile
 import time
 import unicodedata
 from urllib.parse import quote as quote_url
 from urllib.request import urlopen
+
+from source_ingest import ligatures
 
 from . import concept_review as R
 
@@ -180,6 +183,20 @@ def _comment(state: str, labels: list[str]) -> str:
     return f"Paideia (D-069): {STATES[state][2]} {names}."
 
 
+def ligature_fixes(db, document_id: str) -> list | None:
+    """The ligature repair (D-072) of the document's extraction in use, when it has one."""
+    try:
+        rows = db.execute("""SELECT e.settings_json FROM extractions e WHERE e.document_id=? AND EXISTS
+                             (SELECT 1 FROM units u WHERE u.extraction_id=e.extraction_id)""", (document_id,)).fetchall()
+    except sqlite3.OperationalError:  # a minimal store without extraction settings: no repair to find
+        return None
+    for (settings,) in rows:
+        repair = json.loads(settings or "{}").get("ligature_repair")
+        if repair:
+            return repair["fixes"]
+    return None
+
+
 def plan(db, attachments, open_pdf=None, chars_of=page_chars, held=None) -> dict:
     """Highlights for every quote that is not rejected and can be placed, the keys of rejected ones, and the reasons
     for the rest. A quote shared by several concepts gets one highlight: accepted if any of them accepted it, and
@@ -194,6 +211,25 @@ def plan(db, attachments, open_pdf=None, chars_of=page_chars, held=None) -> dict
     placed: dict[str, dict] = {}
     states: dict[str, dict[str, set]] = {}  # key -> state -> concept labels
     skipped, documents, chars = [], {}, {}
+    scratch = tempfile.TemporaryDirectory(prefix="paideia-highlights-")
+    readable: dict[str, str | None] = {}
+
+    def text_layer(path, document_id):
+        """The file whose text layer the quotes came from: for a ligature-repaired extraction (D-072), a repaired
+        copy of the Zotero PDF, with the same pages and geometry, made again here and checked against the recorded
+        fixes; else the Zotero PDF itself. None when the copy does not reproduce the recorded repair."""
+        if str(path) not in readable:
+            fixes = ligature_fixes(db, document_id)
+            readable[str(path)] = str(path)
+            if fixes:
+                copy = Path(scratch.name) / f"{len(readable)}.pdf"
+                try:
+                    made = ligatures.repair(path, copy)["fixes"]
+                except ValueError:
+                    made = None
+                readable[str(path)] = str(copy) if made == fixes else None
+        return readable[str(path)]
+
     try:
         for q in quotes(db):
             where = {"concept": q["label"], "state": q["state"], "source": q["source"], "page": q["page"],
@@ -212,18 +248,22 @@ def plan(db, attachments, open_pdf=None, chars_of=page_chars, held=None) -> dict
             if key in placed:
                 placed[key]["definitionIds"] += [m["definition_id"] for m in q["members"]]
                 continue
-            if str(path) not in documents:
-                documents[str(path)] = open_pdf(str(path))
-            pdf = documents[str(path)]
+            source_file = text_layer(path, q["document_id"])
+            if source_file is None:
+                skipped.append({**where, "reason": "the Zotero PDF does not reproduce the recorded ligature repair"})
+                continue
+            if source_file not in documents:
+                documents[source_file] = open_pdf(source_file)
+            pdf = documents[source_file]
             if page_index >= len(pdf):
                 skipped.append({**where, "reason": "page beyond the Zotero PDF"})
                 continue
             pages = []
             for i in (page_index, page_index + 1):
                 if i < len(pdf):
-                    if (str(path), i) not in chars:
-                        chars[(str(path), i)] = chars_of(pdf[i])
-                    pages.append(chars[(str(path), i)])
+                    if (source_file, i) not in chars:
+                        chars[(source_file, i)] = chars_of(pdf[i])
+                    pages.append(chars[(source_file, i)])
             indices, reason = find(pages, q["quote"])
             if indices is None:
                 skipped.append({**where, "reason": reason})
@@ -246,6 +286,7 @@ def plan(db, attachments, open_pdf=None, chars_of=page_chars, held=None) -> dict
     finally:
         for pdf in documents.values():
             pdf.close()
+        scratch.cleanup()
     highlights, remove = [], []
     for key, h in placed.items():
         by_state = states[key]
