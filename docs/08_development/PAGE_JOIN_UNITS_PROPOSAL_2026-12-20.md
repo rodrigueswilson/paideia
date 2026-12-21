@@ -1,6 +1,6 @@
 # Proposal: keep page-split sentences together when units are built (D-071)
 
-- Status: **Proposed**, 2026-12-20. Needs owner approval: it changes unit text and unit IDs in the retrieval store.
+- Status: **Approved** by the owner, 2026-12-20, and applied to the real store the same evening (see "Applied" at the end). It changes unit text and unit IDs in the retrieval store.
 - Task: T-da2ac4dc-64d4-4f22-bfe8-08945703d37a. Handoff: H-da2ac4dc-page-join-units.
 - Follows: D-070 and its amendment (page joins for quotes). The owner chose "Both, quote fix first". The quote fix is merged (PR #38); this is the ingest fix.
 
@@ -117,3 +117,20 @@ Second dry run, with carry-overs (`--drop-lost --carry-decisions --commit` on a 
 - A later agent re-import (D-067) recomputes concept revisions from unit IDs. Concept decisions would then stop matching, as they would after any unit rebuild. This proposal does not change that.
 - The real store is in use: the embedding count changed between two copies taken this evening. The real-store run must happen when no other session writes to the store, and on a fresh dry run.
 - Two-column pages where the sentence continues in a column of another width are left to D-070's quote joins.
+
+## Applied, 2026-12-20
+
+Owner: "Carry-over records", then "Approve both" (the rule, and dropping the 6 lost rows).
+
+1. **Writers.** The store was last written at 15:55, and no build or import was running. The review server and two read-only corpus servers had it open; the migration's write lock kept the change atomic.
+2. **Backup.** `data/retrieval/interference.pre-d071-units-20261220.sqlite`, via the SQLite backup API: integrity ok, the same row counts in every concept and unit table, SHA-256 `30d539e7…c859`.
+3. **Run.** `--drop-lost --carry-decisions --commit`, report `d071-units-20261221-010259.md`. The counts equal the second dry run: 27 joins, 247 / 2,217 / 5,101 spans moved, 2 / 2 / 2 dropped, 5 decisions carried over in 6 rows, 44 units runs recorded.
+4. **Readback.**
+   - `--verify-only`: only the mismatches already there before (2 / 2 / 898), with 0 foreign key violations. It exits 1 because of those old mismatches.
+   - `integrity_check` is ok.
+   - The review status of every concept and definition is the same as in the backup, except the two dropped candidate quotes.
+5. **Embeddings.** `data/retrieval/embed_all.py`, retrieval environment: 39 units for each model. Every unit has both vectors (6,171 each).
+6. **Follow-ups.**
+   - Restart the review server on code that has the carry-over: this branch, or main once it is merged. The running server's older code shows the 5 carried decisions' quotes as candidates.
+   - Merge this branch before any `retrieval.build` from main: main's units stage 3 would try to rebuild units under the concept rows.
+   - Rebuild the concept graph and the highlight plan. Stored quote text is unchanged, so no highlight key should change.

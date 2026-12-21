@@ -119,9 +119,9 @@ For future decisions record ID, status, date, approver, context, alternatives, e
 - Affected requirements: REQ-10/11/18 and governance of all public project files.
 - Superseded decision: None.
 
-## D-071 — keep page-split sentences together when units are built (proposed)
+## D-071 — keep page-split sentences together when units are built
 
-- Status/date/approver: **Proposed**, 2026-12-20, awaiting the owner. The owner chose "Both, quote fix first" for D-070's page joins; this is the ingest fix that choice left for later. Not yet approved: no real-store run.
+- Status/date/approver: **Approved** by the owner, 2026-12-20 ("Approve both": the reorder rule and dropping the 6 lost rows; "Carry-over records" for decisions). The owner chose "Both, quote fix first" for D-070's page joins; this is the ingest fix that choice left for later.
 - Context: Docling reads a page's notes, sidebars, figures and captions after its body text, so units split a sentence that runs onto the next page (D-070 amendment). The units stage cannot be rerun under stored concept rows without a migration, because foreign keys are on.
 - Proposal: `docs/08_development/PAGE_JOIN_UNITS_PROPOSAL_2026-12-20.md`.
   - Before chunking, apply D-070's join (`page_breaks.join_pairs`) to a copy of the Docling document. A join is applied only when the continuing piece is in the same column width and everything between is out of the text flow by code's tests. The material between moves to after the continuation; a node fused across the page is split there in the units, never in `nodes`.
@@ -129,7 +129,10 @@ For future decisions record ID, status, date, approver, context, alternatives, e
   - A migration (`corpus.unit_migration`) carries quotes, evidence and proposals to the new units, re-checking each one, and reports any that do not carry over.
 - Dry run on a store copy, 2026-12-21 UTC: 27 joins applied in 14 sources and 53 kept. 247 definitions moved and 2 lost (neither real text the owner relies on). 5 owner decisions would no longer match their moved definition.
 - Owner, 2026-12-20: decisions on moved definitions carry over by recorded `decision_carryovers` rows (option A); the decision rows are never rewritten.
-- Open for the owner: approve the rule; approve deleting the 6 lost rows; then a backup, the run and a readback.
+- Applied to the real store, 2026-12-20 (report `d071-units-20261221-010259`), after a backup (`interference.pre-d071-units-20261220.sqlite`, integrity ok, equal row counts):
+  - the same counts as the dry run; 6 lost rows dropped; 5 decisions carried over, in 6 `decision_carryovers` rows;
+  - readback: integrity ok, 0 foreign key violations, no new span mismatches, every review status as before except the two dropped candidate quotes;
+  - the 39 units without vectors re-embedded for both models (6,171 each).
 - Affected requirements: REQ-09, REQ-13, REQ-14.
 - Superseded decision: None. It would amend D-061's units stage.
 

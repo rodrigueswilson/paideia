@@ -3,7 +3,7 @@
 - Task: T-da2ac4dc-64d4-4f22-bfe8-08945703d37a
 - Recipient: owner; the "Concept extraction and knowledge graphs" session that started this one
 - Base: `main` at `de6731c` (PR #38 merged; `corpus/page_breaks.py` has `joins`, `across`, `span_quote`, `definition_end`)
-- Status: proposal, code, tests and dry run done. **Proposed D-071, not approved. The real store has not been written.**
+- Status: **D-071 approved by the owner and applied to the real store, 2026-12-20**, with a backup and a recorded readback (see "Real-store run").
 
 ## Work completed
 - **Proposal:** `docs/08_development/PAGE_JOIN_UNITS_PROPOSAL_2026-12-20.md`; a Proposed D-071 entry in the decision log.
@@ -50,6 +50,17 @@
 
 - Second dry run with `--carry-decisions` on a new copy (`interference.d071-dryrun2.sqlite`, report `d071-units-20261221-005514.md`): the same span counts; 5 of 5 decisions carried over (6 rows); every definition's and concept's review state equals the real store's, except the 2 dropped candidate quotes and the candidate concept "Dutch accent in English", which is left with no quote.
 
+## Real-store run (owner-approved)
+- Approval: "Carry-over records", then "Approve both" (the rule, and dropping the lost rows).
+- Backup: `G:\Paideia\data\retrieval\interference.pre-d071-units-20261220.sqlite` (integrity ok, equal row counts, SHA-256 `30d539e76328a0cdee009cc76e45352f66225e3f8f830fc0c18d187890e3c859`).
+- Run: `--drop-lost --carry-decisions --commit`, report `d071-units-20261221-010259.md` and `.json`. The results equal the second dry run.
+- Readback:
+  - `--verify-only`: the 2 / 2 / 898 baseline mismatches only, 0 foreign key violations.
+  - `integrity_check` is ok.
+  - Every concept and definition review status equals the backup's, except the 2 dropped candidate quotes.
+  - 6 `decision_carryovers` rows; 44 units runs marked D-071.
+- Re-embedded 39 units per model with `data/retrieval/embed_all.py`; 6,171 vectors per model, none missing.
+
 ## Checks actually performed and results
 - `G:\Paideia-retrieval-venv`: `python -m unittest discover -s tests` → 357 tests, OK, 41 skipped (docling-core is not installed there); after the carry-over change, `test_corpus_concept_review` 21 OK.
 - `G:\Paideia\.venv`: `discover -s tests -p "test_corpus_*.py"` → 217 tests OK, 2 skipped.
@@ -67,13 +78,17 @@
 - A section heading between the two parts is moved with the page material. The continuation then sits under the previous heading, which is right for a sidebar title. A real heading on page *p* followed by text Docling read early would be moved too; none was seen.
 
 ## Next steps
-1. The owner answers the open questions in the proposal: the rule; dropping the 6 lost rows. (Carry-over: chosen, built.)
-2. If approved:
+Done: steps 1 and 2 below, except where marked open.
+
+1. The owner answers the open questions in the proposal (done: all approved).
+2. The run:
    - stop other writers;
    - make a fresh dry run;
    - back up the store;
    - run with `--commit --carry-decisions` (and `--drop-lost` if approved);
    - run `--verify-only` and record the readback;
    - re-embed the units without vectors (retrieval environment);
-   - rebuild the concept graph and highlight plan, and confirm no highlight key changed.
+   - **open:** rebuild the concept graph and highlight plan, and confirm no highlight key changed;
+   - **open:** restart the review server on code with the carry-over (this branch or main after merge);
+   - **open:** merge PR #39 before any `retrieval.build` from main (units stage 3 there would try to rebuild units under concept rows).
 3. Fix the `span_quote` misreading as its own task.
