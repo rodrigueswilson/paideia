@@ -119,6 +119,19 @@ For future decisions record ID, status, date, approver, context, alternatives, e
 - Affected requirements: REQ-10/11/18 and governance of all public project files.
 - Superseded decision: None.
 
+## D-071 — keep page-split sentences together when units are built (proposed)
+
+- Status/date/approver: **Proposed**, 2026-12-20, awaiting the owner. The owner chose "Both, quote fix first" for D-070's page joins; this is the ingest fix that choice left for later. Not yet approved: no real-store run.
+- Context: Docling reads a page's notes, sidebars, figures and captions after its body text, so units split a sentence that runs onto the next page (D-070 amendment). The units stage cannot be rerun under stored concept rows without a migration, because foreign keys are on.
+- Proposal: `docs/08_development/PAGE_JOIN_UNITS_PROPOSAL_2026-12-20.md`.
+  - Before chunking, apply D-070's join (`page_breaks.join_pairs`) to a copy of the Docling document. A join is applied only when the continuing piece is in the same column width and everything between is out of the text flow by code's tests. The material between moves to after the continuation; a node fused across the page is split there in the units, never in `nodes`.
+  - Units stage version 4.
+  - A migration (`corpus.unit_migration`) carries quotes, evidence and proposals to the new units, re-checking each one, and reports any that do not carry over.
+- Dry run on a store copy, 2026-12-21 UTC: 27 joins applied in 14 sources and 53 kept. 247 definitions moved and 2 lost (neither real text the owner relies on). 5 owner decisions would no longer match their moved definition.
+- Open for the owner: approve the rule; choose between carry-over records and re-review for those decisions; approve deleting the 6 lost rows; then a backup, the run and a readback.
+- Affected requirements: REQ-09, REQ-13, REQ-14.
+- Superseded decision: None. It would amend D-061's units stage.
+
 ## D-070 — quotes across page breaks, and owner quotes
 
 - Status/date/approver: Confirmed, 2026-12-20, owner. On the review page for "comprehensibility", the owner saw the same quote twice, cut at "utterance", and wrote that the full quote should be the whole sentence, which in one paper runs from p. 1296 to p. 1297. The owner asked: "Do we have a problem with definitions and highlights that extend from one page to the other?" Told that highlights already cross pages but stored quotes cannot cross the running header or footer in the extracted text, and asked "Should quotes be allowed to skip a page-break header or footer?", the owner answered: "Yes, build it".
