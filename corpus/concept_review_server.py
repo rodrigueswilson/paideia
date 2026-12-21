@@ -276,8 +276,10 @@ ordered by how many sources define them. Nothing is accepted until you decide (D
                 tags = "".join(f'<span class="tag">{esc(FOUND_BY.get(t, t))}</span>' for t in [d["strength"], *d["found_by"]])
                 skipped = (f'<p class="muted">Runs onto the next page. Left out at the page break: '
                            f'{" | ".join(f"“{esc(s)}”" for s in d["skipped"])}</p>' if d.get("skipped") else "")
+                moved = (f'<p class="muted">Decision carried over: {esc("; ".join(d["carried"]))}</p>'
+                         if d.get("carried") else "")
                 blocks.append(f"""<fieldset><legend>Definition {i + 1} {status_tag(d["status"])}</legend>
-<blockquote>{esc(d["quote"])}</blockquote>{skipped}<p>{tags}</p>
+<blockquote>{esc(d["quote"])}</blockquote>{skipped}{moved}<p>{tags}</p>
 <p>{citation(attachments.authors(d["source"]), d["year"], d["title"] or d["source"], d["page"])}{link}</p>
 <input type="hidden" name="members{i}" value="{esc(members)}">{radios}</fieldset>""")
             merges = "".join(

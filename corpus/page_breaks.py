@@ -191,8 +191,9 @@ _TERMINAL = re.compile(r"[.!?\u2026][\"'\u201d\u2019)\]]*$")
 _NODE_ROW = ("text", "label", "content_layer", "is_furniture", "page_first", "page_last", "extraction_id", "boxes_json")
 
 
-def _page_spans(node) -> list[tuple[int, int, int]] | None:
-    """Docling's per-page character spans of a node, ``(page, start, end)``, when they are valid; else None."""
+def page_boxes(node) -> list[tuple[int, int, int, dict | None]] | None:
+    """Docling's per-page character spans of a node with their boxes, ``(page, start, end, bbox)``, when the spans
+    are valid (in order, inside the text, each with a page); else None."""
     try:
         boxes = json.loads(node["boxes_json"] or "[]")
     except ValueError:
@@ -205,9 +206,15 @@ def _page_spans(node) -> list[tuple[int, int, int]] | None:
         start, end = span
         if not (last <= start <= end <= len(node["text"] or "")) or box.get("page") is None:
             return None
-        spans.append((box["page"], start, end))
+        spans.append((box["page"], start, end, box.get("bbox")))
         last = end
     return spans or None
+
+
+def _page_spans(node) -> list[tuple[int, int, int]] | None:
+    """Docling's per-page character spans of a node, ``(page, start, end)``, when they are valid; else None."""
+    boxes = page_boxes(node)
+    return [(page, start, end) for page, start, end, _ in boxes] if boxes else None
 
 
 def _sequence(db, extraction_id: str) -> tuple[list[dict], dict[str, str]]:
@@ -249,6 +256,25 @@ def _is_body_text(db, piece) -> bool:
     return piece["node"]["label"] in TEXT_LABELS and not is_furniture(db, piece["node"]) and bool(piece["text"].strip())
 
 
+def join_pairs(db, pieces: list[dict]) -> list[tuple[int, int]]:
+    """The join rule over page pieces in reading order (each ``{page, text, node}``): pairs ``(i, j)`` where piece
+    *i* is body text ending mid-sentence on page *p*, every piece between is on page *p* or furniture, and piece *j*
+    is body text on page *p + 1* that opens in lower case. Used for quotes (``joins``) and at unit build (D-071)."""
+    out = []
+    for i, a in enumerate(pieces):
+        if a["page"] is None or not _is_body_text(db, a) or _TERMINAL.search(a["text"].rstrip()):
+            continue
+        j = i + 1
+        while j < len(pieces) and (pieces[j]["page"] == a["page"] or is_furniture(db, pieces[j]["node"])):
+            j += 1
+        if j >= len(pieces):
+            continue
+        b = pieces[j]
+        if b["page"] == a["page"] + 1 and _is_body_text(db, b) and b["text"].lstrip()[:1].islower():
+            out.append((i, j))
+    return out
+
+
 _join_cache: dict[str, list[dict]] = {}
 
 
@@ -262,26 +288,15 @@ def joins(db, extraction_id: str) -> list[dict]:
     except sqlite3.OperationalError:  # a store without node offsets or boxes has no joins to find
         return []
     out = []
-    for i, a in enumerate(pieces):
-        tail = a["text"].rstrip()
-        if a["page"] is None or not _is_body_text(db, a) or _TERMINAL.search(tail):
-            continue
-        j, between = i + 1, []
-        while j < len(pieces) and (pieces[j]["page"] == a["page"] or is_furniture(db, pieces[j]["node"])):
-            between.append(pieces[j])
-            j += 1
-        if j >= len(pieces):
-            continue
-        b = pieces[j]
-        head = b["text"].lstrip()
-        if b["page"] != a["page"] + 1 or not _is_body_text(db, b) or not head[:1].islower():
-            continue
-        if a["unit"] == b["unit"] and all(is_furniture(db, p["node"]) for p in between):
+    for i, j in join_pairs(db, pieces):
+        a, b = pieces[i], pieces[j]
+        tail, head = a["text"].rstrip(), b["text"].lstrip()
+        if a["unit"] == b["unit"] and all(is_furniture(db, p["node"]) for p in pieces[i + 1:j]):
             continue  # nothing but furniture inside one unit: an ordinary page break (``breaks``)
         hyphen = re.search(r"[^\W\d_]-$", tail) and head[:1].isalpha()
         out.append({"from_unit": a["unit"], "from_end": a["start"] + len(tail) - (1 if hyphen else 0),
                     "to_unit": b["unit"], "to_start": b["end"] - len(head),
-                    "skipped": [p["text"].strip() for p in between if p["text"].strip()],
+                    "skipped": [p["text"].strip() for p in pieces[i + 1:j] if p["text"].strip()],
                     "joiner": "" if hyphen else " ", "page": a["page"]})
     _join_cache[extraction_id] = out
     return out

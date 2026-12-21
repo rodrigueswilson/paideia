@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import re
 
-from . import ipa_remap
+from . import ipa_remap, page_breaks
 from .search import sanitize
 from .store import hash_value, stable_id
 
@@ -59,7 +59,7 @@ CREATE VIRTUAL TABLE IF NOT EXISTS unit_fts USING fts5(
 """
 
 ZONES_STAGE, ZONES_VERSION = "zones", "4"
-UNITS_STAGE, UNITS_VERSION = "units", "3"
+UNITS_STAGE, UNITS_VERSION = "units", "4"  # 4: page joins kept together (D-071)
 REFERENCES = re.compile(r"^\s*(?:[\dIVX]+\.?\s*)?(references?|bibliography|works cited|literature cited|"
                         r"refer[eê]ncias(?: bibliogr[aá]ficas)?|bibliografia|referencias)\s*:?\s*$", re.I)
 APPENDIX = re.compile(r"^\s*(?:[\dIVX]+\.?\s*)?(appendix|appendices|anexos?|ap[eê]ndices?|supplementary)\b", re.I)
@@ -73,7 +73,7 @@ ZONE_PARAMS = {"references": REFERENCES.pattern, "index": INDEX.pattern, "traili
 ORPHAN_LABELS = {"text", "section_header", "title", "list_item", "code", "paragraph", "footnote", "caption"}
 ORPHAN_ORDINAL = 1_000_000
 UNIT_PARAMS = {"orphan_min_chars": 40, "title_min_spread": 0.5, "chunker": "docling_core.HybridChunker", "max_tokens": 380, "merge_peers": True,
-               "token_estimate": "words*1.33", "table_rows": True}
+               "token_estimate": "words*1.33", "table_rows": True, "page_joins": True}
 DEFAULT_ZONES = ("front", "body", "appendix")
 
 
@@ -211,22 +211,41 @@ def _locators(items, node_by_ref) -> list[dict]:
     return found
 
 
-def _offsets(chunk_text: str, items, node_by_ref) -> list[dict]:
-    """Exact offsets of each item's text inside its node; whole node when the chunk holds all of it."""
+def _offsets(chunk_text: str, items, node_by_ref, parts: dict | None = None) -> list[dict]:
+    """Exact offsets of each item's text inside its node; whole node when the chunk holds all of it.
+
+    ``parts`` gives the node span of an item that holds only part of its node (a fused node split by D-071)."""
     spans = []
     for item in items:
         node = node_by_ref.get(item.self_ref)
         if node is None:
             continue
-        text = node["text"]
+        lo, hi = (parts[item.self_ref][1:] if parts and item.self_ref in parts else (0, len(node["text"] or "")))
+        text = (node["text"] or "")[lo:hi]
         if text and text in chunk_text:
-            spans.append({"node_id": node["node_id"], "start": 0, "end": len(text)})
+            spans.append({"node_id": node["node_id"], "start": lo, "end": hi})
         elif text and chunk_text.strip() and chunk_text.strip() in text:  # an oversized item split by tokens
-            start = text.index(chunk_text.strip())
+            start = lo + text.index(chunk_text.strip())
             spans.append({"node_id": node["node_id"], "start": start, "end": start + len(chunk_text.strip())})
+        elif text and (cut := _boundary_part(chunk_text, text)):  # split by tokens, other items beside it
+            spans.append({"node_id": node["node_id"], "start": lo + cut[0], "end": lo + cut[1]})
         else:  # tables are serialized, not quoted; keep the node without offsets
             spans.append({"node_id": node["node_id"], "start": None, "end": None})
     return spans
+
+
+def _boundary_part(chunk_text: str, text: str, minimum: int = 20) -> tuple[int, int] | None:
+    """The part of an item's text that a token-split chunk holds at its start or end, beside other items: the
+    chunk's last lines that open the text, or its first lines that close it; ``(start, end)`` in the text."""
+    for at in (m.end() for m in re.finditer(r"\n", chunk_text)):
+        tail = chunk_text[at:].rstrip()
+        if len(tail) >= minimum and text.startswith(tail):
+            return 0, len(tail)
+    for at in reversed([m.start() for m in re.finditer(r"\n", chunk_text)]):
+        head = chunk_text[:at].strip()
+        if len(head) >= minimum and text.endswith(head):
+            return len(text) - len(head), len(text)
+    return None
 
 
 def table_rows(table, document) -> list[tuple[str, list]]:
@@ -297,6 +316,171 @@ def running_chapters(headers, min_spread: float = 0.5) -> dict[int, str]:
     return filled
 
 
+# ---- page joins at unit build (D-071) ----------------------------------------------------------------------------
+
+# Docling reads a page's footnotes, sidebars, figures and captions after all of its body text, so a sentence that runs
+# onto the next page is split by them. Before chunking, the material between is moved to after the sentence's
+# continuation. The join itself is D-070's (``page_breaks.join_pairs``); these rules only decide which joins are
+# safe to apply to the reading order, and refuse any join where body text of the page could be what lies between.
+OUT_OF_FLOW_LABELS = {"footnote", "caption", "picture", "table", "chart", "page_header", "page_footer",
+                      "section_header"}
+COLUMN_TOLERANCE = 0.1  # the two parts of the sentence: widths within 10% (the same text column)
+NARROW = 0.9  # a short line narrower than this share of the column is a note or sidebar line, not body text
+
+
+def _width(box) -> float:
+    return abs(box["r"] - box["l"]) if box else 0.0
+
+
+def _below(box, other) -> bool:
+    """True when ``box`` lies wholly below ``other`` on the page."""
+    if not box or not other:
+        return False
+    if (box.get("coord_origin") or "BOTTOMLEFT").upper() == "TOPLEFT":
+        return box["t"] >= other["b"] - 1
+    return max(box["t"], box["b"]) <= min(other["t"], other["b"]) + 1
+
+
+def _doc_pieces(db, document, extraction_id) -> list[dict]:
+    """The document's body text items in reading order, as page pieces ``{ref, page, start, end, text, node, bbox}``
+    (offsets in the node's text, split by Docling's per-page character spans)."""
+    columns = ("node_id", "docling_ref", "text", "label", "content_layer", "is_furniture", "page_first", "page_last",
+               "extraction_id", "boxes_json")
+    nodes = {row[1]: dict(zip(columns, row)) for row in db.execute(
+        f"SELECT {', '.join(columns)} FROM nodes WHERE extraction_id=?", (extraction_id,))}
+    pieces = []
+    for item, _ in document.iterate_items():
+        node = nodes.get(item.self_ref)
+        if node is None or not (node["text"] or "").strip():
+            continue
+        boxes = page_breaks.page_boxes(node)
+        if boxes is None:
+            page = node["page_first"] if node["page_first"] == node["page_last"] else None
+            boxes = [(page, 0, len(node["text"]), None)]
+        for page, start, end, box in boxes:
+            if end > start:
+                pieces.append({"ref": item.self_ref, "page": page, "start": start, "end": end,
+                               "text": node["text"][start:end], "node": node, "bbox": box})
+    return pieces
+
+
+def _out_of_flow(db, pieces, i, j, column) -> str | None:
+    """None when every piece between ``i`` and ``j`` is material a reader skips (notes, sidebars, figures, captions,
+    furniture); else why not."""
+    a, opened = pieces[i], False
+    between = pieces[i + 1:j]
+    for k, p in enumerate(between):
+        label, text = p["node"]["label"], p["text"].strip()
+        if page_breaks.is_furniture(db, p["node"]) or label in OUT_OF_FLOW_LABELS:
+            opened = opened or (label == "footnote" and _below(p["bbox"], a["bbox"]))
+            continue
+        if label != "text" or text[:1].islower():
+            return f"body text between ({label})"  # lists, code, formulas or a continuing line: part of the flow
+        if len(text) <= page_breaks.MAX_FURNITURE and p["bbox"] and _width(p["bbox"]) < NARROW * column:
+            opened = opened or _below(p["bbox"], a["bbox"])
+            continue
+        # a longer note (a licence, say) at the foot of the page: below the sentence, after a note line,
+        # with no text of the page below it
+        if (opened and _below(p["bbox"], a["bbox"])
+                and not any(q["page"] == a["page"] and _below(q["bbox"], p["bbox"]) for q in between[k + 1:])):
+            continue
+        return "body text between"
+    return None
+
+
+def _top(item, parent_ref: str, document):
+    """The ancestor of ``item`` (or itself) that is a child of ``parent_ref``, or None."""
+    while item is not None and item.parent is not None:
+        if item.parent.cref == parent_ref:
+            return item
+        item = item.parent.resolve(document)
+    return None
+
+
+def _split(document, item, at: int, node_text: str, cut: int):
+    """Split a fused text item at a page boundary: a new item before it takes ``node_text[:cut]`` and the provenance
+    before ``at``; the item keeps ``node_text[at:]``. Returns the new item."""
+    first = item.model_copy(deep=True)
+    first.self_ref = f"#/texts/{len(document.texts)}"
+    first.children = []
+    first.text = first.orig = node_text[:cut]
+    first.prov = [p for p in item.prov if p.charspan[1] <= at]
+    item.text = item.orig = node_text[at:]
+    item.prov = [p for p in item.prov if p.charspan[0] >= at]
+    document.texts.append(first)
+    parent = item.parent.resolve(document)
+    position = next(n for n, child in enumerate(parent.children) if child.cref == item.self_ref)
+    parent.children.insert(position, first.get_ref())
+    return first
+
+
+def page_joins(db, document, extraction_id) -> tuple[dict, dict]:
+    """Keep sentences split by a page's notes, sidebars, figures or captions together (D-071).
+
+    For each D-070 join whose parts are in the same text column and whose in-between material is out of the
+    text flow, the document (a fresh copy, changed in place) gets that material moved to just after the item
+    that continues the sentence; an item Docling fused across the two pages is first split at its page boundary.
+    Returns ``{self_ref: (node_id, start, end)}`` for the split items and a report."""
+    pieces = _doc_pieces(db, document, extraction_id)
+    spans, report = {}, {"moved": [], "kept": {}}
+    by_target: dict[int, list[int]] = {}
+    for i, j in page_breaks.join_pairs(db, pieces):
+        by_target.setdefault(j, []).append(i)
+
+    def keep(reason):
+        report["kept"][reason] = report["kept"].get(reason, 0) + 1
+
+    for j in sorted(by_target, reverse=True):  # later pages first: earlier pieces keep their places
+        b = pieces[j]
+        column = _width(b["bbox"])
+        same = [i for i in by_target[j] if b["bbox"] and pieces[i]["bbox"]
+                and abs(_width(pieces[i]["bbox"]) - column) <= COLUMN_TOLERANCE * column]
+        if not same:
+            keep("other column")
+            continue
+        i = same[-1]
+        a = pieces[i]
+        if j == i + 1:
+            continue  # nothing between: already together
+        reason = _out_of_flow(db, pieces, i, j, column)
+        if reason:
+            keep(reason)
+            continue
+        item_b = next(it for it, _ in document.iterate_items() if it.self_ref == b["ref"])
+        parent_ref = item_b.parent.cref
+        top_a = _top(next(it for it, _ in document.iterate_items() if it.self_ref == a["ref"]), parent_ref, document)
+        if top_a is None or b["ref"] == a["ref"] or top_a.self_ref == b["ref"]:
+            keep("nested")
+            continue
+        parent = item_b.parent.resolve(document)
+        refs = [child.cref for child in parent.children]
+        ia, ib = refs.index(top_a.self_ref), refs.index(b["ref"])
+        if ia >= ib:
+            keep("nested")
+            continue
+        moved = {it.self_ref for child in parent.children[ia + 1:ib] for it, _ in
+                 document.iterate_items(root=child.resolve(document), with_groups=False)}
+        fused = b["start"] > 0
+        wanted = {p["ref"] for p in pieces[i + 1:j] if p["ref"] != b["ref"]}
+        if not wanted <= moved or any(p["ref"] in moved for p in pieces[j:] + pieces[:i + 1]):
+            keep("nested")
+            continue
+        if fused:  # Docling fused page p's last note with the continuation: split it at the page boundary
+            cut = max(p["end"] for p in pieces[:j] if p["ref"] == b["ref"])
+            first = _split(document, item_b, b["start"], b["node"]["text"], cut)
+            spans[first.self_ref] = (b["node"]["node_id"], 0, cut)
+            spans[b["ref"]] = (b["node"]["node_id"], b["start"], len(b["node"]["text"]))
+            ib += 1
+        block = parent.children[ia + 1:ib]
+        del parent.children[ia + 1:ib]
+        parent.children[ia + 2:ia + 2] = block
+        report["moved"].append({"page": a["page"], "items": len(block), "split": fused,
+                                "from_ref": a["ref"], "to_ref": b["ref"],
+                                "skipped": [p["text"].strip()[:60] for p in pieces[i + 1:j]]})
+    report["moved"].reverse()
+    return spans, report
+
+
 def run_units(load_document, remap: dict | None = None):
     """Return the units stage: chunks and table rows for one extraction."""
 
@@ -307,6 +491,11 @@ def run_units(load_document, remap: dict | None = None):
                                      n.ordinal, z.zone, z.lang FROM nodes n LEFT JOIN node_zones z USING(node_id)
                               WHERE n.extraction_id=?""", (extraction_id,)).fetchall()
         node_by_ref = {node["docling_ref"]: node for node in nodes}
+        parts, joined = {}, {"moved": [], "kept": {}}
+        if params.get("page_joins"):
+            parts, joined = page_joins(db, document, extraction_id)
+            by_id = {node["node_id"]: node for node in nodes}
+            node_by_ref.update({ref: by_id[node_id] for ref, (node_id, _, _) in parts.items()})
         key = db.execute("""SELECT d.zotero_item_key FROM extractions e JOIN documents d USING(document_id)
                             WHERE e.extraction_id=?""", (extraction_id,)).fetchone()[0]
         table = ipa_remap.table_for(remap or {}, key)
@@ -333,6 +522,9 @@ def run_units(load_document, remap: dict | None = None):
                 return context
             return f"{chapter} > {context}" if context else chapter
         counts = {"chunk": 0, "table_row": 0, "orphans": 0, "repaired_units": 0, "unmapped_private_use": 0}
+        if params.get("page_joins"):
+            counts.update({"page_joins": len(joined["moved"]), "page_joins_split": sum(m["split"] for m in joined["moved"]),
+                           "page_joins_kept": dict(sorted(joined["kept"].items()))})
         covered, breadcrumbs = set(), set()
 
         def add(kind, ordinal, zone, lang, heading_path, text, context, offsets, locators, has_table):
@@ -350,8 +542,11 @@ def run_units(load_document, remap: dict | None = None):
                                [(unit_id, cp, rep, n, remap_sha) for cp, (rep, n) in sorted(repairs.items())])
             counts[kind] += 1
 
+        together = 0
         for ordinal, chunk in enumerate(chunker.chunk(document)):
             items = [item for item in chunk.meta.doc_items if item.self_ref in node_by_ref]
+            refs = {item.self_ref for item in items}
+            together += sum(m["from_ref"] in refs and m["to_ref"] in refs for m in joined["moved"])
             first = next((node_by_ref[i.self_ref] for i in items if node_by_ref[i.self_ref]["zone"]), None)
             zone = first["zone"] if first else "body"
             if zone == "furniture":
@@ -364,8 +559,10 @@ def run_units(load_document, remap: dict | None = None):
             has_table = any(str(getattr(i.label, "value", i.label)) == "table" for i in chunk.meta.doc_items)
             page = next((prov.page_no for item in chunk.meta.doc_items for prov in (item.prov or [])), None)
             add("chunk", ordinal, zone, lang, headings, chunk.text, with_chapter(" > ".join(headings), page, headings),
-                _offsets(chunk.text, items, node_by_ref), _locators(chunk.meta.doc_items, node_by_ref), has_table)
+                _offsets(chunk.text, items, node_by_ref, parts), _locators(chunk.meta.doc_items, node_by_ref), has_table)
 
+        if params.get("page_joins"):
+            counts["page_joins_one_unit"] = together  # the rest end one unit and go on at the start of the next
         # Orphans: text the chunker emitted only as a heading with no body under it, or skipped.
         # OCR can label a whole paragraph or word list as a heading; without this it is unsearchable.
         items_by_ref = {item.self_ref: item for item, _ in document.iterate_items()}
