@@ -1,6 +1,6 @@
-# Proposal: repair a PDF text layer that drops ligature letters (proposed D-072)
+# Proposal: repair a PDF text layer that drops ligature letters (D-072)
 
-- Status: **Proposed**, for the owner to decide. Nothing in the store, Zotero or the PDFs has been changed.
+- Status: **Approved** by the owner, 2026-12-20: option A, keeping the document identity, with the restored letters treated as a correction of the existing quotes (see "Owner's decisions" at the end). Not yet built; nothing in the store, Zotero or the PDFs has been changed.
 - Task: T-7e4c19b2-5a83-4d6f-9b21-c0f8e3a7d514. Handoff: H-7e4c19b2-ligature-repair-proposal.
 - Related: D-061 (reviewed glyph remap for symbol fonts), D-066 (folio-labelled Zotero PDFs), D-071 (carrying stored spans to rebuilt units).
 
@@ -74,3 +74,9 @@ Whichever option is chosen, a **check at ingest** that reports wrong ligature ma
 
 - Only maps that give the last letter of a named single-letter ligature are repaired. A font with unnamed ligature glyphs (no glyph names), or a map that is wrong in some other way, is not covered. The check reports the first case as "unchecked".
 - Scanned sources are out of scope; they have no text layer to repair.
+
+## Owner's decisions, 2026-12-20
+
+1. "option A": repair the text layer at ingest, with the check.
+2. "Keep identity": `L7KZL5K8` keeps its document ID, the hash of the original Zotero file. The Zotero file is not changed.
+3. "Correction": the restored letters correct the existing candidate quotes. The same rows move to the repaired text, and their history is kept.
