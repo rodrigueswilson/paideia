@@ -229,7 +229,8 @@ def grouped_definitions(db, concept_id: str) -> list[dict]:
         g["page"] = page_label(db, g["unit_id"], g["char_start"], g["char_end"])
         found = quote_pages(db, g["unit_id"], g["char_start"], g["char_end"])
         g["pdf_page"] = found[1][0] if found and found[1] else None
-        reader, skipped = page_breaks.span_quote(db, g["unit_id"], g["char_start"], g["char_end"], g.get("end"))
+        reader, skipped = page_breaks.span_quote(db, g["unit_id"], g["char_start"], g["char_end"], g.get("end"),
+                                                g["quote"])
         g["skipped"] = skipped if skipped and g["quote"] == reader else []  # D-070: left out at a page break or join
     return groups
 
