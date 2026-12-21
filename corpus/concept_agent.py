@@ -3,8 +3,9 @@
 An entry is one agent proposal that passed the code check: ``{label, aliases, unit_id, char_start, char_end,
 quote, strength, note}``, read from ``checked_*.json`` files. The import:
 
-- checks every quote again against the current unit text (exact offsets, else the R3 locator), that the label
-  or an alias is in it, and its length; entries that fail are counted and left out;
+- checks every quote again against the current unit text (exact offsets, else the R3 locator, else across a
+  page break, D-070), that the label or an alias is in it, and its length; entries that fail are counted and
+  left out;
 - groups entries by normalized label, so the same concept found in several sources or book parts becomes one
   concept with several definitions;
 - attaches a group to an existing seed or extracted concept with the same key, else creates a concept with
@@ -27,6 +28,7 @@ import sqlite3
 import sys
 
 from . import concept_verify as V
+from . import page_breaks
 from .concepts import _merge, _revision, norm_key
 from .runner import Stage, run_stage
 from .store import canonical, hash_value, now, stable_id
@@ -57,12 +59,19 @@ def recheck(db, entry, params) -> tuple[dict | None, str | None]:
         return None, "unknown_unit"
     text = row[0]
     start, end = entry["char_start"], entry["char_end"]
-    if text[start:end] != entry["quote"]:
-        at = V._locate(" ".join(entry["quote"].split()), text)
-        if not at:
-            return None, "not_in_unit"
-        start, end = at[0], at[1]
     quote = text[start:end]
+    if quote != entry["quote"] and page_breaks.stored_quote(db, entry["unit_id"], start, end, text)[0] != entry["quote"]:
+        at = V._locate(" ".join(entry["quote"].split()), text)
+        if at:
+            start, end = at[0], at[1]
+            quote = text[start:end]
+        else:
+            crossed = page_breaks.locate(db, entry["unit_id"], entry["quote"], text)
+            if not crossed:
+                return None, "not_in_unit"
+            start, end, quote = crossed[0], crossed[1], crossed[2]
+    elif quote != entry["quote"]:
+        quote = entry["quote"]  # stored as the reader sees it, across a page break
     if not V.term_in_quote([entry["label"], *entry["aliases"]], quote):
         return None, "term_missing"
     if not len(entry["label"]) + 8 < len(quote) <= params["max_quote"]:
@@ -73,8 +82,11 @@ def recheck(db, entry, params) -> tuple[dict | None, str | None]:
 
 
 def clear(db) -> None:
-    """Remove this stage's earlier rows (agent concepts, definitions, aliases and alias merges)."""
-    agent = [r[0] for r in db.execute("SELECT concept_id FROM concepts WHERE origin='agent'")]
+    """Remove this stage's earlier rows (agent concepts, definitions, aliases and alias merges). An agent concept
+    that holds an owner quote (D-070) stays, so the quote keeps its concept; the import attaches to it again."""
+    agent = [r[0] for r in db.execute("""SELECT concept_id FROM concepts c WHERE origin='agent' AND NOT EXISTS
+                                         (SELECT 1 FROM concept_definitions d WHERE d.concept_id=c.concept_id
+                                          AND d.origin='owner')""")]
     runs = [r[0] for r in db.execute("SELECT run_id FROM runs WHERE stage=?", (STAGE,))]
     db.executemany("DELETE FROM concept_merges WHERE run_id=?", [(r,) for r in runs])
     db.execute("DELETE FROM concept_definitions WHERE origin='agent'")

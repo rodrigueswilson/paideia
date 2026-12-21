@@ -59,11 +59,15 @@ CREATE TABLE IF NOT EXISTS concept_definitions (
     concept_revision TEXT NOT NULL, unit_id TEXT NOT NULL REFERENCES units(unit_id),
     char_start INTEGER NOT NULL, char_end INTEGER NOT NULL, quote TEXT NOT NULL,
     strength TEXT NOT NULL CHECK(strength IN ('defines','partial')),
-    origin TEXT NOT NULL CHECK(origin IN ('local','search','agent')), search_rank INTEGER,
+    origin TEXT NOT NULL CHECK(origin IN ('local','search','agent','owner')), search_rank INTEGER,
     status TEXT NOT NULL DEFAULT 'candidate' CHECK(status IN ('candidate','accepted','rejected')),
     run_id TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS concept_definitions_concept ON concept_definitions(concept_id);
+CREATE TABLE IF NOT EXISTS concept_definition_ends (  -- D-070: a quote that ends in a later unit than it starts
+    definition_id TEXT PRIMARY KEY REFERENCES concept_definitions(definition_id),
+    end_unit_id TEXT NOT NULL REFERENCES units(unit_id), char_end INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS concept_merge_verdicts (
     merge_id TEXT PRIMARY KEY REFERENCES concept_merges(merge_id), relation TEXT NOT NULL,
     broader_id TEXT REFERENCES concepts(concept_id), run_id TEXT NOT NULL
@@ -154,6 +158,8 @@ def ensure_schema(db) -> None:
     ensure_concept_schema(db)
     db.executescript(SCHEMA)
     widen_check(db, "concept_definitions", "origin IN ('local','search')", "origin IN ('local','search','agent')")
+    widen_check(db, "concept_definitions", "origin IN ('local','search','agent')",
+                "origin IN ('local','search','agent','owner')")  # D-070 owner quotes
 
 
 # ---------------- inputs ----------------

@@ -22,6 +22,7 @@ from __future__ import annotations
 from datetime import datetime
 import json
 
+from . import page_breaks
 from .concepts import _revision
 from .quote_pages import page_label, quote_pages
 from .store import now, stable_id
@@ -98,6 +99,10 @@ def state(decision: dict | None, revision: str) -> str:
 
 
 def definition_revision(d) -> str:
+    end = d.get("end")  # D-070: where a quote ends when that is in a later unit
+    if end:
+        return _revision("concept_definition", d["unit_id"], d["char_start"], d["char_end"], d["quote"], d["strength"],
+                         end[0], end[1])
     return _revision("concept_definition", d["unit_id"], d["char_start"], d["char_end"], d["quote"], d["strength"])
 
 
@@ -136,6 +141,7 @@ def _definitions(db, concept_id: str) -> list[dict]:
     out = []
     for r in rows:
         d = dict(r)
+        d["end"] = page_breaks.definition_end(db, d["definition_id"])
         d["revision"] = definition_revision(d)
         d["status"] = state(decided.get(d["definition_id"]), d["revision"])
         out.append(d)
@@ -165,6 +171,8 @@ def grouped_definitions(db, concept_id: str) -> list[dict]:
         g["page"] = page_label(db, g["unit_id"], g["char_start"], g["char_end"])
         found = quote_pages(db, g["unit_id"], g["char_start"], g["char_end"])
         g["pdf_page"] = found[1][0] if found and found[1] else None
+        reader, skipped = page_breaks.span_quote(db, g["unit_id"], g["char_start"], g["char_end"], g.get("end"))
+        g["skipped"] = skipped if skipped and g["quote"] == reader else []  # D-070: left out at a page break or join
     return groups
 
 
@@ -211,7 +219,10 @@ def current_revision(db, kind: str, target_id: str) -> str | None:
     if kind == "concept_definition":
         row = db.execute("""SELECT unit_id, char_start, char_end, quote, strength FROM concept_definitions
                             WHERE definition_id=?""", (target_id,)).fetchone()
-        return definition_revision(dict(zip(("unit_id", "char_start", "char_end", "quote", "strength"), row))) if row else None
+        if row is None:
+            return None
+        d = dict(zip(("unit_id", "char_start", "char_end", "quote", "strength"), row))
+        return definition_revision({**d, "end": page_breaks.definition_end(db, target_id)})
     if kind == "concept_merge":
         row = db.execute("""SELECT m.merge_id, m.concept_a, m.concept_b, m.method, a.revision, b.revision
                             FROM concept_merges m JOIN concepts a ON a.concept_id=m.concept_a

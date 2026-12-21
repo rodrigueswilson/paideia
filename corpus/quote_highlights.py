@@ -8,7 +8,8 @@ quotes not yet reviewed grey. The local API is read-only, so this module never w
 - ``plan`` finds each quote on its PDF page in the Zotero copy, using pypdfium2, and writes under the given
   (Git-ignored) folder a plan and three short scripts for Zotero's Run JavaScript window, which read the plan:
   ``trial`` adds three accepted highlights to check first; ``sync`` adds missing highlights, updates the colour,
-  tags and comment of highlights whose review state changed, and removes those of quotes since rejected; ``remove``
+  tags and comment of highlights whose review state changed, and removes those of quotes since rejected or
+  superseded by a changed quote (D-070); ``remove``
   takes all of them away again. A quote that is not found
   exactly once on its page is reported and gets no highlight. The owner runs the scripts.
 - ``verify`` reads the highlights back through the local API and reports what is there.
@@ -179,10 +180,14 @@ def _comment(state: str, labels: list[str]) -> str:
     return f"Paideia (D-069): {STATES[state][2]} {names}."
 
 
-def plan(db, attachments, open_pdf=None, chars_of=page_chars) -> dict:
+def plan(db, attachments, open_pdf=None, chars_of=page_chars, held=None) -> dict:
     """Highlights for every quote that is not rejected and can be placed, the keys of rejected ones, and the reasons
     for the rest. A quote shared by several concepts gets one highlight: accepted if any of them accepted it, and
-    removed only when every one rejected it."""
+    removed only when every one rejected it.
+
+    ``held`` (``Readback._all()``: the Paideia highlights Zotero holds now) adds the **superseded** ones to the
+    removals: a highlight on a PDF of this plan whose key the plan no longer has, because its quote changed, for
+    example when a longer quote across a page break took its place (D-070)."""
     if open_pdf is None:
         import pypdfium2
         open_pdf = pypdfium2.PdfDocument
@@ -251,6 +256,13 @@ def plan(db, attachments, open_pdf=None, chars_of=page_chars) -> dict:
         tag, color, _ = STATES[state]
         highlights.append({**h, "state": state, "concepts": sorted(by_state[state]), "color": color,
                            "tags": [TAG, tag], "comment": _comment(state, sorted(by_state[state]))})
+    planned = {h["key"] for h in placed.values()}
+    for attachment_key in sorted({h["attachmentKey"] for h in placed.values()}):
+        for key in sorted((held or {}).get(attachment_key, {})):
+            if key not in planned:
+                remove.append({"key": key, "attachmentKey": attachment_key, "reason": "superseded"})
+    for r in remove:
+        r.setdefault("reason", "rejected")
     highlights.sort(key=lambda h: (h["itemKey"], h["sortIndex"]))
     return {"made_at": R.now(), "decision": "D-069", "tag": TAG, "highlights": highlights,
             "remove": sorted(remove, key=lambda r: r["key"]), "skipped": skipped}
@@ -258,7 +270,7 @@ def plan(db, attachments, open_pdf=None, chars_of=page_chars) -> dict:
 
 SYNC = """// Paideia D-069: {purpose}
 // Plan: {plan_path}
-// {count} highlights ({accepted} accepted, {candidate} not yet reviewed); {remove} rejected quotes to remove.
+// {count} highlights ({accepted} accepted, {candidate} not yet reviewed); {remove} to remove (rejected or superseded).
 // Run it in Zotero: Tools > Developer > Run JavaScript, tick "Run as async function", paste all of this, Run.
 // It changes only items with a planned key that carry the tag "{tag}", and creates one only where its key is free.
 const TAG = {tag_json};
@@ -444,7 +456,10 @@ def main(argv=None):
 
         with closing(sqlite3.connect(f"file:{args.db.as_posix()}?mode=ro", uri=True)) as db:
             db.row_factory = sqlite3.Row
-            result = plan(db, Attachments(True))
+            held = Readback(True)._all()
+            if held is None:
+                print("Zotero is not reachable: superseded highlights cannot be listed for removal this time.")
+            result = plan(db, Attachments(True), held=held)
         args.out.mkdir(parents=True, exist_ok=True)
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
         paths = {"plan": (args.out / f"highlights-{stamp}.json").resolve(),
@@ -457,8 +472,9 @@ def main(argv=None):
         paths["sync"].write_text(sync, encoding="utf-8", newline="\n")
         paths["remove"].write_text(remove, encoding="utf-8", newline="\n")
         by_state = {s: sum(h["state"] == s for h in result["highlights"]) for s in STATES}
+        why = {r: sum(x["reason"] == r for x in result["remove"]) for r in ("rejected", "superseded")}
         print(f"{len(result['highlights'])} highlights planned {by_state}, {len(result['remove'])} to remove "
-              f"(rejected), {len(result['skipped'])} quotes skipped")
+              f"{why}, {len(result['skipped'])} quotes skipped")
         reasons: dict[str, int] = {}
         for s in result["skipped"]:
             reasons[s["reason"]] = reasons.get(s["reason"], 0) + 1

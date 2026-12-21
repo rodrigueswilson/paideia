@@ -144,6 +144,9 @@ def esc(value) -> str:
     return escape("" if value is None else str(value), quote=True)
 
 
+FOUND_BY = {"local": "local pipeline", "search": "local search", "agent": "agent", "owner": "owner quote"}
+
+
 def author_list(names: list[str] | None) -> str:
     """"Odlin", "Jarvis & Pavlenko", "Ringbom, Jarvis & Odlin"; more than five names keep the first three."""
     if names is None:
@@ -270,9 +273,11 @@ ordered by how many sources define them. Nothing is accepted until you decide (D
                 radios = "".join(
                     f'<label><input type="radio" name="def{i}" value="{v}"{" checked" if v == "" else ""}> {label}</label>'
                     for v, label in (("", "leave"), ("accept", "accept quote"), ("reject", "reject quote")))
-                tags = "".join(f'<span class="tag">{esc(t)}</span>' for t in [d["strength"], *d["found_by"]])
+                tags = "".join(f'<span class="tag">{esc(FOUND_BY.get(t, t))}</span>' for t in [d["strength"], *d["found_by"]])
+                skipped = (f'<p class="muted">Runs onto the next page. Left out at the page break: '
+                           f'{" | ".join(f"“{esc(s)}”" for s in d["skipped"])}</p>' if d.get("skipped") else "")
                 blocks.append(f"""<fieldset><legend>Definition {i + 1} {status_tag(d["status"])}</legend>
-<blockquote>{esc(d["quote"])}</blockquote><p>{tags}</p>
+<blockquote>{esc(d["quote"])}</blockquote>{skipped}<p>{tags}</p>
 <p>{citation(attachments.authors(d["source"]), d["year"], d["title"] or d["source"], d["page"])}{link}</p>
 <input type="hidden" name="members{i}" value="{esc(members)}">{radios}</fieldset>""")
             merges = "".join(

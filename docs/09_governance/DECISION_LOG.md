@@ -69,6 +69,7 @@
 | D-066 | Confirmed | Every PDF that goes into Zotero or the source store carries reviewed printed page labels: `plan-folios` accepts only margin-confirmed folios and flags the rest for review; `paper_import` and `attach_pdf` upload a labelled copy and `ingest` refuses an unreviewed source, unless `--without-folios` is given |
 | D-067 | Confirmed | Bounded agent pilot for R3 concepts (D-028 option b): Claude Code agents list and define concepts in three named retrieval-store sources, extended on 2026-12-19 to ten more; code checks every quote; the method changes only by a later decision |
 | D-068 | Confirmed | Concept review screen: a separate loopback server over the retrieval store (amends D-030's placement) that writes D-042 decisions on exact revisions; candidate rows are never changed |
+| D-070 | Confirmed | A concept quote may run across a page break, leaving out the running header or footer between the pages, or (amended the same day) across a page join, leaving out the footnotes, sidebars or figures Docling read between a sentence's two parts; the owner may add a quote of their own as an `owner` candidate definition; highlight sync removes highlights whose quote was superseded |
 | D-069 | Confirmed | Concept quotes get Zotero highlight annotations, purple when accepted and grey before review, written by a generated script the owner runs in Zotero's Run JavaScript window; the review screen and the concept graph link each quote to its highlight |
 
 For future decisions record ID, status, date, approver, context, alternatives, evidence, consequence, affected requirements and superseded decision. Do not rewrite history.
@@ -117,6 +118,39 @@ For future decisions record ID, status, date, approver, context, alternatives, e
 - Consequence: Commit and publish only reviewed nonprivate files. Keep local setup notes, credentials, databases and private source/learner material ignored. A public repository does not resolve the open source license decision.
 - Affected requirements: REQ-10/11/18 and governance of all public project files.
 - Superseded decision: None.
+
+## D-070 — quotes across page breaks, and owner quotes
+
+- Status/date/approver: Confirmed, 2026-12-20, owner. On the review page for "comprehensibility", the owner saw the same quote twice, cut at "utterance", and wrote that the full quote should be the whole sentence, which in one paper runs from p. 1296 to p. 1297. The owner asked: "Do we have a problem with definitions and highlights that extend from one page to the other?" Told that highlights already cross pages but stored quotes cannot cross the running header or footer in the extracted text, and asked "Should quotes be allowed to skip a page-break header or footer?", the owner answered: "Yes, build it".
+- Context:
+  - A retrieval unit keeps the page furniture Docling read in order, so a paragraph that runs onto the next page holds that page's header in the middle: "…perceived to differ from\nISSN: 1980-0614\nthe variety…". Docling often reads a running header as body text.
+  - A quote had to equal a slice of the unit text, so it could not cross that text. The agent's `accentedness` quote in `CEJQAHGY` stopped at "differ from".
+  - Cutting the `comprehensibility` quote at "utterance" was the agent's choice: the same cut appears in `BYT5PT59`, where the sentence has no page break.
+- Alternatives considered: leave quotes within one page; repair extractions by removing furniture from unit text (changes the store's verbatim text and every offset); let a quote skip furniture that code can identify, at a page change only (chosen).
+- Consequence:
+  - `corpus.page_breaks` finds a unit's page breaks. A break is one or more whole nodes between the last body node of one page and the first body node of a later page. Each node must be furniture by code's test: Docling marked it as a header, footer or furniture; or it is at most 120 characters and is either a bare page number or text (digits ignored) that recurs on at least 3 pages of the extraction. Furniture in the middle of a page is never skipped.
+  - A quote that aligns only with the break left out is stored as the reader sees it, with the break replaced by one space (or nothing, when a word broken by a hyphen is joined). Its offsets still span the unit text, break included. The skipped text is shown on the review screen and the concept graph page.
+  - The agent import (D-067) accepts such quotes. Quotes that align as before are unchanged.
+  - `corpus.owner_quotes` adds a quote the owner gives as a candidate definition with the new origin `owner`. Code checks it as for any quote: it must align once in the named source, as plain text or across a page break, and contain the concept's label or an alias. The stored text comes from the source, not from the owner's copy. Nothing earlier is changed; the owner accepts or rejects the new quote on the review screen (D-042, D-068). The review screen shows it with the shorter quote it contains as one entry.
+  - A rerun of the agent import keeps owner quotes and the agent concepts that hold them.
+  - `concept_definitions.origin` gains `owner`, by the same table rebuild used for `agent`.
+  - The highlight plan (D-069) also lists for removal a Paideia highlight on a planned PDF whose key the plan no longer has, because its quote changed ("superseded"). The sync script removes it, still only items tagged `paideia-quote`.
+- First use, 2026-12-20: owner quotes of the full Munro and Derwing sentence were added for `comprehensibility` and `accentedness` in `CEJQAHGY` (pp. 1296–1297, leaving out "ISSN: 1980-0614"), and for `comprehensibility` in `BYT5PT59` (p. 110, no page break). They are candidates until reviewed.
+- Not decided here: a quote that runs across more than one page break; an owner quote form on the review screen.
+- Affected requirements: REQ-09, REQ-13, REQ-14.
+- Superseded decision: None. It amends the R3 rule that a quote equals a slice of its unit text.
+
+### Amendment, 2026-12-20: page joins
+
+- Approver: owner. On the review page, the owner showed the `false cognates` quote from `7W2J4IUL` (Otwinowska & Szewczyk 2017), which starts at "otherwise called interlingual homographs", and wrote: "It seems the definition should start in the previous page: Another group of words that are similar to their L1 equivalents are false cognates,". Told that the page's footnotes and keyword box lie between the two parts, often in other units, the owner answered "Build it" to "Should I extend quotes to join across first-page notes, figures and sidebars?". Asked whether ingest avoids this, and told it does not, the owner chose "Both, quote fix first": this quote-level fix now, and a fix at ingest later.
+- Context: Docling reads a page's footnotes, sidebars, figures and captions after all of its body text, and the units follow that order. On `7W2J4IUL`'s first page the contact line, the authors' note, the copyright and licence, "ARTICLE HISTORY" and the keyword box sit between "…are false cognates," (p. 974) and "otherwise called…" (p. 975), across three units. Docling also fused the keyword list's last line with the p. 975 text into one node. A scan of the store found about 33 such split sentences in 18 papers (a rough count).
+- Consequence:
+  - `corpus.page_breaks` finds **page joins**. A join links a body text piece on page *p* that ends mid-sentence (no `.`, `!`, `?` or `…` at its end) to the first body text piece on page *p + 1*, which must open in lower case. Every piece between them in reading order must be on page *p*, by Docling's per-page character spans, or be page furniture, so nothing of page *p + 1*'s body is skipped. Fused nodes are split by those spans.
+  - What lies between may be any text of page *p*, including body text Docling read out of order, so joins are used only for quotes someone gives (owner quotes), and the left-out text is always shown with the quote.
+  - A quote across a join may end in another unit. Its row keeps the first part (`unit_id`, `char_start`, `char_end`), and the new table `concept_definition_ends` holds where it ends. The definition's revision includes that end.
+  - The review screen, the concept graph and the highlight plan show the joined quote and what it leaves out. Its highlight runs across both pages, as for a page break.
+- First use, 2026-12-20: the full sentence was added as an owner quote for `false cognates` and for `interlingual homographs` in `7W2J4IUL` (p. 974, continuing on p. 975). It leaves out six pieces of first-page matter.
+- Not decided here: the ingest fix, which would keep a split sentence together when units are built and would need a migration of stored quotes and decisions to the new unit IDs; using joins for agent or pipeline quotes.
 
 ## D-069 — Zotero highlights for concept quotes
 
