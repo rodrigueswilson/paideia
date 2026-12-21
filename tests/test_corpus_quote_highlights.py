@@ -160,6 +160,15 @@ class PlanTest(unittest.TestCase):
         self.assertIn("not yet reviewed", first["comment"])
         self.assertEqual(result["remove"], [])
 
+    def test_highlight_whose_quote_changed_is_removed_as_superseded(self):
+        planned = {h["key"] for h in self.plan()["highlights"]}
+        held = {"ATTACH01": {k: {} for k in planned} | {"OLDKEY01": {}},  # an earlier, shorter quote on this PDF
+                "OTHERPDF": {"OLDKEY02": {}}}  # a PDF this plan has no quote on: left alone
+        result = Q.plan(self.db, FakeAttachments(), open_pdf=lambda path: FakePdf([PAGE]), chars_of=lambda p: p.chars,
+                        held=held)
+        self.assertEqual(result["remove"], [{"key": "OLDKEY01", "attachmentKey": "ATTACH01", "reason": "superseded"}])
+        self.assertEqual({h["key"] for h in result["highlights"]}, planned)
+
     def test_accepted_quotes_turn_purple_and_rejected_ones_are_removed(self):
         self.decide("c1", "rev1", "accept")
         self.decide("c2", "rev2", "reject")
@@ -167,7 +176,7 @@ class PlanTest(unittest.TestCase):
         states = {h["key"]: (h["state"], h["color"], h["tags"][1]) for h in result["highlights"]}
         self.assertEqual(states[Q.highlight_key("ATTACH01", 0, QUOTE)],
                          ("accepted", "#a28ae5", "paideia-accepted"))
-        self.assertEqual(result["remove"], [{"key": Q.highlight_key("ATTACH02", 0, TEXT[:40]),
+        self.assertEqual(result["remove"], [{"key": Q.highlight_key("ATTACH02", 0, TEXT[:40]), "reason": "rejected",
                                              "attachmentKey": "ATTACH02"}])
         self.assertEqual(len(result["highlights"]), 2)
 

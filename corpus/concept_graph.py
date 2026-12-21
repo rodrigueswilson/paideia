@@ -28,6 +28,7 @@ import sys
 from pathlib import Path
 from urllib.request import urlopen
 
+from . import page_breaks
 from .concept_agent import queue as agent_queue
 from .concept_verify import queue
 from .quote_pages import page_label, quote_pages
@@ -160,6 +161,19 @@ def build_graph(db, extra=(), *, zotero=False) -> dict:
         concepts[cid]["definitions"].append({"source": _source_key(db, r["unit_id"]),
                                              "page": _page(db, r["unit_id"], r["char_start"]), "quote": r["quote"],
                                              "strength": r["strength"], "origin": "agent", **_span(r)})
+    for r in db.execute("""SELECT d.definition_id, d.concept_id, c.pref_label, d.unit_id, d.quote, d.strength,
+                                 d.char_start, d.char_end
+                          FROM concept_definitions d JOIN concepts c USING(concept_id)
+                          WHERE d.origin='owner' ORDER BY d.definition_id"""):  # D-070 quotes the owner chose
+        cid = r["concept_id"] if r["concept_id"] in concepts else by_key.get(norm_key(r["pref_label"]), r["concept_id"])
+        if cid not in concepts:
+            concepts[cid] = {"id": cid, "label": r["pref_label"], "status": "candidate", "sources": None,
+                             "definitions": []}
+            by_key.setdefault(norm_key(r["pref_label"]), cid)
+        concepts[cid]["definitions"].append({"source": _source_key(db, r["unit_id"]),
+                                             "page": _page(db, r["unit_id"], r["char_start"]), "quote": r["quote"],
+                                             "strength": r["strength"], "origin": "owner", **_span(r),
+                                             "_end": page_breaks.definition_end(db, r["definition_id"])})
     for node in concepts.values():
         node["sources"] = len({d["source"] for d in node["definitions"] if d["source"]}) or node["sources"]
     for e in extra:
@@ -178,7 +192,11 @@ def build_graph(db, extra=(), *, zotero=False) -> dict:
     for node in concepts.values():
         node["definitions"] = merge_same_quotes(node["definitions"])
         for d in node["definitions"]:
-            span = d.pop("_span", None)
+            span, end = d.pop("_span", None), d.pop("_end", None)
+            if span:
+                reader, skipped = page_breaks.span_quote(db, *span, end)
+                if skipped and reader == d["quote"]:
+                    d["skipped"] = skipped  # D-070: left out at a page break
             if links and span and d["source"]:
                 d["zotero"], d["zotero_at"] = links.link(d["source"], *span, d["quote"])
     edges = []
@@ -326,7 +344,7 @@ function show(d){
     const dir=(e.kind==='broader'||e.kind==='broader_label')?(e.source===d.id?'narrower than':'broader than')+(e.kind==='broader_label'?' (by label)':''):e.kind==='same'?'possibly the same as':'related to';
     return c?`<li>${dir} <b>${esc(c.label)}</b></li>`:''}).join('');
   p.innerHTML=`<h2>${esc(d.label)}</h2><span class="tag">status: candidate</span>${d.sources?`<span class="tag">in ${d.sources} source(s)</span>`:''}`+
-    d.definitions.map(x=>{const s=srcById['s:'+x.source]||{key:x.source,title:x.source};return `<blockquote>${esc(x.quote)}</blockquote><span class="tag">${esc(x.strength)}</span>${(x.found_by||[x.origin]).map(o=>`<span class="tag">${o==='local'?'local pipeline':'agent'}</span>`).join('')}${x.grade?`<span class="tag">judge: ${esc(x.grade)}</span>`:''}<div class="cite">${cite(s)} ${x.page?'p. '+esc(x.page):''} · <a href="${esc(x.zotero||'zotero://select/library/items/'+x.source)}">${x.zotero_at==='quote'?'Open at the quote in Zotero':x.zotero_at==='page'?'Open the page in Zotero':'Zotero'}</a></div>`}).join('')+
+    d.definitions.map(x=>{const s=srcById['s:'+x.source]||{key:x.source,title:x.source};return `<blockquote>${esc(x.quote)}</blockquote><span class="tag">${esc(x.strength)}</span>${x.skipped?`<div class="cite">Runs onto the next page; left out at the page break: ${x.skipped.map(esc).join(' | ')}</div>`:''}${(x.found_by||[x.origin]).map(o=>`<span class="tag">${o==='local'?'local pipeline':o==='owner'?'owner quote':'agent'}</span>`).join('')}${x.grade?`<span class="tag">judge: ${esc(x.grade)}</span>`:''}<div class="cite">${cite(s)} ${x.page?'p. '+esc(x.page):''} · <a href="${esc(x.zotero||'zotero://select/library/items/'+x.source)}">${x.zotero_at==='quote'?'Open at the quote in Zotero':x.zotero_at==='page'?'Open the page in Zotero':'Zotero'}</a></div>`}).join('')+
     (rel?`<p class="muted">Candidate links (unreviewed):</p><ul>${rel}</ul>`:'')+
     `<p class="muted">Quotes are verbatim and aligned by code with the source text. “Partial” definitions describe rather than define.</p>`;
 }

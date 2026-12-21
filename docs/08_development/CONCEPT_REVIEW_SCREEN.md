@@ -18,9 +18,10 @@ Open <http://127.0.0.1:8770/>. The server accepts only that address. Before the 
 ## What it shows
 
 - **Concepts** (`/`): open concepts first, ordered by how many sources define them, then by how many full ("defines") definitions they have. You can filter by label and switch between open, decided and all.
-- **A concept**: each quote, with its strength, who found it (local pipeline, agent, search), its reference and a link that opens the PDF in Zotero at the quote's highlight, or at its page when it has none (see [Zotero highlights](#zotero-highlights-d-069)).
+- **A concept**: each quote, with its strength, who found it (local pipeline, local search, agent, owner quote), its reference and a link that opens the PDF in Zotero at the quote's highlight, or at its page when it has none (see [Zotero highlights](#zotero-highlights-d-069)).
   - The reference gives author(s), year, title and the printed page where the quote starts, for example "Jarvis & Pavlenko (2008). *Crosslinguistic Influence in Language and Cognition*, p. 4." Names come from the Zotero item through the read-only local API. Authors are listed, or editors marked "(Ed.)" or "(Eds.)" when no author is named. More than five names are shortened to the first three and "et al.". With `--no-zotero`, or when Zotero is not running, the reference says "Author not loaded from Zotero".
-  - When the local pipeline and the agent found the same quote, it appears once.
+  - When the local pipeline and the agent found the same quote, it appears once. So does a quote inside a longer one from the same source: the longer one is shown, and your decision covers both.
+  - A quote that runs onto the next page says so, and shows the running header or footer it leaves out at the page break (see [Quotes across a page break](#quotes-across-a-page-break-d-070)).
   - If the link says "current Zotero copy, same page count", the Zotero PDF was relabelled after ingest (D-066). The pages are the same, but check the page if in doubt.
 - **Merges** (`/merges`): the 177 "same" verdicts and alias proposals, side by side, with their quotes.
 
@@ -36,6 +37,22 @@ Saving a concept or merge decision opens the next open item. A "quotes only" sav
 
 A decision counts only for the revision it was made on. If a later run changes a concept, its quotes or a merge pair, the item is open again. The old decision stays in the table.
 
+## Quotes across a page break (D-070)
+
+When a sentence runs onto the next page, the extracted text has that page's running header or footer in the middle ("…differ from ISSN: 1980-0614 the variety…"). A quote may leave it out, but only when code can tell it is page furniture: Docling marked it as a header or footer, or it is a short line that recurs on at least three pages, or a bare page number. It must also sit exactly where one page ends and the next begins. The quote is stored as you would read it, and the skipped text is shown under it.
+
+A sentence can also be split by what Docling reads after a page's body text: footnotes, a sidebar, a figure or caption (on a first page: the contact line, licence and keyword box). An owner quote may run across such a **page join** when the sentence visibly goes on: the first part ends mid-sentence, the next page's first body text opens in lower case, and everything left out lies on the first page or is page furniture. The two parts may sit in different units. The left-out text is shown under the quote, often several pieces, so read it before you accept.
+
+## Adding a quote yourself (D-070)
+
+If a quote stops short, give the full one. It is checked like any other quote: it must be found once in that source (across a page break or page join if needed) and contain the concept's name or an alias. What is stored is the source's own text, so curly quotes and spacing need not match. Run it from the main checkout:
+
+```powershell
+..\Paideia-retrieval-venv\Scripts\python.exe -m corpus.owner_quotes --db data\retrieval\interference.sqlite --concept "comprehensibility" --source CEJQAHGY --quote "Comprehensibility is defined as ..."
+```
+
+The quote is added as a candidate marked "owner quote". On the concept's page it appears with the shorter quote it contains; accept or reject it there. Then plan and sync the highlights: the new quote gets a highlight, and the old, shorter highlight is removed as superseded.
+
 ## Zotero highlights (D-069)
 
 Zotero's `open-pdf` link reaches an exact place in a PDF only through an existing annotation (`?annotation=KEY`), so each concept quote gets a highlight in the Zotero copy of its PDF. Accepted quotes are purple and tagged `paideia-accepted`; quotes not yet reviewed are grey and tagged `paideia-candidate`. All of them carry `paideia-quote`, and their comment names the concept. Rejected quotes get none. Paideia never writes to Zotero itself: you run a script in Zotero.
@@ -47,7 +64,7 @@ Zotero's `open-pdf` link reaches an exact place in a PDF only through an existin
    ```
 
    It prints how many highlights are planned and why any quotes were skipped: a scanned page without a text layer, a quote not found exactly once on its page, or no matching Zotero PDF. It writes `highlights-<time>.json` and three scripts beside it.
-2. In Zotero, open Tools > Developer > Run JavaScript, tick **Run as async function**, paste the whole of a script and click Run. The first time, run `zotero-trial-highlights-<time>.js`: it adds only three accepted highlights, so you can open their PDFs and check them. Then run `zotero-sync-highlights-<time>.js`. It reports what it added, updated, left unchanged and removed. It changes only items tagged `paideia-quote`, so your own annotations are never touched.
+2. In Zotero, open Tools > Developer > Run JavaScript, tick **Run as async function**, paste the whole of a script and click Run. The first time, run `zotero-trial-highlights-<time>.js`: it adds only three accepted highlights, so you can open their PDFs and check them. Then run `zotero-sync-highlights-<time>.js`. It reports what it added, updated, left unchanged and removed. It removes the highlights of rejected quotes, and those whose quote was replaced by a longer one ("superseded"). It needs Zotero running when you plan, to see which highlights exist. It changes only items tagged `paideia-quote`, so your own annotations are never touched.
 3. Read them back:
 
    ```powershell
