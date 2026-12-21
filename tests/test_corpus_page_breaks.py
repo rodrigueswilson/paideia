@@ -264,6 +264,21 @@ class PageJoinTest(unittest.TestCase):
                          ("Transfer appears when learners rely on the L1.", [caption]))
         self.assertIn(caption, text[match["char_start"]:match["char_end"]])
 
+    def test_quote_that_keeps_the_text_of_a_join_inside_one_unit_reads_as_stored(self):
+        db = self.db
+        first, caption, rest = "Transfer appears when learners", "Figure 2. Mean scores by group", "rely on the L1."
+        boxed(db, "g0", 30, first, [(7, 0, len(first))])
+        boxed(db, "g1", 31, caption, [(7, 0, len(caption))], "caption")
+        boxed(db, "g2", 32, rest, [(8, 0, len(rest))])
+        text = unit(db, "u9", [("g0", first), ("g1", caption), ("g2", rest)], ordinal=9)
+        P.clear_cache()
+        start, end = text.index(first), text.index(rest) + len(rest)
+        plain = text[start:end]  # a quote stored as the plain slice, caption included
+        self.assertIn(caption, plain)
+        self.assertEqual(P.span_quote(db, "u9", start, end, quote=plain), (plain, []))
+        joined = "Transfer appears when learners rely on the L1."
+        self.assertEqual(P.span_quote(db, "u9", start, end, quote=joined), (joined, [caption]))
+
 
 if __name__ == "__main__":
     unittest.main()

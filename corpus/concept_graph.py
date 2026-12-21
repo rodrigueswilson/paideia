@@ -194,7 +194,7 @@ def build_graph(db, extra=(), *, zotero=False) -> dict:
         for d in node["definitions"]:
             span, end = d.pop("_span", None), d.pop("_end", None)
             if span:
-                reader, skipped = page_breaks.span_quote(db, *span, end)
+                reader, skipped = page_breaks.span_quote(db, *span, end, d["quote"])
                 if skipped and reader == d["quote"]:
                     d["skipped"] = skipped  # D-070: left out at a page break
             if links and span and d["source"]:

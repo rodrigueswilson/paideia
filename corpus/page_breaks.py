@@ -322,9 +322,11 @@ def definition_end(db, definition_id: str) -> tuple[str, int] | None:
     return (row[0], row[1]) if row else None
 
 
-def span_quote(db, unit_id: str, start: int, end: int, cont: tuple[str, int] | None = None) -> tuple[str, list[str]]:
+def span_quote(db, unit_id: str, start: int, end: int, cont: tuple[str, int] | None = None,
+               quote: str | None = None) -> tuple[str, list[str]]:
     """The quote a stored span stands for, and the text it leaves out: across a page join (to ``cont`` when the
-    quote ends in another unit), else across page breaks (``stored_quote``)."""
+    quote ends in another unit), else across page breaks (``stored_quote``). A join inside one unit spans the same
+    offsets as the plain slice, so given the stored ``quote`` it applies only when the quote leaves out its text."""
     try:
         row = db.execute("SELECT text, extraction_id FROM units WHERE unit_id=?", (unit_id,)).fetchone()
     except sqlite3.OperationalError:  # a minimal store: no joins, only page breaks
@@ -339,5 +341,7 @@ def span_quote(db, unit_id: str, start: int, end: int, cont: tuple[str, int] | N
             right = db.execute("SELECT text FROM units WHERE unit_id=?", (cont[0],)).fetchone()[0]
             return text[start:end] + join["joiner"] + right[join["to_start"]:cont[1]], join["skipped"]
         if not cont and join["to_unit"] == unit_id and join["from_end"] <= join["to_start"] < end:
-            return text[start:join["from_end"]] + join["joiner"] + text[join["to_start"]:end], join["skipped"]
+            joined = text[start:join["from_end"]] + join["joiner"] + text[join["to_start"]:end]
+            if quote is None or quote == joined:
+                return joined, join["skipped"]
     return stored_quote(db, unit_id, start, end, text)
