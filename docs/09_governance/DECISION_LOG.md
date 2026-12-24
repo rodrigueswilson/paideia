@@ -72,6 +72,7 @@
 | D-070 | Confirmed | A concept quote may run across a page break, leaving out the running header or footer between the pages, or (amended the same day) across a page join, leaving out the footnotes, sidebars or figures Docling read between a sentence's two parts; the owner may add a quote of their own as an `owner` candidate definition; highlight sync removes highlights whose quote was superseded |
 | D-069 | Confirmed | Concept quotes get Zotero highlight annotations, purple when accepted and grey before review, written by a generated script the owner runs in Zotero's Run JavaScript window; the review screen and the concept graph link each quote to its highlight |
 | D-073 | Confirmed | Paideia syncs the D-069 quote highlights itself, through Zotero's local API with the D-036 grant (`quote_highlights sync`: a dry run by default, `--apply` only at the owner's request); amends D-069's channel, not its scope |
+| D-074 | Confirmed | An agent decides the open R3 concepts and their quotes on the review rules, recorded as reviewer `agent` with a rationale; only page-checked quotes are accepted; the owner's decisions are never overridden, and a later owner decision overrides the agent's |
 
 For future decisions record ID, status, date, approver, context, alternatives, evidence, consequence, affected requirements and superseded decision. Do not rewrite history.
 
@@ -119,6 +120,22 @@ For future decisions record ID, status, date, approver, context, alternatives, e
 - Consequence: Commit and publish only reviewed nonprivate files. Keep local setup notes, credentials, databases and private source/learner material ignored. A public repository does not resolve the open source license decision.
 - Affected requirements: REQ-10/11/18 and governance of all public project files.
 - Superseded decision: None.
+
+## D-074 — agent review of the open R3 concepts
+
+- Status/date/approver: Confirmed, 2026-12-24, owner. Told that only the owner had decided concepts so far and that no decision let an agent do it, the owner chose "I decide, as 'agent'" and, for scope, "All open concepts".
+- Context: after D-068 to D-073, 1,155 concepts remain open on the review screen, against 12 the owner has accepted. D-024 is the precedent for an agent acting as responsible editor under recorded rules.
+- Consequence:
+  - **Who and how.** Claude Code agents in an owner session (the D-067 channel; the sources are those of D-067) judge each open concept with its quotes, in the screen's order. Code records the result through `corpus.concept_review.review_concept`, the only writer, as reviewer `agent`, with a rationale for every concept decision.
+  - **Quotes.** A quote may be accepted only when it is checked against its page: the D-069 highlight plan found it exactly once on its PDF page in the Zotero copy, or an agent read it on the page image. It is accepted when it says what the concept is (a definition or a defining characterisation), and rejected when it only uses or mentions the term, defines a different or longer term, or gives only examples. A quote that cannot be checked is left undecided.
+  - **Concepts.** Accept: a technical concept of the field, with at least one accepted quote. Reject: with one of the screen's reason codes (not a technical concept, too generic, study-specific, no real definition, other with a rationale). Defer: when unsure, or when no quote could be checked.
+  - **The owner's decisions stand.** A concept or quote that already has an owner decision on its current revision is not decided again. The latest decision counts, so the owner can overrule any agent decision on the screen.
+  - **Not covered:** merges, owner quotes (D-070), and changes to any candidate row.
+  - **Safety.** Before the first write, the store is copied to `interference.pre-agent-review-<date>.sqlite`. Each batch has a dry run that checks every revision, and a readback. Verdicts and the write record are kept in Git-ignored `data/retrieval/agent-review/`.
+  - **Audit.** Each batch report lists a random sample for the owner to spot-check, as in D-034.
+- Run, 2026-12-24: a pilot of 10 concepts, checked by the lead agent, then 46 batches of up to 25. Each batch went through a dry run with 0 problems and a readback that matched every concept. Result: all 1,155 open concepts decided. As `agent`: 739 accepted, 288 rejected (no_definition 164, not_a_concept 46, study_specific 32, too_generic 30, other 16) and 124 deferred, mostly because their only quotes are on scanned pages; and 997 quotes accepted, 213 rejected. The owner's 17 concept and 94 quote decisions were left as they were. Backup: `interference.pre-agent-review-20261224.sqlite`. The reviewers' own uncertain calls are in `data/retrieval/agent-review/FLAGS.md`, and a random sample of 20 in `AUDIT-SAMPLE.md`, for the owner's D-034 spot-check.
+- Affected requirements: REQ-04, REQ-12, REQ-13.
+- Superseded decision: None. It adds a reviewer to D-068; the screen, its rules and the owner's own review stay as they are.
 
 ## D-073 — sync the quote highlights through Zotero's local API
 

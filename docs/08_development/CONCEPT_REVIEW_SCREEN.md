@@ -37,6 +37,17 @@ Saving a concept or merge decision opens the next open item. A "quotes only" sav
 
 A decision counts only for the revision it was made on. If a later run changes a concept, its quotes or a merge pair, the item is open again. The old decision stays in the table.
 
+## Agent review (D-074)
+
+An agent may decide concepts too, as reviewer `agent`, with a rationale for every concept. On the screen these show as decided, like the owner's, and a later owner decision overrides them. The rules: only page-checked quotes are accepted; nothing the owner decided is decided again; and merges and owner quotes are left out. Run it from the main checkout:
+
+```powershell
+..\Paideia-retrieval-venv\Scripts\python.exe -m corpus.agent_review export --db data\retrieval\interference.sqlite --plan data\retrieval\highlights\highlights-<time>.json --out data\retrieval\agent-review\<run> --size 25
+..\Paideia-retrieval-venv\Scripts\python.exe -m corpus.agent_review record --db data\retrieval\interference.sqlite --plan data\retrieval\highlights\highlights-<time>.json --verdicts data\retrieval\agent-review\<run>\batch-001-verdicts.json
+```
+
+`export` writes evidence packs for the open concepts, and reviewer agents write verdict files under the brief `data/retrieval/agent-review/BRIEF.md`. `record` is a dry run that checks every verdict; with `--apply` it backs up the store once a day, records the verdicts and reads them back.
+
 ## Quotes across a page break (D-070)
 
 When a sentence runs onto the next page, the extracted text has that page's running header or footer in the middle ("…differ from ISSN: 1980-0614 the variety…"). A quote may leave it out, but only when code can tell it is page furniture: Docling marked it as a header or footer, or it is a short line that recurs on at least three pages, or a bare page number. It must also sit exactly where one page ends and the next begins. The quote is stored as you would read it, and the skipped text is shown under it.
