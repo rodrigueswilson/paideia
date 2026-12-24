@@ -75,5 +75,23 @@ class AgentReviewTest(unittest.TestCase):
         self.assertIn("changed since", problems[0])
 
 
+    def test_a_merge_verdict_is_checked_and_recorded_with_its_kept_concept(self):
+        (m,) = R.merge_queue(self.db)  # only the "same" pair c1/c2 is queued
+        packs = A.export_merges(self.db, Path(self.tmp.name) / "m", 30)
+        item = json.loads(packs[0].read_text(encoding="utf-8"))["merges"][0]
+        self.assertEqual((item["a"]["label"], item["b"]["label"]), ("negative transfer", "interference"))
+        base = {"merge_id": m["merge_id"], "revision": m["revision"], "decision": "merge", "rationale": "Same."}
+        _, problems = A.check_merges(self.db, [{**base, "keep": "c3"}, {**base, "rationale": ""},
+                                              {**base, "revision": "old", "keep": "c1"}])
+        self.assertEqual(len(problems), 3)
+        ready, problems = A.check_merges(self.db, [{**base, "keep": "c1"}])
+        log = A.record_merges(self.db, ready, Path(self.tmp.name) / "log.json")
+        self.assertEqual(A.readback_merges(self.db, log)["wrong"], [])
+        row = self.db.execute("SELECT reviewer, detail_json FROM decisions WHERE target_kind='concept_merge'").fetchone()
+        self.assertEqual((row[0], json.loads(row[1])["keep"]), ("agent", "c1"))
+        _, problems = A.check_merges(self.db, [{**base, "keep": "c1"}])
+        self.assertIn("no longer open", problems[0])
+
+
 if __name__ == "__main__":
     unittest.main()
