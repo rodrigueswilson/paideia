@@ -133,6 +133,7 @@ For future decisions record ID, status, date, approver, context, alternatives, e
   - **Not covered:** merges, owner quotes (D-070), and changes to any candidate row.
   - **Safety.** Before the first write, the store is copied to `interference.pre-agent-review-<date>.sqlite`. Each batch has a dry run that checks every revision, and a readback. Verdicts and the write record are kept in Git-ignored `data/retrieval/agent-review/`.
   - **Audit.** Each batch report lists a random sample for the owner to spot-check, as in D-034.
+- Run, 2026-12-24: a pilot of 10 concepts, checked by the lead agent, then 46 batches of up to 25. Each batch went through a dry run with 0 problems and a readback that matched every concept. Result: all 1,155 open concepts decided. As `agent`: 739 accepted, 288 rejected (no_definition 164, not_a_concept 46, study_specific 32, too_generic 30, other 16) and 124 deferred, mostly because their only quotes are on scanned pages; and 997 quotes accepted, 213 rejected. The owner's 17 concept and 94 quote decisions were left as they were. Backup: `interference.pre-agent-review-20261224.sqlite`. The reviewers' own uncertain calls are in `data/retrieval/agent-review/FLAGS.md`, and a random sample of 20 in `AUDIT-SAMPLE.md`, for the owner's D-034 spot-check.
 - Affected requirements: REQ-04, REQ-12, REQ-13.
 - Superseded decision: None. It adds a reviewer to D-068; the screen, its rules and the owner's own review stay as they are.
 
