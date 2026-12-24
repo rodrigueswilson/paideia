@@ -133,8 +133,8 @@ def check(db, verdicts: list[dict], checked: set[str]) -> tuple[list[dict], list
     return ready, problems
 
 
-def backup(db_path: Path) -> Path:
-    target = db_path.with_name(f"interference.pre-agent-review-{datetime.now():%Y%m%d}.sqlite")
+def backup(db_path: Path, tag: str = "agent-review") -> Path:
+    target = db_path.with_name(f"interference.pre-{tag}-{datetime.now():%Y%m%d}.sqlite")
     if not target.exists():
         with closing(sqlite3.connect(f"file:{db_path.as_posix()}?mode=ro", uri=True)) as src, \
                 closing(sqlite3.connect(target)) as dst:
@@ -161,6 +161,77 @@ def readback(db, log: list[dict]) -> dict:
     return {"recorded": len(log), "state_matches": len(log) - len(wrong), "wrong": wrong}
 
 
+# ---- merge proposals (D-074 extension) ------------------------------------------------------------------------
+
+def _side(db, concept_id: str) -> dict:
+    c = R.concept_detail(db, concept_id)
+    quotes = sorted(c["definitions"], key=lambda g: (g["status"] != "accepted", g["strength"] != "defines",
+                                                      len(g["quote"])))[:3]
+    return {"concept_id": concept_id, "label": c["pref_label"], "status": c["status"], "origin": c["origin"],
+            "aliases": c["aliases"], "scope_note": c["scope_note"], "n_quotes": len(c["definitions"]),
+            "quotes": [{"quote": g["quote"][:400], "status": g["status"], "title": g["title"], "year": g["year"]}
+                       for g in quotes]}
+
+
+def export_merges(db, out: Path, size: int) -> list[Path]:
+    todo = [m for m in R.merge_queue(db) if m["status"] == "candidate"]
+    out.mkdir(parents=True, exist_ok=True)
+    paths = []
+    for n, i in enumerate(range(0, len(todo), size)):
+        name = f"merges-{n + 1:03d}"
+        items = [{"merge_id": m["merge_id"], "revision": m["revision"], "method": m["method"],
+                  "relation": m["relation"], "score": m["score"], "a": _side(db, m["concept_a"]),
+                  "b": _side(db, m["concept_b"])} for m in todo[i:i + size]]
+        path = out / f"{name}.json"
+        path.write_text(json.dumps({"batch": name, "made_at": R.now(), "decision": "D-074", "merges": items},
+                                   ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
+        paths.append(path)
+    return paths
+
+
+def check_merges(db, verdicts: list[dict]) -> tuple[list[dict], list[str]]:
+    queue = {m["merge_id"]: m for m in R.merge_queue(db)}
+    ready, problems = [], []
+    for v in verdicts:
+        m = queue.get(v.get("merge_id"))
+        if m is None:
+            problems.append(f"{v.get('merge_id')}: no such merge proposal")
+            continue
+        name = f"{m['label_a']} / {m['label_b']}"
+        if m["revision"] != v.get("revision"):
+            problems.append(f"{name}: changed since the pack was made")
+        elif m["status"] != "candidate":
+            problems.append(f"{name}: no longer open ({m['status']})")
+        elif v.get("decision") not in ("merge", "reject", "defer"):
+            problems.append(f"{name}: unknown decision {v.get('decision')!r}")
+        elif not (v.get("rationale") or "").strip():
+            problems.append(f"{name}: no rationale")
+        elif v["decision"] == "merge" and v.get("keep") not in (m["concept_a"], m["concept_b"]):
+            problems.append(f"{name}: merge without a kept concept of the pair")
+        else:
+            ready.append({"merge_id": m["merge_id"], "label": name, "revision": m["revision"],
+                          "decision": v["decision"], "keep": v.get("keep", "") if v["decision"] == "merge" else "",
+                          "rationale": v["rationale"].strip()})
+    return ready, problems
+
+
+def record_merges(db, ready: list[dict], log_path: Path) -> list[dict]:
+    log = []
+    for r in ready:
+        decision_id = R.review_merge(db, merge_id=r["merge_id"], revision=r["revision"], decision=r["decision"],
+                                     reviewer=REVIEWER, keep=r["keep"], rationale=r["rationale"])
+        log.append({**r, "decision_id": decision_id})
+        log_path.write_text(json.dumps(log, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
+    return log
+
+
+def readback_merges(db, log: list[dict]) -> dict:
+    states = {"merge": "merged", "reject": "rejected", "defer": "deferred"}
+    queue = {m["merge_id"]: m for m in R.merge_queue(db)}
+    wrong = [e["label"] for e in log if queue[e["merge_id"]]["status"] != states[e["decision"]]]
+    return {"recorded": len(log), "state_matches": len(log) - len(wrong), "wrong": wrong}
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -176,7 +247,39 @@ def main(argv=None):
     r.add_argument("--plan", required=True, type=Path)
     r.add_argument("--verdicts", required=True, type=Path)
     r.add_argument("--apply", action="store_true")
+    em = sub.add_parser("export-merges", help="Write evidence packs for open merge proposals (read-only)")
+    em.add_argument("--db", required=True, type=Path)
+    em.add_argument("--out", required=True, type=Path)
+    em.add_argument("--size", type=int, default=30)
+    rm = sub.add_parser("record-merges", help="Check, and with --apply record, an agent's merge verdicts")
+    rm.add_argument("--db", required=True, type=Path)
+    rm.add_argument("--verdicts", required=True, type=Path)
+    rm.add_argument("--apply", action="store_true")
     args = parser.parse_args(argv)
+    if args.command == "export-merges":
+        with closing(sqlite3.connect(f"file:{args.db.as_posix()}?mode=ro", uri=True)) as db:
+            db.row_factory = sqlite3.Row
+            for path in export_merges(db, args.out, args.size):
+                print(path)
+        return
+    if args.command == "record-merges":
+        verdicts = json.loads(args.verdicts.read_text(encoding="utf-8"))["verdicts"]
+        mode = "rw" if args.apply else "ro"
+        with closing(sqlite3.connect(f"file:{args.db.as_posix()}?mode={mode}", uri=True, timeout=30)) as db:
+            db.row_factory = sqlite3.Row
+            ready, problems = check_merges(db, verdicts)
+            count = {d: sum(x["decision"] == d for x in ready) for d in ("merge", "reject", "defer")}
+            print(f"{'Recording' if args.apply else 'Dry run, nothing written'}: {len(ready)} of {len(verdicts)} "
+                  f"merge proposals {count}; {len(problems)} problems")
+            for p in problems:
+                print("  problem:", p)
+            if not args.apply:
+                return
+            print("Backup:", backup(args.db, "agent-merges"))
+            log_path = args.verdicts.with_name(args.verdicts.stem + "-recorded.json")
+            log = record_merges(db, ready, log_path)
+            print(json.dumps(readback_merges(db, log)), "\nRecord:", log_path)
+        return
     plan = json.loads(args.plan.read_text(encoding="utf-8"))
     if args.command == "export":
         with closing(sqlite3.connect(f"file:{args.db.as_posix()}?mode=ro", uri=True)) as db:

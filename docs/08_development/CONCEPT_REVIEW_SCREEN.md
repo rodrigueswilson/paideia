@@ -46,6 +46,8 @@ An agent may decide concepts too, as reviewer `agent`, with a rationale for ever
 ..\Paideia-retrieval-venv\Scripts\python.exe -m corpus.agent_review record --db data\retrieval\interference.sqlite --plan data\retrieval\highlights\highlights-<time>.json --verdicts data\retrieval\agent-review\<run>\batch-001-verdicts.json
 ```
 
+For merge proposals, `export-merges` and `record-merges` work the same way under the brief `data/retrieval/agent-review/MERGE_BRIEF.md`; a merge names the concept to keep.
+
 `export` writes evidence packs for the open concepts, and reviewer agents write verdict files under the brief `data/retrieval/agent-review/BRIEF.md`. `record` is a dry run that checks every verdict; with `--apply` it backs up the store once a day, records the verdicts and reads them back.
 
 ## Quotes across a page break (D-070)
