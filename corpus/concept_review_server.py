@@ -29,6 +29,7 @@ import sqlite3
 from urllib.parse import parse_qs, quote, unquote, urlencode, urlsplit
 from urllib.request import url2pathname, urlopen
 
+from . import concept_merging as M
 from . import concept_review as R
 from .quote_highlights import Readback, open_link
 
@@ -168,6 +169,14 @@ def status_tag(status: str) -> str:
     return f'<span class="tag status-{esc(status)}">{esc(status)}</span>'
 
 
+def merged_into(res, labels: dict[str, str], concept_id: str) -> str:
+    """A note in the concept list when this concept is merged into another (D-075)."""
+    kept = res.of(concept_id)
+    if kept == concept_id:
+        return ""
+    return f' <span class="muted">→ <a href="/concept/{quote(kept, safe=":")}">{esc(labels.get(kept, kept))}</a></span>'
+
+
 def make_handler(db_path: Path, port: int, reviewer: str, attachments: Attachments,
                  highlights: Readback | None = None):
     highlights = highlights or Readback(attachments.enabled)
@@ -227,7 +236,8 @@ def make_handler(db_path: Path, port: int, reviewer: str, attachments: Attachmen
             raw = query.get("page", ["1"])[0]
             page = int(raw) if raw.isdecimal() and int(raw) > 0 else 1
             with closing(connect()) as db:
-                items, done = R.concept_queue(db), R.progress(db)
+                items, done, res = R.concept_queue(db), R.progress(db), M.resolve(db)
+                labels = {g["canonical"]: g["label"] for g in res.groups}
             if show == "open":
                 items = [c for c in items if c["status"] == "candidate"]
             elif show == "decided":
@@ -240,7 +250,7 @@ def make_handler(db_path: Path, port: int, reviewer: str, attachments: Attachmen
             rows = "".join(
                 f'<tr><td><a href="/concept/{quote(c["concept_id"], safe=":")}">{esc(c["pref_label"])}</a></td>'
                 f'<td>{c["n_sources"]}</td><td>{c["n_defines"]} / {c["n_defs"]}</td><td>{esc(c["origin"])}</td>'
-                f'<td>{status_tag(c["status"])}</td></tr>' for c in items)
+                f'<td>{status_tag(c["status"])}{merged_into(res, labels, c["concept_id"])}</td></tr>' for c in items)
             options = "".join(f'<option value="{v}"{" selected" if v == show else ""}>{label}</option>'
                               for v, label in (("open", "open"), ("decided", "decided"), ("all", "all")))
             pager = ""
@@ -256,8 +266,18 @@ ordered by how many sources define them. Nothing is accepted until you decide (D
         def concept_page(self, concept_id: str, message: str = "", status: int = 200):
             with closing(connect()) as db:
                 c = R.concept_detail(db, concept_id)
+                res = M.resolve(db)
+                labels = {cid: label for cid, label in db.execute("SELECT concept_id, pref_label FROM concepts")}
             if c is None:
                 return self.send_error(404)
+            kept = res.of(concept_id)
+            if kept != concept_id:
+                merging = (f'<p class="ok">Merged into <a href="/concept/{quote(kept, safe=":")}">{esc(labels[kept])}</a>'
+                           f' (D-075): its quotes count for that concept.</p>')
+            else:
+                others = [m for m in res.members(concept_id) if m != concept_id]
+                merging = ("" if not others else '<p class="muted">Merged into this concept (D-075): ' + ", ".join(
+                    f'<a href="/concept/{quote(m, safe=":")}">{esc(labels[m])}</a>' for m in others) + "</p>")
             blocks = []
             for i, d in enumerate(c["definitions"]):
                 attachment = attachments.key(d["source"], d["document_id"], d["page_count"])
@@ -288,7 +308,7 @@ ordered by how many sources define them. Nothing is accepted until you decide (D
             reasons = "".join(f'<option value="{k}">{esc(v)}</option>' for k, v in R.REJECT_REASONS.items())
             aliases = f'<p class="muted">Also called: {esc(", ".join(c["aliases"]))}</p>' if c["aliases"] else ""
             note = f'<p class="err">{esc(message)}</p>' if status >= 400 else (f'<p class="ok">{esc(message)}</p>' if message else "")
-            self.send_page(c["pref_label"], f"""{note}<h1>{esc(c["pref_label"])} {status_tag(c["status"])}</h1>{aliases}
+            self.send_page(c["pref_label"], f"""{note}<h1>{esc(c["pref_label"])} {status_tag(c["status"])}</h1>{aliases}{merging}
 <p class="muted">Check each quote against its page before accepting it. Accepting the concept needs at least one
 accepted quote.</p>
 <form method="post" action="/concept/{quote(concept_id, safe=":")}">{self.hidden(revision=c["revision"], shown=R.now(),

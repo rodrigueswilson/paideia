@@ -169,7 +169,13 @@ def sort_index(page_index: int, offset: int, page_height: float, rect: list[floa
 # ---- the plan ---------------------------------------------------------------------------------------------------
 
 def quotes(db) -> list[dict]:
-    """One entry per quote of each concept (local and agent copies of one quote are one entry), with its state."""
+    """One entry per quote of each concept (local and agent copies of one quote are one entry), with its state.
+
+    ``label`` is the label of the concept the quote counts for: a concept merged into another (D-075) gives its
+    quotes that concept's label."""
+    from .concept_merging import resolve
+    res = resolve(db)
+    names = dict(db.execute("SELECT concept_id, pref_label FROM concepts").fetchall())
     out = []
     for concept_id, label in db.execute("""SELECT c.concept_id, c.pref_label FROM concepts c
                                            WHERE EXISTS (SELECT 1 FROM concept_definitions d
@@ -177,7 +183,8 @@ def quotes(db) -> list[dict]:
                                            ORDER BY c.concept_id""").fetchall():
         for group in R.grouped_definitions(db, concept_id):
             state = group["status"] if group["status"] in ("accepted", "rejected") else "candidate"
-            out.append({**group, "concept_id": concept_id, "label": label, "state": state})
+            out.append({**group, "concept_id": concept_id, "label": names.get(res.of(concept_id), label),
+                        "state": state})
     return out
 
 

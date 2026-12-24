@@ -73,6 +73,7 @@
 | D-069 | Confirmed | Concept quotes get Zotero highlight annotations, purple when accepted and grey before review, written by a generated script the owner runs in Zotero's Run JavaScript window; the review screen and the concept graph link each quote to its highlight |
 | D-073 | Confirmed | Paideia syncs the D-069 quote highlights itself, through Zotero's local API with the D-036 grant (`quote_highlights sync`: a dry run by default, `--apply` only at the owner's request); amends D-069's channel, not its scope |
 | D-074 | Confirmed | An agent decides the open R3 concepts and their quotes on the review rules, recorded as reviewer `agent` with a rationale; only page-checked quotes are accepted; the owner's decisions are never overridden, and a later owner decision overrides the agent's; extended the same day to merge proposals |
+| D-075 | Confirmed | Recorded concept merges are applied by resolving them from the decisions on every read, not by rewriting the candidate rows: each merge group has one kept concept (an accepted member, then the most-named keep, then more quotes), the others count as it; the review screen, the highlight labels and a reviewed-concepts export use it |
 
 For future decisions record ID, status, date, approver, context, alternatives, evidence, consequence, affected requirements and superseded decision. Do not rewrite history.
 
@@ -120,6 +121,35 @@ For future decisions record ID, status, date, approver, context, alternatives, e
 - Consequence: Commit and publish only reviewed nonprivate files. Keep local setup notes, credentials, databases and private source/learner material ignored. A public repository does not resolve the open source license decision.
 - Affected requirements: REQ-10/11/18 and governance of all public project files.
 - Superseded decision: None.
+
+## D-075 — apply the recorded concept merges by resolving them from the decisions
+
+- Status: Confirmed
+- Date: 2026-12-24
+- Decision owner: Owner ("Apply the recorded merges to the concepts"); the method was chosen by the agent and is
+  stated here for the owner's check.
+- Context: D-068 and D-074 recorded merge decisions only (128 merges after the D-074 run) and left applying them
+  open. The candidate rows (`concepts`, `concept_definitions`, `concept_aliases`) are rebuilt whenever extraction runs
+  again, and every decision is bound to their exact revisions (D-042). A merge written into those rows would be lost
+  on the next rebuild and would change the revisions the decisions are bound to.
+- Decision: `corpus.concept_merging` resolves the merges from the latest `concept_merge` decisions that still count,
+  on every read, and writes nothing to the store.
+  - Pairs decided `merge` join into groups; a chain is one group.
+  - Each group keeps one concept: an accepted member first, then the member the most merge decisions named to keep,
+    then the one with more quotes, then the label alphabetically. The others are merged into it: their labels become
+    its other labels, and their quotes count for it, each with its own quote decision.
+  - A merge decided on an older revision no longer counts, so its concepts fall apart again until it is decided
+    anew. A rejected pair that other merges join is reported as a problem.
+  - The review screen shows "merged into" on a merged concept and "merged into this concept" on the kept one. The
+    D-069 highlight comments name the kept concept. `export` writes the accepted concepts after merging, with their
+    other labels and accepted quotes, to a Git-ignored JSON file.
+- Run, 2026-12-24: 99 groups (16 chains of 3 to 5), 120 concepts merged into another, 0 problems. The export holds 720
+  accepted concepts with 884 accepted quotes. The highlight plan with merged labels changes 36 Zotero comments (dry
+  run, not applied).
+- Not decided here: the concept graph (`corpus.concept_graph`) still shows candidates without review state (D-068).
+- Affected requirements: REQ-04, REQ-12, REQ-13.
+- Superseded decision: None. It applies D-068's and D-074's merge decisions.
+- Numbering: follows D-074.
 
 ## D-074 — agent review of the open R3 concepts
 

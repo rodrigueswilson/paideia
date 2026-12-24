@@ -37,6 +37,18 @@ Saving a concept or merge decision opens the next open item. A "quotes only" sav
 
 A decision counts only for the revision it was made on. If a later run changes a concept, its quotes or a merge pair, the item is open again. The old decision stays in the table.
 
+## Merged concepts (D-075)
+
+Recorded merges are applied by `corpus.concept_merging`, from the decisions, each time concepts are read; the
+candidate rows are never rewritten. A merged concept shows "Merged into …" with a link to the concept it now counts
+as, and the kept concept lists the concepts merged into it. Changing a merge decision on the screen changes the
+groups at once. To list the groups, or to write the accepted concepts after merging to a file:
+
+```powershell
+..\Paideia-retrieval-venv\Scripts\python.exe -m corpus.concept_merging report --db data\retrieval\interference.sqlite
+..\Paideia-retrieval-venv\Scripts\python.exe -m corpus.concept_merging export --db data\retrieval\interference.sqlite --out data\retrieval\reviewed\reviewed-concepts-<date>.json
+```
+
 ## Agent review (D-074)
 
 An agent may decide concepts too, as reviewer `agent`, with a rationale for every concept. On the screen these show as decided, like the owner's, and a later owner decision overrides them. The rules: only page-checked quotes are accepted; nothing the owner decided is decided again; and merges and owner quotes are left out. Run it from the main checkout:
