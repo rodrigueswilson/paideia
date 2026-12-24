@@ -71,6 +71,7 @@
 | D-068 | Confirmed | Concept review screen: a separate loopback server over the retrieval store (amends D-030's placement) that writes D-042 decisions on exact revisions; candidate rows are never changed |
 | D-070 | Confirmed | A concept quote may run across a page break, leaving out the running header or footer between the pages, or (amended the same day) across a page join, leaving out the footnotes, sidebars or figures Docling read between a sentence's two parts; the owner may add a quote of their own as an `owner` candidate definition; highlight sync removes highlights whose quote was superseded |
 | D-069 | Confirmed | Concept quotes get Zotero highlight annotations, purple when accepted and grey before review, written by a generated script the owner runs in Zotero's Run JavaScript window; the review screen and the concept graph link each quote to its highlight |
+| D-073 | Confirmed | Paideia syncs the D-069 quote highlights itself, through Zotero's local API with the D-036 grant (`quote_highlights sync`: a dry run by default, `--apply` only at the owner's request); amends D-069's channel, not its scope |
 
 For future decisions record ID, status, date, approver, context, alternatives, evidence, consequence, affected requirements and superseded decision. Do not rewrite history.
 
@@ -118,6 +119,21 @@ For future decisions record ID, status, date, approver, context, alternatives, e
 - Consequence: Commit and publish only reviewed nonprivate files. Keep local setup notes, credentials, databases and private source/learner material ignored. A public repository does not resolve the open source license decision.
 - Affected requirements: REQ-10/11/18 and governance of all public project files.
 - Superseded decision: None.
+
+## D-073 — sync the quote highlights through Zotero's local API
+
+- Status/date/approver: **Approved** by the owner, 2026-12-24: "Approve option B"; then "Only when I ask" (who may apply) and "Yes, run the trial". The trial ran the same day (below).
+- Context: after each review session the owner pasted D-069's sync script into Zotero's Run JavaScript window and asked for a way to work with Zotero "through the API" instead. D-069 had chosen the script because the local API was taken to be read-only, but Zotero 10's local API accepts writes with the key from `/local/authorize` (D-036, D-037). On 2026-12-24 three authorization requests returned `remember: true` in 1.1–2.8 s with no dialog.
+- Proposal: `docs/08_development/HIGHLIGHT_LOCAL_WRITE_PROPOSAL_2026-12-24.md`.
+- Decision:
+  - **Option B.** `corpus.quote_highlights sync --plan …` compares Zotero with a plan and reports what it would add, update, leave and remove; it writes nothing without `--apply`. With `--apply` it writes through the local API with the D-036 grant, under the same limits as the script: only planned keys that carry `paideia-quote`, creation only where the key is free and on the planned PDF attachment, every write conditional on the version it was read at, batches of at most 50, a stop at the first failure. Each write goes into `sync-<time>.json` beside the plan, and `verify` runs at the end. `--trial` writes the three trial highlights again; `--remove-all` takes every planned highlight away.
+  - **Who applies:** an agent runs `--apply` only at the owner's request, after a review session.
+  - The Run JavaScript scripts stay as a fallback.
+- Trial, 2026-12-24, on plan `highlights-20261220-212907.json`: a dry run reported 1,023 unchanged and no problems. `--trial --apply` deleted and re-created `Y7S28IK2`, `8RYC5L9N` and `IG8AQS94` (accepted: intelligibility, explicit information, interlanguage). Zotero kept the client keys, and the readback matched position, sort index, page label, comment, colour, tags and text; 1,023 of 1,023 present. Create and delete are tested on the real API; update (PATCH) is tested only on the synthetic API.
+- Alternatives: A (keep only the pasted script), C (sync after every save on the review screen; not chosen).
+- Risk: as D-036, any local program that sends the same app name gets a write key without a prompt; no new grant is added.
+- Affected requirements: REQ-09, REQ-13, REQ-14.
+- Superseded decision: None. It amends D-069's channel (the owner's pasted script) and leaves its scope unchanged.
 
 ## D-072 — repair a PDF text layer that drops ligature letters
 

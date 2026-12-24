@@ -18,7 +18,7 @@ Open <http://127.0.0.1:8770/>. The server accepts only that address. Before the 
 ## What it shows
 
 - **Concepts** (`/`): open concepts first, ordered by how many sources define them, then by how many full ("defines") definitions they have. You can filter by label and switch between open, decided and all.
-- **A concept**: each quote, with its strength, who found it (local pipeline, local search, agent, owner quote), its reference and a link that opens the PDF in Zotero at the quote's highlight, or at its page when it has none (see [Zotero highlights](#zotero-highlights-d-069)).
+- **A concept**: each quote, with its strength, who found it (local pipeline, local search, agent, owner quote), its reference and a link that opens the PDF in Zotero at the quote's highlight, or at its page when it has none (see [Zotero highlights](#zotero-highlights-d-069-d-073)).
   - The reference gives author(s), year, title and the printed page where the quote starts, for example "Jarvis & Pavlenko (2008). *Crosslinguistic Influence in Language and Cognition*, p. 4." Names come from the Zotero item through the read-only local API. Authors are listed, or editors marked "(Ed.)" or "(Eds.)" when no author is named. More than five names are shortened to the first three and "et al.". With `--no-zotero`, or when Zotero is not running, the reference says "Author not loaded from Zotero".
   - When the local pipeline and the agent found the same quote, it appears once. So does a quote inside a longer one from the same source: the longer one is shown, and your decision covers both.
   - A quote that runs onto the next page says so, and shows the running header or footer it leaves out at the page break (see [Quotes across a page break](#quotes-across-a-page-break-d-070)).
@@ -53,9 +53,9 @@ If a quote stops short, give the full one. It is checked like any other quote: i
 
 The quote is added as a candidate marked "owner quote". On the concept's page it appears with the shorter quote it contains; accept or reject it there. Then plan and sync the highlights: the new quote gets a highlight, and the old, shorter highlight is removed as superseded.
 
-## Zotero highlights (D-069)
+## Zotero highlights (D-069, D-073)
 
-Zotero's `open-pdf` link reaches an exact place in a PDF only through an existing annotation (`?annotation=KEY`), so each concept quote gets a highlight in the Zotero copy of its PDF. Accepted quotes are purple and tagged `paideia-accepted`; quotes not yet reviewed are grey and tagged `paideia-candidate`. All of them carry `paideia-quote`, and their comment names the concept. Rejected quotes get none. Paideia never writes to Zotero itself: you run a script in Zotero.
+Zotero's `open-pdf` link reaches an exact place in a PDF only through an existing annotation (`?annotation=KEY`), so each concept quote gets a highlight in the Zotero copy of its PDF. Accepted quotes are purple and tagged `paideia-accepted`; quotes not yet reviewed are grey and tagged `paideia-candidate`. All of them carry `paideia-quote`, and their comment names the concept. Rejected quotes get none. Only items tagged `paideia-quote` are ever changed, so your own annotations are never touched.
 
 1. Plan, with the Docling environment, which has pypdfium2 (from the main checkout):
 
@@ -63,15 +63,23 @@ Zotero's `open-pdf` link reaches an exact place in a PDF only through an existin
    .\.venv\Scripts\python.exe -m corpus.quote_highlights plan --db data\retrieval\interference.sqlite --out data\retrieval\highlights
    ```
 
-   It prints how many highlights are planned and why any quotes were skipped: a scanned page without a text layer, a quote not found exactly once on its page, or no matching Zotero PDF. It writes `highlights-<time>.json` and three scripts beside it.
-2. In Zotero, open Tools > Developer > Run JavaScript, tick **Run as async function**, paste the whole of a script and click Run. The first time, run `zotero-trial-highlights-<time>.js`: it adds only three accepted highlights, so you can open their PDFs and check them. Then run `zotero-sync-highlights-<time>.js`. It reports what it added, updated, left unchanged and removed. It removes the highlights of rejected quotes, and those whose quote was replaced by a longer one ("superseded"). It needs Zotero running when you plan, to see which highlights exist. It changes only items tagged `paideia-quote`, so your own annotations are never touched.
-3. Read them back:
+   It prints how many highlights are planned and why any quotes were skipped: a scanned page without a text layer, a quote not found exactly once on its page, or no matching Zotero PDF. It writes `highlights-<time>.json` and three scripts beside it. It needs Zotero running, to see which highlights exist.
+2. Sync through Zotero's local API (D-073). First a dry run, which writes nothing:
+
+   ```powershell
+   ..\Paideia-retrieval-venv\Scripts\python.exe -m corpus.quote_highlights sync --plan data\retrieval\highlights\highlights-<time>.json
+   ```
+
+   It prints what it would add, update, leave and remove, and any problems. Then, **only when the owner asks**, the same command with `--apply` writes it. It uses Zotero's standing grant for Paideia (D-036), so no dialog appears; if Zotero does not grant it, the command stops before writing. It removes the highlights of rejected quotes, and those whose quote was replaced by a longer one ("superseded"). Every write goes into `sync-<time>.json` beside the plan, and the readback is printed at the end. `--trial` writes only the first three accepted highlights again; `--remove-all` takes every highlight named in the plan away.
+3. Read them back at any time:
 
    ```powershell
    ..\Paideia-retrieval-venv\Scripts\python.exe -m corpus.quote_highlights verify --plan data\retrieval\highlights\highlights-<time>.json
    ```
 
-After a review session, repeat steps 1 to 3. A quote that changes state changes colour, and a newly rejected quote loses its highlight. To take every highlight away, run `zotero-remove-highlights-<time>.js` the same way. The review screen finds highlights within 30 seconds of the sync. The concept graph page finds them when it is built again with `--zotero`.
+Fallback (D-069): the plan's scripts do the same inside Zotero. Open Tools > Developer > Run JavaScript, tick **Run as async function**, paste the whole of `zotero-sync-highlights-<time>.js` and click Run (or the trial or remove script).
+
+After a review session, repeat steps 1 to 3. A quote that changes state changes colour, and a newly rejected quote loses its highlight. The review screen finds highlights within 30 seconds of the sync. The concept graph page finds them when it is built again with `--zotero`.
 
 ## Not done yet
 

@@ -3,7 +3,7 @@
 Zotero's ``zotero://open-pdf`` link opens a PDF at a page, or at an existing annotation (``?annotation=KEY``); it
 has no text-search parameter. So that a link can open at the exact quote, every concept quote that is not rejected
 gets a highlight annotation in the Zotero copy of its PDF, coloured by review state: accepted quotes purple,
-quotes not yet reviewed grey. The local API is read-only, so this module never writes to Zotero:
+quotes not yet reviewed grey. Planning and ``verify`` only read Zotero:
 
 - ``plan`` finds each quote on its PDF page in the Zotero copy, using pypdfium2, and writes under the given
   (Git-ignored) folder a plan and three short scripts for Zotero's Run JavaScript window, which read the plan:
@@ -11,7 +11,10 @@ quotes not yet reviewed grey. The local API is read-only, so this module never w
   tags and comment of highlights whose review state changed, and removes those of quotes since rejected or
   superseded by a changed quote (D-070); ``remove``
   takes all of them away again. A quote that is not found
-  exactly once on its page is reported and gets no highlight. The owner runs the scripts.
+  exactly once on its page is reported and gets no highlight. The scripts are D-069's channel and now the
+  fallback.
+- ``sync`` (D-073, ``corpus.highlight_sync``) does what the sync script does through the local API with Paideia's
+  standing grant: a dry run unless ``--apply``.
 - ``verify`` reads the highlights back through the local API and reports what is there.
 
 Each highlight's key comes from the attachment, page and quote, so planning again gives the same keys and a sync
@@ -491,7 +494,16 @@ def main(argv=None):
     p.add_argument("--out", required=True, type=Path, help="Git-ignored folder for the plan and scripts")
     v = sub.add_parser("verify", help="Read the planned highlights back from Zotero (read-only)")
     v.add_argument("--plan", required=True, type=Path)
+    s = sub.add_parser("sync", help="Bring Zotero in line with a plan through the local API (D-073); a dry run "
+                                    "unless --apply")
+    s.add_argument("--plan", required=True, type=Path)
+    s.add_argument("--apply", action="store_true", help="Write to Zotero; without it, only report what would change")
+    mode = s.add_mutually_exclusive_group()
+    mode.add_argument("--trial", action="store_true", help="Write only the three trial highlights again")
+    mode.add_argument("--remove-all", action="store_true", help="Remove every highlight named in the plan")
     args = parser.parse_args(argv)
+    if args.command == "sync":
+        return _sync(args)
     if args.command == "plan":
         from .concept_review_server import Attachments
 
@@ -526,6 +538,66 @@ def main(argv=None):
     else:
         result = json.loads(args.plan.read_text(encoding="utf-8"))
         print(json.dumps(verify(result, Readback(True, ttl=3600)), indent=1))  # one fetch serves every check
+
+
+def _sync(args):
+    """``sync``: report, or with --apply write, then read back (D-073)."""
+    from book_chapters.pipeline import Zotero
+
+    from . import highlight_sync as S
+
+    result = json.loads(args.plan.read_text(encoding="utf-8"))
+    client = Zotero()
+    client.connect()
+    held = Readback(True, ttl=3600)._all()
+    if held is None:
+        raise SystemExit("Zotero's local API cannot be reached; start Zotero and try again")
+
+    def lookup(key):
+        found = client.item(key)
+        return found.get("data") if isinstance(found, dict) else None
+
+    mode = "trial" if args.trial else "remove-all" if args.remove_all else "sync"
+    if mode == "sync":
+        actions = S.compare(result, held, lookup)
+        print(("Writing: " if args.apply else "Dry run, nothing written: ") + S.summary(actions))
+        for problem in actions["problems"]:
+            print("  problem:", problem)
+    elif mode == "trial":
+        keys = [h["key"] for h in S.trial_highlights(result)]
+        print(("Writing" if args.apply else "Dry run, nothing written:") + f" trial highlights {keys}")
+    else:
+        print(("Writing" if args.apply else "Dry run, nothing written:")
+              + f" remove the Paideia highlights named in the plan")
+    if not args.apply:
+        return
+    client.authorize()  # the D-036 grant: no dialog, or it stops here before any write
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    record = S.Record(args.plan.parent / f"sync-{stamp}.json", args.plan.resolve(), mode)
+    try:
+        if mode == "sync":
+            done = S.apply(client, actions, record)
+        elif mode == "trial":
+            done = {"trial": S.trial(client, result, held, lookup, record)}
+        else:
+            done = {"removed": S.remove_all(client, result, held, record)}
+    except Exception as error:
+        record.finish(error=str(error)[:500])
+        print(f"Stopped: {error}\nRecord: {record.path}")
+        raise SystemExit(1)
+    readback = Readback(True, ttl=3600)
+    check = verify(result, readback)
+    if mode == "trial":
+        tagged = {k: d for by_key in readback._all().values() for k, d in by_key.items()}
+        check["trial"] = {h["key"]: tagged.get(h["key"]) is not None
+                          and json.loads(tagged[h["key"]].get("annotationPosition") or "{}") == h["position"]
+                          and tagged[h["key"]].get("annotationSortIndex") == h["sortIndex"]
+                          and tagged[h["key"]].get("annotationPageLabel") == h["pageLabel"]
+                          and tagged[h["key"]].get("annotationComment") == h["comment"]
+                          for h in S.trial_highlights(result)}
+    record.finish(result=done, readback=check)
+    print(json.dumps({"done": done, "readback": check}, indent=1))
+    print(f"Record: {record.path}")
 
 
 if __name__ == "__main__":

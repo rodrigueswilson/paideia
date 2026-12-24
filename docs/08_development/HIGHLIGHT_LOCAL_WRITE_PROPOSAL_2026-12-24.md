@@ -1,6 +1,6 @@
 # Proposal: Paideia writes the quote highlights itself, through Zotero's local API
 
-- Status: **Proposed**, awaiting the owner's decision. Not in the decision log. Nothing is built, and nothing was written to Zotero.
+- Status: **Approved** by the owner, 2026-12-24 (D-073): option B; `--apply` only at the owner's request; the trial approved. **Built and trialled** the same day (see "Built" and "Trial" at the end).
 - Task: T-2756ec71-52aa-4897-9fe0-42cd8564ff90. Handoff: H-2756ec71-highlight-local-write-proposal.
 - Related: D-036 (standing Zotero trust for Paideia), D-037 (writes through the local API), D-069 (Zotero highlights for concept quotes), D-020 (limits on Zotero writes).
 
@@ -47,3 +47,23 @@ Option B. It removes the manual steps without widening what is written: the same
 3. **Trial:** may the build write the three trial highlights through the local API to test the write path, as the D-069 trial script did?
 
 If approved, the decision log gets an entry that amends D-069's channel and records the trial, and `CONCEPT_REVIEW_SCREEN.md` describes `sync`.
+
+## Owner's decisions (2026-12-24)
+
+1. "Approve option B".
+2. Who applies: "Only when I ask".
+3. Trial: "Yes, run the trial".
+
+## Built
+
+- `corpus/highlight_sync.py`: `compare` (the dry run), `apply`, `trial`, `remove_all`, and the write record.
+- `corpus.quote_highlights sync --plan … [--apply] [--trial | --remove-all]`.
+- `tests/test_corpus_highlight_sync.py`: nine tests on a synthetic local API. They cover the dry run writing nothing, every change applied and recorded, the owner's annotations and foreign keys left alone, a missing PDF, a refused write for an item changed since it was read, a create that comes back with another key, batches of 50, the trial, and remove-all.
+
+## Trial
+
+On 2026-12-24, on plan `highlights-20261220-212907.json` (after the owner's script sync and a clean readback):
+
+- Dry run: add 0, update 0, unchanged 1,023, remove 0, problems 0.
+- `--trial --apply`: deleted and re-created `Y7S28IK2` (intelligibility), `8RYC5L9N` (explicit information) and `IG8AQS94` (interlanguage). Zotero returned the same keys. The readback matched each highlight's position, sort index, page label, comment, colour, tags and text, and 1,023 of 1,023 planned highlights are present. The record is `sync-20261224-161354.json` beside the plan.
+- Not yet exercised on the real API: an update (PATCH), which the next state change will use.
