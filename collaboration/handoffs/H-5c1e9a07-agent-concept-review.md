@@ -28,9 +28,11 @@
 ## Unresolved issues / feedback IDs
 - The reviewers' uncertain calls are listed in `data/retrieval/agent-review/FLAGS.md`. Recurrent kinds: generic-looking labels with good quotes (rejected or deferred); edge-of-scope equity and science-education terms (accepted); concepts rejected as no_definition whose only quotes are unchecked.
 - 124 deferred concepts need either a page-image check of their quotes or the owner's judgement.
-- Not yet synced to Zotero: the newly accepted and rejected quotes change highlight colours and removals. Per D-073 this waits for the owner's request.
+
+## Highlight sync (owner: "Sync highlights now")
+- Plan `highlights-20261224-171041.json`: 843 highlights (841 accepted, 2 candidate), 180 to remove (rejected), 234 quotes skipped (163 scanned pages, 70 not found on the page, 1 found twice).
+- Dry run: update 795, unchanged 48, remove 180, no adds or problems. `--apply` went through with no dialog, and the readback gave 843 of 843 present, 0 different, 0 removals waiting. Record `sync-20261224-171058.json`.
 
 ## Next recommended actions
 1. Owner: spot-check `AUDIT-SAMPLE.md` and the flags on the review screen; overrule any decision there.
-2. Owner, when ready: ask for a highlight sync (plan, dry run, apply, readback).
-3. Later: a page-image pass for the deferred scanned-page quotes; applying accepted merges.
+2. Later: a page-image pass for the deferred scanned-page quotes; applying accepted merges.
