@@ -130,6 +130,7 @@ For future decisions record ID, status, date, approver, context, alternatives, e
   - **Who applies:** an agent runs `--apply` only at the owner's request, after a review session.
   - The Run JavaScript scripts stay as a fallback.
 - Trial, 2026-12-24, on plan `highlights-20261220-212907.json`: a dry run reported 1,023 unchanged and no problems. `--trial --apply` deleted and re-created `Y7S28IK2`, `8RYC5L9N` and `IG8AQS94` (accepted: intelligibility, explicit information, interlanguage). Zotero kept the client keys, and the readback matched position, sort index, page label, comment, colour, tags and text; 1,023 of 1,023 present. Create and delete are tested on the real API; update (PATCH) is tested only on the synthetic API.
+- Later evidence (2026-12-24): the first sync after a review session waited 180 s at `/local/authorize` and stopped without writing. Zotero was showing its dialog again, and the owner allowed it. The retry updated 21 highlights through PATCH, with an exact readback (1,023 of 1,023). As D-036 noted, the remembered grant does not always hold, so a sync can need the owner to answer Zotero's dialog.
 - Alternatives: A (keep only the pasted script), C (sync after every save on the review screen; not chosen).
 - Risk: as D-036, any local program that sends the same app name gets a write key without a prompt; no new grant is added.
 - Affected requirements: REQ-09, REQ-13, REQ-14.

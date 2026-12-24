@@ -70,7 +70,7 @@ Zotero's `open-pdf` link reaches an exact place in a PDF only through an existin
    ..\Paideia-retrieval-venv\Scripts\python.exe -m corpus.quote_highlights sync --plan data\retrieval\highlights\highlights-<time>.json
    ```
 
-   It prints what it would add, update, leave and remove, and any problems. Then, **only when the owner asks**, the same command with `--apply` writes it. It uses Zotero's standing grant for Paideia (D-036), so no dialog appears; if Zotero does not grant it, the command stops before writing. It removes the highlights of rejected quotes, and those whose quote was replaced by a longer one ("superseded"). Every write goes into `sync-<time>.json` beside the plan, and the readback is printed at the end. `--trial` writes only the first three accepted highlights again; `--remove-all` takes every highlight named in the plan away.
+   It prints what it would add, update, leave and remove, and any problems. Then, **only when the owner asks**, the same command with `--apply` writes it. It uses Zotero's standing grant for Paideia (D-036). The grant does not always hold: if Zotero shows a dialog for "Paideia reviewed paper additions", choose Always Allow. If nobody answers it within 3 minutes, the command stops before writing and says so. It removes the highlights of rejected quotes, and those whose quote was replaced by a longer one ("superseded"). Every write goes into `sync-<time>.json` beside the plan, and the readback is printed at the end. `--trial` writes only the first three accepted highlights again; `--remove-all` takes every highlight named in the plan away.
 3. Read them back at any time:
 
    ```powershell

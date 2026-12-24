@@ -30,6 +30,14 @@
 - An update (PATCH) through the real local API is not yet exercised; the next review session that changes a quote's state will use it. If it fails, the run stops and records it, and the pasted script remains the fallback.
 - Separately from this proposal: Paideia has no Claude Code allow rules (`.claude/settings.local.json` does not exist). The owner was given a rule set to add, which removes most of Claude's own approval prompts for the corpus scripts and Zotero reads.
 
+## First sync after a review session (2026-12-24)
+- The owner reviewed concepts: 3 concept accepts and 9 quote accepts (store backup `interference.pre-review-20261224.sqlite`).
+- Plan `highlights-20261224-163621.json`: 1,023 highlights (55 accepted, 968 candidate), 0 to remove, 234 quotes skipped (163 scanned pages, 70 not found on the page, 1 found twice).
+- Dry run: update 21, unchanged 1,002, no adds, removals or problems.
+- First `--apply`: `/local/authorize` did not answer within 180 s, and nothing was written (no record file). The owner found Zotero's dialog for "Paideia reviewed paper additions" and allowed it. The grant had answered silently three times earlier the same day, so D-036's remembered grant is not reliable.
+- Second `--apply`: updated 21 (the first real PATCH through the local API), and the readback gave 1,023 of 1,023 present, 0 different. Record `sync-20261224-164043.json`.
+- Follow-up fix on branch `claude/highlight-sync-timeout`: an authorization that times out or is refused now stops with a plain message that nothing was written, instead of a traceback.
+
 ## Next recommended actions
 1. Owner: open the three trial highlights in Zotero to check them.
 2. Merge the PR.

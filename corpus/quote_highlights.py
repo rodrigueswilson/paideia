@@ -571,7 +571,12 @@ def _sync(args):
               + f" remove the Paideia highlights named in the plan")
     if not args.apply:
         return
-    client.authorize()  # the D-036 grant: no dialog, or it stops here before any write
+    try:
+        client.authorize()  # the D-036 grant: no dialog, or it stops here before any write
+    except (OSError, RuntimeError) as error:  # a timeout is an OSError: Zotero showed a dialog nobody answered
+        raise SystemExit(f"Zotero did not grant write access ({type(error).__name__}: {error}). Nothing was "
+                         "written. If Zotero shows a dialog for \"Paideia reviewed paper additions\", choose "
+                         "Always Allow and run this again.") from None
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     record = S.Record(args.plan.parent / f"sync-{stamp}.json", args.plan.resolve(), mode)
     try:
