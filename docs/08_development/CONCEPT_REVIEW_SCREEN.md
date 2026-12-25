@@ -90,6 +90,12 @@ If a quote stops short, give the full one. It is checked like any other quote: i
 
 The quote is added as a candidate marked "owner quote". On the concept's page it appears with the shorter quote it contains; accept or reject it there. Then plan and sync the highlights: the new quote gets a highlight, and the old, shorter highlight is removed as superseded.
 
+When the store's concept is a different one with the same name, the quote can start a concept of its own. Give it a label that is not in use, and the name the source uses as an alias. It is open on the review screen like any other. Back up the store first:
+
+```powershell
+..\Paideia-retrieval-venv\Scripts\python.exe -m corpus.owner_quotes --db data\retrieval\interference.sqlite --concept "Subset Principle (L2 acquisition)" --new-concept --alias "Subset Principle" --scope "What tells it apart" --source L7KZL5K8 --quote "The SP proposes that ..."
+```
+
 ## Zotero highlights (D-069, D-073)
 
 Zotero's `open-pdf` link reaches an exact place in a PDF only through an existing annotation (`?annotation=KEY`), so each concept quote gets a highlight in the Zotero copy of its PDF. Accepted quotes are purple and tagged `paideia-accepted`; quotes not yet reviewed are grey and tagged `paideia-candidate`. All of them carry `paideia-quote`, and their comment names the concept. Rejected quotes get none. Only items tagged `paideia-quote` are ever changed, so your own annotations are never touched.
