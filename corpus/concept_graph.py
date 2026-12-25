@@ -1,18 +1,22 @@
-"""A local graph view of R3 concept candidates (read-only; output is a self-contained HTML page).
+"""A local graph view of the R3 concepts, with their review decisions (read-only; output is one HTML page).
 
-Nodes are concepts with a kept definition and the sources that define them. Edges are "defined in" (concept to
-source, with the printed page), and the verifier's merge labels: "same" and "broader/narrower" (and, hidden by
-default, "related"). Every concept shows its verbatim defining quote and its review status, which is always
-``candidate`` here: the page decides nothing (D-042). Citations come from the local Zotero API when it is
-running (read-only GET), otherwise from the store's title and year. With ``--zotero``, each quote also links into
-Zotero: at its Paideia highlight when ``corpus.quote_highlights`` has made one (D-069), otherwise at its page.
+Nodes are concepts with a definition and the sources that define them. Each concept and each quote carries its review
+status from the latest decisions (D-042, D-068, D-074): accepted, rejected, deferred, or ``candidate`` while open. The
+page hides rejected concepts and quotes unless asked. A concept merged into another (D-075) is not a node of its own:
+the kept concept lists its label and shows its quotes. The page only shows decisions; it makes none.
+
+Edges are "defined in" (concept to source, with the printed page), and the verifier's labels, which nobody has
+reviewed: "broader/narrower", "same" where the merge is undecided or deferred, and (hidden by default) "related".
+Links of merged concepts move to the kept concept, and a rejected merge removes its "same" link. Citations come from
+the local Zotero API when it is running (read-only GET), otherwise from the store's title and year. With
+``--zotero``, each quote also links into Zotero: at its Paideia highlight when ``corpus.quote_highlights`` has made
+one (D-069), otherwise at its page.
 
 The page holds verbatim source quotes, so write it under the Git-ignored ``data/`` folder and do not publish it.
 
     python -m corpus.concept_graph --db STORE --out data/.../concept_graph.html [--extra extra.json] [--zotero]
 
-Agent definitions imported into the store (D-067, ``corpus.concept_agent``) are included; alias merges show as
-"same" for an abbreviation and as "related" otherwise.
+Undecided alias proposals show as "same" for an abbreviation and as "related" otherwise.
 
 ``--extra`` adds concepts proposed outside the store: a JSON list of
 ``{label, source, unit_id, char_start, char_end, quote, strength, origin, grade?}``. An extra concept whose
@@ -28,9 +32,7 @@ import sys
 from pathlib import Path
 from urllib.request import urlopen
 
-from . import page_breaks
-from .concept_agent import queue as agent_queue
-from .concept_verify import queue
+from . import concept_merging, concept_review as R
 from .quote_pages import page_label, quote_pages
 from .concepts import norm_key
 
@@ -40,12 +42,6 @@ ZOTERO = "http://127.0.0.1:23119/api/users/0/items/{key}?include=bib,data&style=
 def _page(db, unit_id: str, char_start: int, char_end: int | None = None) -> str | None:
     """Printed page label (reviewed folio first) of the page where the quote starts."""
     return page_label(db, unit_id, char_start, char_end)
-
-
-def _source_key(db, unit_id: str) -> str | None:
-    row = db.execute("""SELECT m.zotero_item_key FROM units u JOIN extractions e USING(extraction_id)
-                        JOIN source_meta m ON m.document_id=e.document_id WHERE u.unit_id=?""", (unit_id,)).fetchone()
-    return row[0] if row else None
 
 
 def citations(db, keys, *, zotero: bool) -> dict[str, dict]:
@@ -66,11 +62,6 @@ def citations(db, keys, *, zotero: bool) -> dict[str, dict]:
                 pass
         out[key] = entry
     return out
-
-
-def _span(row) -> dict:
-    """Where a quote sits, kept beside its definition until the Zotero link is made, then dropped."""
-    return {"_span": (row["unit_id"], row["char_start"], row["char_end"])}
 
 
 class ZoteroLinks:
@@ -117,10 +108,13 @@ def merge_same_quotes(definitions: list[dict]) -> list[dict]:
     """One definition per quote: the local pipeline and the agent often find the same span in the same source.
 
     Two definitions from one source merge when their quotes are equal or one contains the other. The kept one is
-    the stronger (``defines`` over ``partial``), then the longer quote; ``found_by`` lists every finder, and
+    an accepted one before any other (so a status always belongs to the quote shown), a rejected one last, then the
+    stronger (``defines`` over ``partial``), then the longer quote; ``found_by`` lists every finder, and
     ``origin`` stays ``local`` when the local pipeline was one of them, so the page's agent filter still works.
     """
-    rank = {"defines": 1}
+    def rank(d):
+        return ({"accepted": 1, "rejected": -1}.get(d.get("status"), 0), d["strength"] == "defines", len(d["quote"]))
+
     kept: list[dict] = []
     for d in definitions:
         d = {**d, "found_by": list(d.get("found_by") or [d["origin"]])}
@@ -130,7 +124,7 @@ def merge_same_quotes(definitions: list[dict]) -> list[dict]:
             kept.append(d)
             continue
         found_by = list(dict.fromkeys(twin["found_by"] + d["found_by"]))
-        if (rank.get(d["strength"], 0), len(d["quote"])) > (rank.get(twin["strength"], 0), len(twin["quote"])):
+        if rank(d) > rank(twin):
             twin.clear()
             twin.update(d)
         twin["found_by"] = found_by
@@ -138,101 +132,119 @@ def merge_same_quotes(definitions: list[dict]) -> list[dict]:
     return kept
 
 
+def _concepts(db, res) -> dict[str, dict]:
+    """One node per concept that has a definition, merges applied, with the quotes of every concept merged into it."""
+    queue = R.concept_queue(db)
+    decided = R.latest(db, "concept")
+    rows = {c["concept_id"]: (c["pref_label"], c["status"]) for c in queue}
+    nodes: dict[str, dict] = {}
+    for c in sorted(queue, key=lambda c: res.of(c["concept_id"]) != c["concept_id"]):  # a kept concept's quotes first
+        cid = res.of(c["concept_id"])
+        if cid not in nodes:
+            if cid not in rows:  # the kept concept has no quote of its own
+                label, revision = db.execute("SELECT pref_label, revision FROM concepts WHERE concept_id=?",
+                                             (cid,)).fetchone()
+                rows[cid] = label, R.state(decided.get(cid), revision)
+            label, status = rows[cid]
+            nodes[cid] = {"id": cid, "label": label, "status": status, "merged": [], "definitions": [],
+                          "reviewer": decided[cid]["reviewer"] if status != "candidate" else None}
+        node = nodes[cid]
+        for g in R.grouped_definitions(db, c["concept_id"]):
+            found_by = list(dict.fromkeys("local" if o == "search" else o for o in g["found_by"]))
+            d = {"source": g["source"], "page": g["page"], "quote": g["quote"], "strength": g["strength"],
+                 "status": g["status"], "origin": "local" if "local" in found_by else found_by[0],
+                 "found_by": found_by, "_span": (g["unit_id"], g["char_start"], g["char_end"])}
+            if g["skipped"]:
+                d["skipped"] = g["skipped"]  # D-070: left out at a page break
+            if c["concept_id"] != cid:
+                d["from"] = c["pref_label"]
+            node["definitions"].append(d)
+    for g in res.groups:
+        if g["canonical"] in nodes:
+            nodes[g["canonical"]]["merged"] = g["merged_labels"]
+    return nodes
+
+
+def concept_links(db, concepts: dict, res) -> list[dict]:
+    """The verifier's links and the undecided alias proposals between the nodes, merges applied."""
+    merge_state = {m["merge_id"]: m["status"] for m in R.merge_queue(db)}
+    out, seen, linked = [], set(), set()
+
+    def add(a, b, kind):
+        a, b = res.of(a), res.of(b)
+        if a == b or a not in concepts or b not in concepts:
+            return
+        key = (a, b, kind) if kind == "broader" else (*sorted((a, b)), kind)
+        if key not in seen:
+            seen.add(key)
+            linked.add(frozenset((a, b)))
+            out.append({"source": a, "target": b, "kind": kind})
+
+    for merge_id, a, b, relation, broader in db.execute(
+            """SELECT merge_id, m.concept_a, m.concept_b, v.relation, v.broader_id FROM concept_merge_verdicts v
+               JOIN concept_merges m USING(merge_id)
+               WHERE v.relation IN ('same','broader_narrower','related')""").fetchall():
+        if relation == "broader_narrower":
+            add(*((b, a) if broader == a else (a, b)), "broader")
+        elif relation == "related" or merge_state.get(merge_id) != "rejected":
+            add(a, b, relation)
+    for merge_id, a, b, method in db.execute(
+            """SELECT merge_id, concept_a, concept_b, method FROM concept_merges
+               WHERE status='candidate' AND method IN ('string','abbreviation')""").fetchall():
+        if frozenset((res.of(a), res.of(b))) in linked:
+            continue
+        # an abbreviation names the other concept; an agent's other aliases are often near-synonyms only
+        kind = "same" if method == "abbreviation" else "related"
+        if kind == "related" or merge_state.get(merge_id) != "rejected":
+            add(a, b, kind)
+    return out
+
+
 def build_graph(db, extra=(), *, zotero=False) -> dict:
     db.row_factory = sqlite3.Row
-    concepts, by_key = {}, {}
-    for r in queue(db):
-        feats = json.loads(r["features_json"])
-        node = {"id": r["concept_id"], "label": r["pref_label"], "status": "candidate",
-                "sources": feats.get("sources"), "definitions": []}
-        source = _source_key(db, r["unit_id"])
-        node["definitions"].append({"source": source, "page": _page(db, r["unit_id"], r["char_start"]),
-                                    "quote": r["quote"], "strength": r["strength"], "origin": "local", **_span(r)})
-        concepts[node["id"]] = node
-        by_key.setdefault(norm_key(r["pref_label"]), node["id"])
-    for r in agent_queue(db):  # D-067 agent definitions imported into the store
-        cid = r["concept_id"]
-        if cid not in concepts:
-            cid = by_key.get(norm_key(r["pref_label"]), cid)
-        if cid not in concepts:
-            concepts[cid] = {"id": cid, "label": r["pref_label"], "status": "candidate", "sources": None,
-                             "definitions": []}
-            by_key.setdefault(norm_key(r["pref_label"]), cid)
-        concepts[cid]["definitions"].append({"source": _source_key(db, r["unit_id"]),
-                                             "page": _page(db, r["unit_id"], r["char_start"]), "quote": r["quote"],
-                                             "strength": r["strength"], "origin": "agent", **_span(r)})
-    for r in db.execute("""SELECT d.definition_id, d.concept_id, c.pref_label, d.unit_id, d.quote, d.strength,
-                                 d.char_start, d.char_end
-                          FROM concept_definitions d JOIN concepts c USING(concept_id)
-                          WHERE d.origin='owner' ORDER BY d.definition_id"""):  # D-070 quotes the owner chose
-        cid = r["concept_id"] if r["concept_id"] in concepts else by_key.get(norm_key(r["pref_label"]), r["concept_id"])
-        if cid not in concepts:
-            concepts[cid] = {"id": cid, "label": r["pref_label"], "status": "candidate", "sources": None,
-                             "definitions": []}
-            by_key.setdefault(norm_key(r["pref_label"]), cid)
-        concepts[cid]["definitions"].append({"source": _source_key(db, r["unit_id"]),
-                                             "page": _page(db, r["unit_id"], r["char_start"]), "quote": r["quote"],
-                                             "strength": r["strength"], "origin": "owner", **_span(r),
-                                             "_end": page_breaks.definition_end(db, r["definition_id"])})
+    res = concept_merging.resolve(db)
+    concepts = _concepts(db, res)
+    by_key: dict[str, str] = {}
     for node in concepts.values():
-        node["sources"] = len({d["source"] for d in node["definitions"] if d["source"]}) or node["sources"]
+        by_key.setdefault(norm_key(node["label"]), node["id"])
+    for node in concepts.values():
+        for label in node["merged"]:
+            by_key.setdefault(norm_key(label), node["id"])
     for e in extra:
-        definition = {"source": e["source"], "page": _page(db, e["unit_id"], e["char_start"]), "quote": e["quote"],
-                      "strength": e["strength"], "origin": e.get("origin", "extra"), "grade": e.get("grade"),
-                      **_span(e)}
         cid = by_key.get(norm_key(e["label"]))
         if cid is None:
-            cid = "x:" + norm_key(e["label"])
-            if cid not in concepts:
-                concepts[cid] = {"id": cid, "label": e["label"], "status": "candidate", "sources": None,
-                                 "definitions": []}
-                by_key[norm_key(e["label"])] = cid
-        concepts[cid]["definitions"].append(definition)
+            cid = by_key[norm_key(e["label"])] = "x:" + norm_key(e["label"])
+            concepts[cid] = {"id": cid, "label": e["label"], "status": "candidate", "reviewer": None, "merged": [],
+                             "definitions": []}
+        concepts[cid]["definitions"].append(
+            {"source": e["source"], "page": _page(db, e["unit_id"], e["char_start"]), "quote": e["quote"],
+             "strength": e["strength"], "status": "candidate", "origin": e.get("origin", "extra"),
+             "grade": e.get("grade"), "_span": (e["unit_id"], e["char_start"], e["char_end"])})
     links = ZoteroLinks(db) if zotero else None
+    edges = []
     for node in concepts.values():
         node["definitions"] = merge_same_quotes(node["definitions"])
         for d in node["definitions"]:
-            span, end = d.pop("_span", None), d.pop("_end", None)
-            if span:
-                reader, skipped = page_breaks.span_quote(db, *span, end, d["quote"])
-                if skipped and reader == d["quote"]:
-                    d["skipped"] = skipped  # D-070: left out at a page break
-            if links and span and d["source"]:
+            span = d.pop("_span")
+            if not d["source"]:
+                continue
+            if links:
                 d["zotero"], d["zotero_at"] = links.link(d["source"], *span, d["quote"])
-    edges = []
-    for node in concepts.values():
-        for d in node["definitions"]:
-            if d["source"]:
-                edges.append({"source": node["id"], "target": "s:" + d["source"], "kind": "defined_in",
-                              "page": d["page"], "origin": d["origin"]})
-    pairs = db.execute("""SELECT m.concept_a, m.concept_b, v.relation, v.broader_id FROM concept_merge_verdicts v
-                          JOIN concept_merges m USING(merge_id) WHERE v.relation IN ('same','broader_narrower','related')""")
-    for a, b, relation, broader in pairs:
-        if a in concepts and b in concepts:
-            if relation == "broader_narrower" and broader:
-                narrow = b if broader == a else a
-                edges.append({"source": narrow, "target": broader, "kind": "broader"})
-            elif relation == "broader_narrower":
-                edges.append({"source": a, "target": b, "kind": "broader"})
-            else:
-                edges.append({"source": a, "target": b, "kind": relation})
-    labelled = {(e["source"], e["target"]) for e in edges} | {(e["target"], e["source"]) for e in edges}
-    for a, b, method in db.execute("""SELECT concept_a, concept_b, method FROM concept_merges WHERE status='candidate'
-                                      AND method IN ('string','abbreviation')"""):
-        if a in concepts and b in concepts and (a, b) not in labelled:
-            # an abbreviation names the other concept; an agent's other aliases are often near-synonyms only
-            edges.append({"source": a, "target": b, "kind": "same" if method == "abbreviation" else "related"})
-    edges.extend(label_hierarchy(concepts.values()))
+            edges.append({"source": node["id"], "target": "s:" + d["source"], "kind": "defined_in",
+                          "page": d["page"], "origin": d["origin"], "status": d["status"]})
+    edges += concept_links(db, concepts, res)
+    # a rejected concept is no head: "x transfer" then links to the next shorter label that still stands
+    edges += label_hierarchy([n for n in concepts.values() if n["status"] != "rejected"])
     keys = {e["target"][2:] for e in edges if e["kind"] == "defined_in"}
     sources = citations(db, keys, zotero=zotero)
     return {"concepts": list(concepts.values()), "sources": list(sources.values()), "edges": edges}
 
 
 PAGE = """<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>R3 concept graph (candidates)</title>
+<html lang="en"><head><meta charset="utf-8"><title>R3 concept graph</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-:root{--bg:#fbfaf7;--ink:#1f2328;--muted:#6b7280;--line:#d8d4cc;--accent:#2f5d8a;--src:#a0522d;--agent:#6a4c93}
+:root{--bg:#fbfaf7;--ink:#1f2328;--muted:#6b7280;--line:#d8d4cc;--accent:#2f5d8a;--src:#a0522d;--rejected:#a3a3a3}
 *{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);background:var(--bg);display:grid;grid-template-columns:1fr 380px;grid-template-rows:auto 1fr;height:100vh}
 header{grid-column:1/3;padding:10px 16px;border-bottom:1px solid var(--line);display:flex;gap:14px;align-items:center;flex-wrap:wrap}
 header h1{font-size:15px;margin:0 8px 0 0}header select{padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:#fff;max-width:260px}header label{color:var(--muted);font-size:13px;display:flex;gap:5px;align-items:center}
@@ -242,21 +254,23 @@ aside{border-left:1px solid var(--line);padding:14px 16px;overflow:auto;backgrou
 aside h2{font-size:17px;margin:0 0 4px}.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:10px;border:1px solid var(--line);color:var(--muted);margin:0 4px 4px 0}
 blockquote{margin:8px 0;padding:8px 10px;border-left:3px solid var(--accent);background:#f5f7fa;font-size:13px}
 .cite{font-size:12.5px;color:#374151;margin:4px 0 12px}.muted{color:var(--muted);font-size:12.5px}
-.legend{font-size:12px;color:var(--muted)}.legend span{margin-right:10px}.sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+.legend{font-size:12px;color:var(--muted)}.legend span{margin-right:10px}.tag.accepted{color:var(--accent);border-color:var(--accent)}.tag.rejected{text-decoration:line-through}.sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
 a{color:var(--accent)}ul{padding-left:18px;margin:4px 0}
 </style></head><body>
 <header><h1>R3 concept graph</h1>
 <input type="search" id="q" placeholder="Find a concept…">
-<label><input type="checkbox" id="onlyDefines" checked> full definitions only</label>
+<label><input type="checkbox" id="onlyDefines"> full definitions only</label>
+<label><input type="checkbox" id="showOpen" checked> open or deferred</label>
+<label><input type="checkbox" id="showRejected"> rejected</label>
 <label><input type="checkbox" id="showAgent" checked> agent definitions</label>
 <label><input type="checkbox" id="showRelated"> “related” links</label>
 <label><input type="checkbox" id="showSources" checked> sources</label>
 <select id="bySource" title="Show the concepts one reference defines"><option value="">all references</option></select>
 <select id="byAuthor" title="Show the concepts an author's references define"><option value="">all authors</option></select>
-<span class="legend"><span><i class="sw" style="background:var(--accent)"></i>concept</span><span><i class="sw" style="background:var(--agent)"></i>agent-only</span><span><i class="sw" style="background:var(--src)"></i>source</span><span>→ narrower than (verifier; grey: by label) · ═ same · ┄ defined in</span></span>
+<span class="legend"><span><i class="sw" style="background:var(--accent)"></i>accepted</span><span><i class="sw" style="background:#fff;border:2px solid var(--accent)"></i>open or deferred</span><span><i class="sw" style="background:var(--rejected)"></i>rejected</span><span><i class="sw" style="background:var(--src)"></i>source</span><span>→ narrower than (verifier; grey: by label) · ═ same · ┄ defined in</span></span>
 <span class="muted" id="count"></span></header>
 <div id="graph"><svg id="svg"></svg></div>
-<aside id="panel"><p class="muted">Every concept here is a <b>candidate</b>: nothing has been accepted, rejected or merged (D-042). Click a concept to see its verbatim definition, page and full reference; click a source to see the concepts it defines.</p></aside>
+<aside id="panel"><p class="muted">Concepts show their latest review decision, and merged concepts appear as one. Rejected concepts and quotes are hidden until you tick “rejected”. Links between concepts are unreviewed. Click a concept to see its verbatim definitions, pages and full references; click a source to see the concepts it defines.</p></aside>
 <script id="data" type="application/json">__DATA__</script>
 <script>
 // Self-contained: a small force layout, pan/zoom and drag, no external libraries (the page works offline).
@@ -276,8 +290,14 @@ if(byAuthor.options.length<2)byAuthor.style.display='none';
 function chosen(){if(bySource.value)return new Set([bySource.value]);
   if(byAuthor.value)return new Set(D.sources.filter(s=>(s.authors||[]).includes(byAuthor.value)).map(s=>s.key));return null}
 function cite(s){return s.bib?s.bib:esc((s.authors||[]).join(', '))+' ('+esc(s.year||'n.d.')+'). '+esc(s.title)+'.'}
-const hasFull=c=>c.definitions.some(d=>d.strength==='defines');
-const agentOnly=c=>c.definitions.every(d=>d.origin!=='local');
+// The quotes in view: a rejected quote counts for nothing unless rejected items are shown.
+const quotesOf=c=>c.definitions.filter(d=>showRejected.checked||d.status!=='rejected');
+const statusOn=c=>c.status==='accepted'||(c.status==='rejected'?showRejected.checked:showOpen.checked);
+const hasFull=c=>quotesOf(c).some(d=>d.strength==='defines');
+const agentOnly=c=>quotesOf(c).every(d=>d.origin!=='local');
+const matches=(d,q)=>[d.label,...(d.merged||[])].some(l=>l.toLowerCase().includes(q));
+const STATUS={accepted:'accepted',rejected:'rejected',deferred:'deferred',candidate:'open',mixed:'mixed decisions'};
+const statusTag=(s,by)=>`<span class="tag ${esc(s)}">${esc(STATUS[s]||s)}${by?' ('+esc(by)+' review)':''}</span>`;
 const color=e=>e.kind==='defined_in'?'#c9b8a6':e.kind==='same'?'#2f5d8a':e.kind==='broader'?'#333':e.kind==='broader_label'?'#9aa0a8':'#c4c4c4';
 function fit(W,H){if(!nodes.length)return;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const d of nodes){x0=Math.min(x0,d.x);y0=Math.min(y0,d.y);x1=Math.max(x1,d.x);y1=Math.max(y1,d.y)}
   const k=Math.min(4,.92*Math.min(W/(x1-x0+40),H/(y1-y0+40)));view={k,x:W/2-k*(x0+x1)/2,y:H/2-k*(y0+y1)/2};applyView()}
@@ -307,9 +327,9 @@ function draw(){lineEls.forEach(([el,e])=>{const a=e.s,b=e.t;el.setAttribute('x1
   nodeEls.forEach(([el,d])=>el.setAttribute('transform',`translate(${d.x},${d.y})`))}
 function render(){
   const onlyDef=onlyDefines.checked,agent=showAgent.checked,rel=showRelated.checked,srcs=showSources.checked,q=document.getElementById('q').value.trim().toLowerCase();
-  const only=chosen(),inView=c=>!only||c.definitions.some(d=>only.has(d.source)&&(agent||d.origin==='local'));
-  const cs=D.concepts.filter(c=>(agent||!agentOnly(c))&&(!onlyDef||hasFull(c))&&inView(c)),ids=new Set(cs.map(c=>c.id));
-  let es=D.edges.filter(e=>ids.has(e.source)&&(e.kind==='defined_in'?srcs&&(agent||e.origin==='local'):ids.has(e.target))&&(rel||e.kind!=='related'));
+  const only=chosen(),inView=c=>!only||quotesOf(c).some(d=>only.has(d.source)&&(agent||d.origin==='local'));
+  const cs=D.concepts.filter(c=>statusOn(c)&&quotesOf(c).length&&(agent||!agentOnly(c))&&(!onlyDef||hasFull(c))&&inView(c)),ids=new Set(cs.map(c=>c.id));
+  let es=D.edges.filter(e=>ids.has(e.source)&&(e.kind==='defined_in'?srcs&&(agent||e.origin==='local')&&(showRejected.checked||e.status!=='rejected'):ids.has(e.target))&&(rel||e.kind!=='related'));
   const used=new Set(es.filter(e=>e.kind==='defined_in').map(e=>e.target));
   nodes=cs.map(c=>Object.assign(c,{type:'concept'})).concat(srcs?D.sources.filter(s=>used.has('s:'+s.key)).map(s=>Object.assign(s,{id:'s:'+s.key,type:'source',label:short(s)})):[]);
   const byId=new Map(nodes.map(d=>[d.id,d]));links=es.filter(e=>byId.has(e.target));
@@ -320,8 +340,8 @@ function render(){
   lineEls=links.map(e=>{const el=mk('line',{stroke:color(e),'stroke-width':e.kind==='same'?2.5:e.kind==='broader'?1.5:e.kind==='broader_label'?1:.7});
     if(e.kind==='defined_in')el.setAttribute('stroke-dasharray','2,3');if(e.kind==='related')el.setAttribute('stroke-dasharray','4,3');if(e.kind==='broader'||e.kind==='broader_label')el.setAttribute('marker-end','url(#arr)');
     lg.appendChild(el);return [el,{s:byId.get(e.source),t:byId.get(e.target)}]});
-  nodeEls=nodes.map(d=>{const g=mk('g',{style:'cursor:pointer'}),hit=!q||d.label.toLowerCase().includes(q);
-    g.appendChild(mk('circle',{r:d.type==='source'?9:hasFull(d)?5.5:4,fill:d.type==='source'?'#a0522d':agentOnly(d)?'#6a4c93':'#2f5d8a',stroke:'#fff','stroke-width':1,opacity:hit?1:.15}));
+  nodeEls=nodes.map(d=>{const g=mk('g',{style:'cursor:pointer'}),hit=!q||matches(d,q);
+    g.appendChild(mk('circle',{r:d.type==='source'?9:hasFull(d)?5.5:4,fill:d.type==='source'?'#a0522d':d.status==='accepted'?'#2f5d8a':d.status==='rejected'?'#a3a3a3':'#fff',stroke:d.type==='source'||d.status==='accepted'||d.status==='rejected'?'#fff':'#2f5d8a','stroke-width':d.type==='source'||d.status==='accepted'||d.status==='rejected'?1:2,opacity:hit?1:.15}));
     const t=mk('text',{x:8,y:4,'font-size':d.type==='source'?11:10,fill:d.type==='source'?'#a0522d':'#333',opacity:hit?(q||d.type==='source'||view.k>1.6?1:.75):0,'pointer-events':'none'});t.textContent=d.label;g.appendChild(t);
     g.addEventListener('mousedown',ev=>startDrag(ev,d));g.addEventListener('click',ev=>{ev.stopPropagation();show(d)});ng.appendChild(g);return [g,d]});
   const r=document.getElementById('graph').getBoundingClientRect();layout(r.width,r.height);
@@ -334,21 +354,24 @@ window.addEventListener('mousemove',ev=>{if(!drag)return;if(drag.pan){view.x=dra
 window.addEventListener('mouseup',()=>{if(drag&&drag.d)drag.d.fixed=false;drag=null});
 svg.addEventListener('wheel',ev=>{ev.preventDefault();const r=svg.getBoundingClientRect(),mx=ev.clientX-r.left,my=ev.clientY-r.top,k=Math.min(6,Math.max(.15,view.k*(ev.deltaY<0?1.15:1/1.15)));
   view.x=mx-(mx-view.x)*k/view.k;view.y=my-(my-view.y)*k/view.k;view.k=k;applyView();
-  nodeEls.forEach(([g,d])=>{const t=g.lastChild,q=document.getElementById('q').value.trim();if(t.getAttribute('opacity')!=='0'||!q)t.setAttribute('opacity',(q&&!d.label.toLowerCase().includes(q.toLowerCase()))?0:(q||d.type==='source'||k>1.6?1:.75))})},{passive:false});
+  nodeEls.forEach(([g,d])=>{const t=g.lastChild,q=document.getElementById('q').value.trim();if(t.getAttribute('opacity')!=='0'||!q)t.setAttribute('opacity',(q&&!matches(d,q.toLowerCase()))?0:(q||d.type==='source'||k>1.6?1:.75))})},{passive:false});
 function show(d){
   const p=document.getElementById('panel');
   if(d.type==='source'){
-    const defs=D.edges.filter(e=>e.kind==='defined_in'&&e.target===d.id).map(e=>conceptById[e.source]).filter(Boolean);
-    p.innerHTML=`<h2>${esc(d.key)}</h2><div class="cite">${cite(d)}</div><p><a href="#" onclick="bySource.value='${esc(d.key)}';byAuthor.value='';render();return false">Show only this reference</a> · <a href="zotero://select/library/items/${esc(d.key)}">Open in Zotero</a></p><p class="muted">${new Set(defs.map(c=>c.label)).size} concepts defined here</p><ul>${[...new Set(defs.map(c=>c.label))].sort().map(l=>`<li>${esc(l)}</li>`).join('')}</ul>`;return}
-  const rel=D.edges.filter(e=>e.kind!=='defined_in'&&(e.source===d.id||e.target===d.id)).map(e=>{const o=e.source===d.id?e.target:e.source,c=conceptById[o];
+    const here=D.edges.filter(e=>e.kind==='defined_in'&&e.target===d.id&&(showRejected.checked||e.status!=='rejected')).map(e=>conceptById[e.source]).filter(c=>c&&statusOn(c));
+    p.innerHTML=`<h2>${esc(d.key)}</h2><div class="cite">${cite(d)}</div><p><a href="#" onclick="bySource.value='${esc(d.key)}';byAuthor.value='';render();return false">Show only this reference</a> · <a href="zotero://select/library/items/${esc(d.key)}">Open in Zotero</a></p><p class="muted">${new Set(here.map(c=>c.label)).size} concepts defined here</p><ul>${[...new Set(here.map(c=>c.label))].sort().map(l=>`<li>${esc(l)}</li>`).join('')}</ul>`;return}
+  const rel=D.edges.filter(e=>e.kind!=='defined_in'&&(e.source===d.id||e.target===d.id)).map(e=>{const o=e.source===d.id?e.target:e.source,c=conceptById[o];if(!c||!statusOn(c))return '';
     const dir=(e.kind==='broader'||e.kind==='broader_label')?(e.source===d.id?'narrower than':'broader than')+(e.kind==='broader_label'?' (by label)':''):e.kind==='same'?'possibly the same as':'related to';
-    return c?`<li>${dir} <b>${esc(c.label)}</b></li>`:''}).join('');
-  p.innerHTML=`<h2>${esc(d.label)}</h2><span class="tag">status: candidate</span>${d.sources?`<span class="tag">in ${d.sources} source(s)</span>`:''}`+
-    d.definitions.map(x=>{const s=srcById['s:'+x.source]||{key:x.source,title:x.source};return `<blockquote>${esc(x.quote)}</blockquote><span class="tag">${esc(x.strength)}</span>${x.skipped?`<div class="cite">Runs onto the next page; left out at the page break: ${x.skipped.map(esc).join(' | ')}</div>`:''}${(x.found_by||[x.origin]).map(o=>`<span class="tag">${o==='local'?'local pipeline':o==='owner'?'owner quote':'agent'}</span>`).join('')}${x.grade?`<span class="tag">judge: ${esc(x.grade)}</span>`:''}<div class="cite">${cite(s)} ${x.page?'p. '+esc(x.page):''} · <a href="${esc(x.zotero||'zotero://select/library/items/'+x.source)}">${x.zotero_at==='quote'?'Open at the quote in Zotero':x.zotero_at==='page'?'Open the page in Zotero':'Zotero'}</a></div>`}).join('')+
-    (rel?`<p class="muted">Candidate links (unreviewed):</p><ul>${rel}</ul>`:'')+
+    return `<li>${dir} <b>${esc(c.label)}</b></li>`}).join('');
+  const shown=quotesOf(d),hidden=d.definitions.length-shown.length;
+  p.innerHTML=`<h2>${esc(d.label)}</h2>${statusTag(d.status,d.reviewer)}<span class="tag">in ${new Set(shown.map(x=>x.source)).size} source(s)</span>`+
+    (d.merged.length?`<p class="muted">Merged into this concept: ${d.merged.map(l=>`<b>${esc(l)}</b>`).join(', ')}</p>`:'')+
+    shown.map(x=>{const s=srcById['s:'+x.source]||{key:x.source,title:x.source};return `<blockquote>${esc(x.quote)}</blockquote>${statusTag(x.status)}<span class="tag">${esc(x.strength)}</span>${x.from?`<span class="tag">from “${esc(x.from)}”</span>`:''}${x.skipped?`<div class="cite">Runs onto the next page; left out at the page break: ${x.skipped.map(esc).join(' | ')}</div>`:''}${(x.found_by||[x.origin]).map(o=>`<span class="tag">${o==='local'?'local pipeline':o==='owner'?'owner quote':'agent'}</span>`).join('')}${x.grade?`<span class="tag">judge: ${esc(x.grade)}</span>`:''}<div class="cite">${cite(s)} ${x.page?'p. '+esc(x.page):''} · <a href="${esc(x.zotero||'zotero://select/library/items/'+x.source)}">${x.zotero_at==='quote'?'Open at the quote in Zotero':x.zotero_at==='page'?'Open the page in Zotero':'Zotero'}</a></div>`}).join('')+
+    (hidden?`<p class="muted">${hidden} rejected quote(s) hidden.</p>`:'')+
+    (rel?`<p class="muted">Links (unreviewed):</p><ul>${rel}</ul>`:'')+
     `<p class="muted">Quotes are verbatim and aligned by code with the source text. “Partial” definitions describe rather than define.</p>`;
 }
-['onlyDefines','showAgent','showRelated','showSources'].forEach(i=>document.getElementById(i).addEventListener('change',render));
+['onlyDefines','showOpen','showRejected','showAgent','showRelated','showSources'].forEach(i=>document.getElementById(i).addEventListener('change',render));
 bySource.addEventListener('change',()=>{if(bySource.value)byAuthor.value='';render()});
 byAuthor.addEventListener('change',()=>{if(byAuthor.value)bySource.value='';render()});
 document.getElementById('q').addEventListener('input',render);
@@ -373,7 +396,9 @@ def main(argv=None) -> int:
     extra = json.loads(Path(args.extra).read_text(encoding="utf-8")) if args.extra else []
     graph = build_graph(db, extra, zotero=args.zotero)
     Path(args.out).write_text(render_page(graph), encoding="utf-8")
-    print(json.dumps({"concepts": len(graph["concepts"]), "sources": len(graph["sources"]),
+    status = [c["status"] for c in graph["concepts"]]
+    print(json.dumps({"concepts": len(status), "status": {s: status.count(s) for s in sorted(set(status))},
+                      "merged_in": sum(len(c["merged"]) for c in graph["concepts"]), "sources": len(graph["sources"]),
                       "edges": {k: sum(e["kind"] == k for e in graph["edges"]) for k in
                                 ("defined_in", "same", "broader", "broader_label", "related")}}))
     return 0

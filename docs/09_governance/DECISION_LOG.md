@@ -147,6 +147,8 @@ For future decisions record ID, status, date, approver, context, alternatives, e
   accepted concepts with 884 accepted quotes. The highlight plan with merged labels changes 36 Zotero comments (dry
   run, not applied).
 - Not decided here: the concept graph (`corpus.concept_graph`) still shows candidates without review state (D-068).
+  Done on 2026-12-25 at the owner's request ("Add reviews and merges"): the graph page now shows the latest decisions
+  and folds merged concepts into the kept one. It still writes no decisions.
 - Affected requirements: REQ-04, REQ-12, REQ-13.
 - Superseded decision: None. It applies D-068's and D-074's merge decisions.
 - Numbering: follows D-074.

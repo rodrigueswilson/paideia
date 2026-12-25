@@ -49,6 +49,18 @@ groups at once. To list the groups, or to write the accepted concepts after merg
 ..\Paideia-retrieval-venv\Scripts\python.exe -m corpus.concept_merging export --db data\retrieval\interference.sqlite --out data\retrieval\reviewed\reviewed-concepts-<date>.json
 ```
 
+## Concept graph page
+
+The graph page shows the same decisions. Accepted concepts are filled dots, open or deferred ones are hollow, and
+rejected concepts and quotes stay hidden until you tick "rejected". A merged concept is part of the concept it was
+merged into: its label is listed there, and its quotes say which concept they came from. Links between concepts are the
+verifier's and are not reviewed. The page is a snapshot, so build it again after a review session, with Zotero running,
+from the main checkout:
+
+```powershell
+..\Paideia-retrieval-venv\Scripts\python.exe -m corpus.concept_graph --db data\retrieval\interference.sqlite --out data\retrieval\concepts\concept_graph.html --zotero
+```
+
 ## Agent review (D-074)
 
 An agent may decide concepts too, as reviewer `agent`, with a rationale for every concept. On the screen these show as decided, like the owner's, and a later owner decision overrides them. The rules: only page-checked quotes are accepted; nothing the owner decided is decided again; and merges and owner quotes are left out. Run it from the main checkout:
@@ -108,7 +120,5 @@ After a review session, repeat steps 1 to 3. A quote that changes state changes 
 
 ## Not done yet
 
-- Accepted merges are recorded, not applied: the two concepts remain separate rows.
-- The concept graph page still shows every concept as `candidate`.
 - Quotes on scanned pages (most of Swan & Smith's *Learner English*) and quotes from tables get no highlight.
 - No audit sampling or reviewer-agreement measure (proposal A2, item 6).

@@ -7,7 +7,6 @@ from pathlib import Path
 import sqlite3
 from tempfile import TemporaryDirectory
 import unittest
-from unittest import mock
 
 from corpus import concept_agent as A
 from corpus import concept_verify as V
@@ -116,10 +115,19 @@ class AgentImportTest(unittest.TestCase):
             entry("transfer", "u1", "Transfer is a common cover term for it", TEXT_1, strength="partial"),
         ]
         A.import_entries(self.db, entries)
-        self.db.execute("CREATE TABLE source_meta (document_id TEXT, zotero_item_key TEXT, title TEXT, item_type TEXT, "
-                        "year TEXT, doi TEXT, batch TEXT)")
-        with mock.patch.object(G, "_source_key", return_value="AAAA0001"), mock.patch.object(G, "_page", return_value="1"):
-            graph = G.build_graph(self.db)
+        locators = json.dumps([{"page": 1, "charspan": None}])
+        self.db.executescript(f"""
+            CREATE TABLE source_meta (document_id TEXT, zotero_item_key TEXT, title TEXT, item_type TEXT, year TEXT,
+                                      doi TEXT, batch TEXT);
+            INSERT INTO source_meta VALUES ('doc1', 'AAAA0001', 'Transfer Book', 'book', '2008', NULL, NULL);
+            INSERT INTO documents (document_id, format, byte_size, page_count, first_seen)
+                VALUES ('doc1', 'pdf', 1, 30, 'now');
+            INSERT INTO extractions (extraction_id, document_id, engine, origin, settings_json, docling_json_sha256,
+                                     created_at) VALUES ('x1', 'doc1', 'docling', 'converted', '{{}}', 'h', 'now');
+            ALTER TABLE units ADD COLUMN extraction_id TEXT DEFAULT 'x1';
+            ALTER TABLE units ADD COLUMN node_ids_json TEXT DEFAULT '[]';
+            ALTER TABLE units ADD COLUMN locators_json TEXT DEFAULT '{locators}';""")
+        graph = G.build_graph(self.db)
         self.assertEqual(sorted(c["label"] for c in graph["concepts"]), ["crosslinguistic influence", "transfer"])
         self.assertEqual({d["origin"] for c in graph["concepts"] for d in c["definitions"]}, {"agent"})
         self.assertIn("related", {e["kind"] for e in graph["edges"]})  # a non-abbreviation alias is not "same"
