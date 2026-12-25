@@ -252,6 +252,14 @@ For future decisions record ID, status, date, approver, context, alternatives, e
 - First use, 2026-12-20: the full sentence was added as an owner quote for `false cognates` and for `interlingual homographs` in `7W2J4IUL` (p. 974, continuing on p. 975). It leaves out six pieces of first-page matter.
 - Not decided here: the ingest fix, which would keep a split sentence together when units are built and would need a migration of stored quotes and decisions to the new unit IDs; using joins for agent or pipeline quotes.
 
+### Amendment, 2026-12-25: a concept the owner asks for
+
+- Approver: owner, who chose "Separate concept" when told that two principles share the name "Subset Principle".
+- Context: concepts are grouped by label, so two different concepts with one name become one. The accepted "Subset Principle" is the Distributed Morphology principle (`D66NXERV`); `L7KZL5K8` means the learnability principle of L2 acquisition, and its quote was rejected there for that reason (D-074). An owner quote could only be added to an existing concept.
+- Consequence: `corpus.owner_quotes --new-concept` creates a candidate concept with the quote, under a label not yet in use, with aliases and a scope note. `concepts.origin` gains `owner`, by the same table rebuild used for `agent`; rebuilds of the pipeline and agent rows leave such concepts alone. The owner still accepts or rejects it on the review screen.
+- First use, 2026-12-25: "Subset Principle (L2 acquisition)", with two quotes from `L7KZL5K8` (pp. 332 and 334). The agent wrote its label and scope note. The older concept and its decisions are unchanged.
+- Not decided here: finding other concepts that mix two meanings under one label.
+
 ## D-069 — Zotero highlights for concept quotes
 
 - Status/date/approver: Confirmed, 2026-12-20, owner. The owner asked for Zotero links that open "in the exact quotation", as an Obsidian plugin does. Told that Zotero's `open-pdf` link reaches an exact place in a PDF only through an existing annotation, and that this means writing to Zotero, the owner chose: "Use highlights for accepted quotes, via Run JavaScript". After the plan was described (tag, colour, script, sync), the owner confirmed: "Yes, I authorize all this. I don't mind to 'cluter' the PDFs with the accepted quotations because they will enhance my reading and review of the papers latter."

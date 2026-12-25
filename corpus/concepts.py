@@ -46,7 +46,7 @@ CREATE INDEX IF NOT EXISTS concept_proposals_key ON concept_proposals(norm_key);
 CREATE TABLE IF NOT EXISTS concepts (
     concept_id TEXT PRIMARY KEY, pref_label TEXT NOT NULL, lang TEXT NOT NULL DEFAULT 'en',
     scope_note TEXT, norm_key TEXT NOT NULL,
-    origin TEXT NOT NULL CHECK(origin IN ('seed','extracted','agent')),
+    origin TEXT NOT NULL CHECK(origin IN ('seed','extracted','agent','owner')),
     status TEXT NOT NULL CHECK(status IN ('candidate','accepted','rejected')),
     revision TEXT NOT NULL, stats_json TEXT, seed_refs_json TEXT, run_id TEXT, created_at TEXT NOT NULL
 );
@@ -111,6 +111,8 @@ _ABBREVIATION = re.compile(r"([A-Za-z][A-Za-z\- ]{3,80}?)\s*\(([A-Z][A-Za-z0-9]{
 def ensure_schema(db) -> None:
     db.executescript(SCHEMA)
     widen_check(db, "concepts", "origin IN ('seed','extracted')", "origin IN ('seed','extracted','agent')")
+    widen_check(db, "concepts", "origin IN ('seed','extracted','agent')",
+                "origin IN ('seed','extracted','agent','owner')")  # concepts the owner asked for (owner_quotes)
 
 
 def norm_key(term: str) -> str:
